@@ -24,7 +24,7 @@ test('renders store.getUrl directly in an iframe', () => {
   const html = renderToStaticMarkup(createElement(PdfViewer, { store, path: PATH }))
   expect(html).toBe(
     '<iframe src="https://cdn.example.test/docs/sample.pdf" title="docs/sample.pdf"' +
-    ' style="width:100%;height:80vh;border:none;border-radius:4px"></iframe>',
+    ' style="width:100%;height:var(--ft-viewer-height, 80vh);border:none;border-radius:4px"></iframe>',
   )
 })
 

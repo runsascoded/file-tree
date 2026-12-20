@@ -33,7 +33,8 @@ export {
 } from './parquetData'
 export type { ParquetColumn, ParquetColumnStats, ParquetMeta, RowGroupInfo } from './parquetData'
 import { fmtSize } from '../react/fmt'
-import { defaultUseState, type PersistedState } from '../react/persistedState'
+import { defaultUseState } from '../react/persistedState'
+import type { ViewerProps } from '../react/viewers'
 import { formatTemporal, inferColumnFormats, type TemporalColumn, type TemporalFormat } from './temporal'
 import { ColumnPicker, FilterInput, filterRows, useColumnVisibility, useFilter, usePageNotify } from './tableControls'
 import { HEAD_BACKGROUND, useColumnPins } from './columnPin'
@@ -41,12 +42,13 @@ import { ColumnResizeHandle, useColumnWidths } from './columnResize'
 import { columnGroupsDigits, groupDigits as fmtDigits, maxMagnitude } from './digits'
 import { DEFAULT_FULL_LOAD_MAX_BYTES, sortGlyph, useSort, useSortedRows } from './tableSort'
 import {
-  resolveColStyles, resolveElide, TH_STYLE,
+  PREVIEW_ROWS, resolveColStyles, resolveElide, TH_STYLE,
   type TableCellCtx, type TableCellRenderer, type TableColumn, type TableColumnProps,
   type TableHeaderCtx, type TablePageCtx, type TableViewerOptions,
 } from './table'
 import { PathNote, ROW_STYLE, TableRows } from './tableBody'
 import { pathModes, type DittoOption } from './tableRuns'
+import { viewerHeight } from '../react/viewerHeight'
 
 // Re-exported so a consumer writing one `renderCell` for a mixed tree
 // (`.parquet` here, `.csv` next to it) can name the shared types from
@@ -145,12 +147,13 @@ export function makeParquetViewer(opts: ParquetViewerOptions = {}) {
   // `<FileTree parquetOptions>` hands down lands in `props` and reaches
   // the viewer. `opts` is spread last, so what was baked in at
   // construction still wins.
-  return function BoundParquetViewer(props: { store: Store; path: string; usePersistedState?: PersistedState } & ParquetViewerOptions) {
+  return function BoundParquetViewer(props: ViewerProps & ParquetViewerOptions) {
     return <ParquetViewer {...props} {...opts} />
   }
 }
 
-export function ParquetViewer({ store, path, usePersistedState, renderCell, renderHeader, cellProps, headerProps, inferTimestamps = true, alignNumeric = true, columnPicker = false, hiddenColumns, fullLoadMaxBytes = DEFAULT_FULL_LOAD_MAX_BYTES, sortComparators, pageSize = ROWS_PER_PAGE, ditto, paths, groups, foldConstantColumns = false, compressors, onPage, onCellHover, elide, resizableColumns = false, pinColumns, groupDigits = true }: { store: Store; path: string; usePersistedState?: PersistedState } & ParquetViewerOptions) {
+export function ParquetViewer({ store, path, usePersistedState, embedded, renderCell, renderHeader, cellProps, headerProps, inferTimestamps = true, alignNumeric = true, columnPicker = false, hiddenColumns, fullLoadMaxBytes = DEFAULT_FULL_LOAD_MAX_BYTES, sortComparators, pageSize: fullPageSize = ROWS_PER_PAGE, ditto, paths, groups, foldConstantColumns = false, compressors, onPage, onCellHover, elide, resizableColumns = false, pinColumns, groupDigits = true }: ViewerProps & ParquetViewerOptions) {
+  const pageSize = embedded ? Math.min(PREVIEW_ROWS, fullPageSize) : fullPageSize
   const { meta, error: metaError } = useParquetMeta(store, path)
 
   // The page in the URL, when `usePersistedState` is the URL hook (else
@@ -433,7 +436,7 @@ export function ParquetViewer({ store, path, usePersistedState, renderCell, rend
 
       {/* `isolation`: the sticky header and pinned columns stack among
           themselves, below the column picker's panel. */}
-      <div ref={pins.boxRef} style={{ overflowX: 'auto', maxHeight: '70vh', overflowY: 'auto', isolation: 'isolate', border: '1px solid rgba(127,127,127,0.3)', borderRadius: 4 }}>
+      <div ref={pins.boxRef} style={{ overflowX: 'auto', maxHeight: viewerHeight('70vh'), overflowY: 'auto', isolation: 'isolate', border: '1px solid rgba(127,127,127,0.3)', borderRadius: 4 }}>
         <table style={{ borderCollapse: 'collapse', fontSize: '0.82em', fontFamily: 'ui-monospace, monospace' }}>
           <thead>
             <tr style={{ position: 'sticky', top: 0, zIndex: 2, background: HEAD_BACKGROUND }}>

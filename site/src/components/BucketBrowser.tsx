@@ -15,6 +15,7 @@ import { renderJsonTree } from '@rdub/file-tree/renderers/json'
 import { CsvViewer } from '@rdub/file-tree/renderers/csv'
 import { NotebookViewer } from '@rdub/file-tree/renderers/notebook'
 import { PdfJsViewer } from '@rdub/file-tree/renderers/pdf'
+import { parquetRows } from '@rdub/file-tree/renderers/parquetRows'
 import { renderCode } from '@rdub/file-tree/renderers/code'
 import { useUrlPersistedState } from '@rdub/file-tree/url-state'
 import { renderViewerActions } from '../viewerActions'
@@ -92,6 +93,8 @@ export function BucketBrowser({ seeds, lsKey, routeBase, buildStore }: BucketBro
         routeBase={`${routeBase}/${encodeURIComponent(slug)}`}
         title={entry.label ?? entry.bucket}
         markdownRenderer={renderMarkdown}
+        countRows={parquetRows}
+        expandable
         parquetRenderer={ParquetViewer}
         jsonRenderer={renderJsonTree}
         csvRenderer={CsvViewer}

@@ -17,6 +17,7 @@ import {
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask, TextLayer } from 'pdfjs-dist'
 import { basename } from '../react/parsePath'
 import { defaultUseState, type PersistedState } from '../react/persistedState'
+import { viewerHeight } from '../react/viewerHeight'
 import type { Store } from '../types'
 import {
   anchorAt, anchorTop, fragmentPage, isLinkable, outputScale, pageBoxes, pageInView, pagesHeight, pagesNear, pageTop,
@@ -56,6 +57,8 @@ export type PdfSource =
   | { url: string; store?: undefined; path?: undefined }
 
 export type PdfJsViewerProps = PdfSource & PdfViewerOptions & {
+  /** See `ViewerProps.embedded`. */
+  embedded?: boolean
   /** Binds the page in view to `?page=N` when it's the URL hook. */
   usePersistedState?: PersistedState
 }
@@ -104,11 +107,11 @@ export function PdfJsViewer(props: PdfJsViewerProps) {
 }
 
 function PdfDocument(props: PdfJsViewerProps) {
-  const { usePersistedState, textLayer = true, maxHeight = '80vh' } = props
+  const { usePersistedState, embedded = false, textLayer = true, maxHeight = '80vh' } = props
   const use = usePersistedState ?? defaultUseState
   const [urlPage, setUrlPage] = use<number>('page', 1)
   const [initialPage] = useState(() =>
-    (typeof location === 'undefined' ? undefined : fragmentPage(location.hash)) ?? Math.max(1, urlPage))
+    (embedded || typeof location === 'undefined' ? undefined : fragmentPage(location.hash)) ?? Math.max(1, urlPage))
 
   const { loaded, sizes, setSize, error } = usePdf(props, initialPage)
   const [box, setBox] = useState<HTMLDivElement | null>(null)
@@ -186,6 +189,7 @@ function PdfDocument(props: PdfJsViewerProps) {
   // `?page=7` when the page lives in the URL, so there's one answer there.
   const bound = usePersistedState !== undefined
   useEffect(() => {
+    if (embedded) return
     const read = () => {
       const n = fragmentPage(location.hash)
       if (n === undefined) return
@@ -196,7 +200,7 @@ function PdfDocument(props: PdfJsViewerProps) {
     if (loaded) read()
     window.addEventListener('hashchange', read)
     return () => window.removeEventListener('hashchange', read)
-  }, [loaded, bound, goTo, flush])
+  }, [embedded, loaded, bound, goTo, flush])
 
   const linkTo = () => {
     if (bound) { flush(page); return location.href }
@@ -220,7 +224,7 @@ function PdfDocument(props: PdfJsViewerProps) {
           <ToolButton label="Previous page" disabled={!loaded || page <= 1} onClick={() => goTo(page - 1)}>‹</ToolButton>
           <span role="status" style={{ fontVariantNumeric: 'tabular-nums' }}><b>{page}</b> / {count || '…'}</span>
           <ToolButton label="Next page" disabled={!loaded || page >= count} onClick={() => goTo(page + 1)}>›</ToolButton>
-          <CopyLink href={linkTo} disabled={!loaded} />
+          {!embedded && <CopyLink href={linkTo} disabled={!loaded} />}
         </span>
         <span style={GROUP}>
           <ToolButton label="Zoom out" disabled={zoom === ZOOMS[0]} onClick={() => setZoom(z => ZOOMS[ZOOMS.indexOf(z) - 1])}>−</ToolButton>
@@ -236,7 +240,7 @@ function PdfDocument(props: PdfJsViewerProps) {
         onScroll={refresh}
         data-ft-pdf={name}
         style={{
-          position: 'relative', overflow: 'auto', maxHeight, overflowAnchor: 'none', scrollbarGutter: 'stable',
+          position: 'relative', overflow: 'auto', maxHeight: viewerHeight(maxHeight), overflowAnchor: 'none', scrollbarGutter: 'stable',
           border: '1px solid rgba(127,127,127,0.3)', borderRadius: 4, background: 'rgba(127,127,127,0.15)',
         }}
       >

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Fragment, memo, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import type { Entry, Store } from '../types'
 import type { TreeSource } from '../renderers/treeSource'
@@ -7,16 +7,21 @@ import { fmtSize } from './fmt'
 import type { MarkdownRenderer } from './FileTree'
 import { markdownCtx } from './markdownLinks'
 import { makeMatcher } from './match'
+import { parseOpen, toggleOpen } from './openRows'
 import { basename, keyToSplat } from './parsePath'
 import { pickReadme } from './readme'
-import { ReadmePanel } from './ReadmePanel'
+import { ReadmePanel, type ReadmePosition } from './ReadmePanel'
 import { defaultUseState, type PersistedState } from './persistedState'
+import { useRowCounts, type RowCounter } from './rowCounts'
+import { PREVIEW_HEIGHT } from './viewerHeight'
 
-/** Columns rendered by the default `<DirListing>` table. */
-export type CellColumn = 'name' | 'size' | 'modified'
+/** Columns rendered by the default `<DirListing>` table. `rows` shows only
+ *  when some entry has a count, or might get one from `countRows`. */
+export type CellColumn = 'name' | 'rows' | 'size' | 'modified'
 
 export interface CellCtx {
-  /** The listing entry this row is for. */
+  /** The listing entry this row is for. In the `rows` column, a count read
+   *  by `countRows` is filled in as `entry.rows`. */
   entry: Entry
   column: CellColumn
   /** Store-relative prefix of the directory being listed. */
@@ -61,8 +66,21 @@ export interface DirListingProps {
   usePersistedState?: PersistedState
   /** When set + a README is in the listing (`README.md`, `.markdown`,
    *  `.rst`, `.txt` or bare `README`, case-insensitive), it's fetched and
-   *  rendered below the table: markdown via this fn, the rest as text. */
+   *  rendered with the table: markdown via this fn, the rest as text. */
   markdownRenderer?: MarkdownRenderer
+  /** Where the README goes: after the table, or before it, for directories
+   *  whose README says what the files are. Default `'below'`. */
+  readmePosition?: ReadmePosition
+  /** Fill the `rows` column for files whose store doesn't give
+   *  `Entry.rows`, by looking into each (see `RowCounter`). Off by default:
+   *  it's a request or two per file scrolled to. */
+  countRows?: RowCounter
+  /** Which files can be expanded in place, to a preview below their row:
+   *  all, or those this returns `true` for. Needs `renderPreview`. Which are
+   *  open persists as `?open=`, given `usePersistedState`. */
+  expandable?: boolean | ((entry: Entry) => boolean)
+  /** An expanded row's contents. `<FileTree>` renders the file's own viewer. */
+  renderPreview?: (entry: Entry) => ReactNode
   /** Optional per-cell render hook (see `CellRenderer`). */
   renderCell?: CellRenderer
   /** When set, directory rows show their *recursive* size (instead of
@@ -139,7 +157,7 @@ export function scrubMatchesRow(scrub: string | null | undefined, rowPath: strin
   return scrub != null && (scrub === rowPath || scrub.startsWith(rowPath + '/'))
 }
 
-export function DirListing({ store, prefix, routeBase, rootPrefix = '', q: qExternal, setQ: setQExternal, filterPlaceholder = 'filter', usePersistedState, markdownRenderer, renderCell, treeSource, onHoverPath, highlightedPath, selectedPath }: DirListingProps) {
+export function DirListing({ store, prefix, routeBase, rootPrefix = '', q: qExternal, setQ: setQExternal, filterPlaceholder = 'filter', usePersistedState, markdownRenderer, readmePosition = 'below', countRows, expandable = false, renderPreview, renderCell, treeSource, onHoverPath, highlightedPath, selectedPath }: DirListingProps) {
   const [entries, setEntries] = useState<Entry[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [cursor, setCursor] = useState<string | undefined>(undefined)
@@ -151,16 +169,25 @@ export function DirListing({ store, prefix, routeBase, rootPrefix = '', q: qExte
   const [qInner, setQInner] = use<string>('q', '')
   const q = qExternal ?? qInner
   const setQ = setQExternal ?? setQInner
+  const [openText, setOpenText] = use<string>('open', '')
+  const open = useMemo(() => new Set(parseOpen(openText)), [openText])
+  const previews = useId()
 
-  // Reset the filter on every dir-nav, regardless of router strategy.
+  // Reset both on every dir-nav, regardless of router strategy.
   // BrowserRouter consumers get this for free (Links carry no query, so
   // the new URL drops `?q=`), but HashRouter consumers (e.g. tomat)
   // navigate via `location.hash` only, so `?q=` in `location.search`
   // survives — and they land in the new dir with "no entries match
   // <stale-q>". The explicit reset covers both. (If `use-prms` later
   // gains a HashRouter-aware query strategy, this can go.)
+  //
+  // Not on mount: those are the URL's, from a link to this view.
+  const lastPrefix = useRef(prefix)
   useEffect(() => {
+    if (lastPrefix.current === prefix) return
+    lastPrefix.current = prefix
     setQ('')
+    setOpenText('')
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [prefix])
 
@@ -204,6 +231,7 @@ export function DirListing({ store, prefix, routeBase, rootPrefix = '', q: qExte
   }
 
   const dirSizes = useDirSizes(treeSource, prefix, rootPrefix)
+  const { rowsOf, countable, pending } = useRowCounts(store, countRows)
 
   const matcher = useMemo(() => makeMatcher(q), [q])
   const filtered = useMemo(() => {
@@ -241,17 +269,6 @@ export function DirListing({ store, prefix, routeBase, rootPrefix = '', q: qExte
     </div>
   )
 
-  if (filtered.length === 0) {
-    return (
-      <>
-        {filterUI}
-        <div style={{ opacity: 0.6 }}>
-          {q ? <>no entries match <code>{q}</code></> : <>empty: <code>{prefix}</code></>}
-        </div>
-      </>
-    )
-  }
-
   const baseTrimmed = routeBase.replace(/\/+$/, '')
   const hrefOf = (e: Entry) => `${baseTrimmed}/${keyToSplat(e.key, rootPrefix)}`
   const cell = (entry: Entry, column: CellColumn, defaultNode: ReactNode) =>
@@ -265,68 +282,156 @@ export function DirListing({ store, prefix, routeBase, rootPrefix = '', q: qExte
     const node = modified(e)
     return node !== null && node !== undefined && node !== '' && typeof node !== 'boolean'
   })
-  return (
-    <>
-      {filterUI}
+  const showRows = entries.some(countable)
+  const rows = (e: Entry) => {
+    const n = rowsOf(e)
+    return n === undefined ? cell(e, 'rows', pending(e)) : cell({ ...e, rows: n }, 'rows', n.toLocaleString())
+  }
+  const expands = (e: Entry) => !e.isDir && !!renderPreview && (typeof expandable === 'function' ? expandable(e) : expandable)
+  const showDisclosure = entries.some(expands)
+  const columnCount = 2 + [showDisclosure, showRows, showModified].filter(Boolean).length
+
+  const table = filtered.length === 0
+    ? (
+      <div style={{ opacity: 0.6 }}>
+        {q ? <>no entries match <code>{q}</code></> : <>empty: <code>{prefix}</code></>}
+      </div>
+    )
+    : (
       <table style={{ borderCollapse: 'collapse', width: '100%' }}>
         <thead>
           <tr style={{ textAlign: 'left', opacity: 0.7 }}>
+            {showDisclosure && <td style={{ padding: 0, width: 0 }} />}
             <th style={{ padding: '0.2em 0.6em 0.2em 0', fontWeight: 400 }}>name</th>
+            {showRows && <th style={{ padding: '0.2em 0.6em', fontWeight: 400, textAlign: 'right' }}>rows</th>}
             <th style={{ padding: '0.2em 0.6em', fontWeight: 400, textAlign: 'right' }}>size</th>
             {showModified && <th style={{ padding: '0.2em 0', fontWeight: 400, textAlign: 'right' }}>modified</th>}
           </tr>
         </thead>
         <tbody>
-          {filtered.map(e => {
+          {filtered.map((e, i) => {
+            const name = basename(e.key)
             const rowPath = keyToSplat(e.key, rootPrefix).replace(/\/+$/, '')
+            const canOpen = expands(e)
+            const isOpen = canOpen && open.has(name)
+            const previewId = `${previews}${i}`
             return (
-              <tr
-                key={e.key}
-                onMouseEnter={onHoverPath ? () => onHoverPath(rowPath) : undefined}
-                onMouseLeave={onHoverPath ? () => onHoverPath(null) : undefined}
-                style={{
-                  borderTop: '1px solid rgba(127,127,127,0.2)',
-                  background: scrubMatchesRow(highlightedPath, rowPath) ? 'rgba(127,127,127,0.16)'
-                    : scrubMatchesRow(selectedPath, rowPath) ? 'rgba(74,158,255,0.18)'
-                      : undefined,
-                }}
-              >
-                <td style={{ padding: '0.3em 0.6em 0.3em 0', fontFamily: 'ui-monospace, monospace' }}>
-                  {cell(e, 'name', (
-                    <Link to={hrefOf(e)}>
-                      {e.isDir ? <span style={{ opacity: 0.6 }}>📁 </span> : null}
-                      {breakable(basename(e.key))}{e.isDir ? '/' : ''}
-                    </Link>
-                  ))}
-                </td>
-                <td style={{ padding: '0.3em 0.6em', textAlign: 'right', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums', opacity: e.isDir && !dirSizes?.has(e.key) ? 0.4 : 1 }}>
-                  {cell(e, 'size', e.isDir ? dirSize(dirSizes, e.key) : fmtSize(e.size))}
-                </td>
-                {showModified && (
-                  <td style={{ padding: '0.3em 0', textAlign: 'right', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums', opacity: 0.6, fontSize: '0.9em' }}>
-                    {modified(e)}
+              <Fragment key={e.key}>
+                <tr
+                  onMouseEnter={onHoverPath ? () => onHoverPath(rowPath) : undefined}
+                  onMouseLeave={onHoverPath ? () => onHoverPath(null) : undefined}
+                  style={{
+                    borderTop: '1px solid rgba(127,127,127,0.2)',
+                    background: scrubMatchesRow(highlightedPath, rowPath) ? 'rgba(127,127,127,0.16)'
+                      : scrubMatchesRow(selectedPath, rowPath) ? 'rgba(74,158,255,0.18)'
+                        : undefined,
+                  }}
+                >
+                  {showDisclosure && (
+                    <td style={{ padding: 0 }}>
+                      {canOpen && (
+                        <button
+                          type="button"
+                          aria-expanded={isOpen}
+                          {...(isOpen ? { 'aria-controls': previewId } : {})}
+                          aria-label={`Preview ${name}`}
+                          title={isOpen ? 'Hide preview' : 'Preview'}
+                          onClick={() => setOpenText(toggleOpen(openText, name))}
+                          style={DISCLOSURE}
+                        >
+                          {isOpen ? '▾' : '▸'}
+                        </button>
+                      )}
+                    </td>
+                  )}
+                  <td style={{ padding: '0.3em 0.6em 0.3em 0', fontFamily: 'ui-monospace, monospace' }}>
+                    {cell(e, 'name', (
+                      <Link to={hrefOf(e)}>
+                        {e.isDir ? <span style={{ opacity: 0.6 }}>📁 </span> : null}
+                        {breakable(name)}{e.isDir ? '/' : ''}
+                      </Link>
+                    ))}
                   </td>
+                  {showRows && (
+                    <td style={{ padding: '0.3em 0.6em', textAlign: 'right', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+                      {rows(e)}
+                    </td>
+                  )}
+                  <td style={{ padding: '0.3em 0.6em', textAlign: 'right', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums', opacity: e.isDir && !dirSizes?.has(e.key) ? 0.4 : 1 }}>
+                    {cell(e, 'size', e.isDir ? dirSize(dirSizes, e.key) : fmtSize(e.size))}
+                  </td>
+                  {showModified && (
+                    <td style={{ padding: '0.3em 0', textAlign: 'right', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums', opacity: 0.6, fontSize: '0.9em' }}>
+                      {modified(e)}
+                    </td>
+                  )}
+                </tr>
+                {canOpen && renderPreview && (
+                  <PreviewRow id={previewId} entry={e} open={isOpen} colSpan={columnCount} render={renderPreview} />
                 )}
-              </tr>
+              </Fragment>
             )
           })}
         </tbody>
       </table>
+    )
+  const readme = markdownRenderer && (
+    <DefaultReadme key="readme" store={store} prefix={prefix} entries={entries} markdownRenderer={markdownRenderer} position={readmePosition} routeBase={routeBase} rootPrefix={rootPrefix} />
+  )
+  return (
+    <>
+      {readmePosition === 'above' && readme}
+      {filterUI}
+      {table}
       {cursor && (
         <button onClick={loadMore} style={{ marginTop: '0.5em' }}>load more</button>
       )}
-      {markdownRenderer && (
-        <DefaultReadme store={store} prefix={prefix} entries={entries} markdownRenderer={markdownRenderer} routeBase={routeBase} rootPrefix={rootPrefix} />
-      )}
+      {readmePosition === 'below' && readme}
     </>
   )
 }
 
+const DISCLOSURE: CSSProperties = {
+  font: 'inherit', fontSize: '1.3em', lineHeight: 1, color: 'inherit', background: 'none', border: 0, borderRadius: 3,
+  cursor: 'pointer', opacity: 0.7, width: '1.4em', height: '1.4em', padding: 0,
+}
+
+/** A file's preview, below its row. Mounted when first opened, then kept
+ *  (hidden) while closed, so reopening it finds it as it was. Memoized: the
+ *  listing renders on every hover in split view, and the previews needn't. */
+const PreviewRow = memo(function PreviewRow({ id, entry, open, colSpan, render }: {
+  id: string
+  entry: Entry
+  open: boolean
+  colSpan: number
+  render: (entry: Entry) => ReactNode
+}) {
+  const [opened, setOpened] = useState(open)
+  if (open && !opened) setOpened(true)
+  if (!opened) return null
+  return (
+    <tr id={id} hidden={!open} data-preview={entry.key}>
+      <td colSpan={colSpan} style={{ padding: 0 }}>
+        {/* Containment: a wide table in here scrolls in its own box, rather
+            than widening the listing. */}
+        <div
+          style={{
+            contain: 'inline-size', margin: '0.2em 0 1em 0.8em', padding: '0.2em 0 0.2em 0.9em',
+            borderLeft: '2px solid rgba(127,127,127,0.3)', '--ft-viewer-height': PREVIEW_HEIGHT,
+          } as CSSProperties}
+        >
+          {render(entry)}
+        </div>
+      </td>
+    </tr>
+  )
+})
+
 /** Find the directory's README (see `pickReadme`: `README.md`, `.rst`,
- *  `.txt`, bare `README`, …) and render it below the listing. Renders
+ *  `.txt`, bare `README`, …) and render it with the listing. Renders
  *  nothing when no README is present or the fetch fails (404/network), so
  *  the dir UI stays clean. */
-function DefaultReadme({ store, prefix, entries, markdownRenderer, routeBase, rootPrefix }: { store: Store; prefix: string; entries: Entry[]; markdownRenderer: MarkdownRenderer; routeBase: string; rootPrefix: string }) {
+function DefaultReadme({ store, prefix, entries, markdownRenderer, position, routeBase, rootPrefix }: { store: Store; prefix: string; entries: Entry[]; markdownRenderer: MarkdownRenderer; position: ReadmePosition; routeBase: string; rootPrefix: string }) {
   const navigate = useNavigate()
   const key = pickReadme(entries.filter(e => !e.isDir).map(e => e.key), prefix)
   const [text, setText] = useState<string | null>(null)
@@ -346,6 +451,7 @@ function DefaultReadme({ store, prefix, entries, markdownRenderer, routeBase, ro
       name={key}
       text={text}
       markdownRenderer={markdownRenderer}
+      position={position}
       ctx={markdownCtx(key, { store, routeBase, rootPrefix, navigate })}
     />
   )

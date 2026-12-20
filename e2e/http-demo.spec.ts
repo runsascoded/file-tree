@@ -46,7 +46,7 @@ test.describe('HttpDemo', () => {
     await expect(page.getByText('Hive-partitioned')).toBeVisible()
   })
 
-  test('renders demo/README.md inline below the demo/ listing', async ({ page }) => {
+  test('renders demo/README.md inline with the demo/ listing', async ({ page }) => {
     await page.goto('/http/demo/')
     const readmePanel = page.locator('.rdub-file-tree-default-readme')
     await expect(readmePanel).toBeVisible()

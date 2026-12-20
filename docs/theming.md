@@ -11,4 +11,13 @@ document.documentElement.style.colorScheme = theme           // the UA's, and ou
 
 Set only the first and a dark app gets a light-looking file tree: your CSS recolors your components, but the UA defaults FileTree inherits are still the light ones.
 
+## Heights
+
+Viewers scroll in a box of their own, 70vh or 80vh tall at most. Two CSS variables change that:
+
+| Variable | Sets | Default |
+|---|---|---|
+| `--ft-viewer-height` | a file page's viewer | the viewer's own |
+| `--ft-preview-height` | a [preview in a listing](listings.md#previews-in-place) | `22em` |
+
 [`color-scheme`]: https://developer.mozilla.org/en-US/docs/Web/CSS/color-scheme

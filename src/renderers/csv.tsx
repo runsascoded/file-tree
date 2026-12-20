@@ -8,7 +8,6 @@
  *  next) — those would need a streaming parser since byte-paginated
  *  chunks can split mid-row. */
 import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import type { Store } from '../types'
 import { fmtSize } from '../react/fmt'
 import { PAGE_BYTES, useAllCsvRows, useCsvHeader, useCsvPage } from './csvData'
 import { ColumnPicker, FilterInput, filterRows, useColumnVisibility, useFilter, usePageNotify } from './tableControls'
@@ -17,12 +16,15 @@ import { DEFAULT_FULL_LOAD_MAX_BYTES, sortGlyph, useSort, useSortedRows } from '
 // Re-exported so the public subpath keeps every name it had; the
 // plumbing now lives in `./csvData` and is importable on its own.
 export { HEADER_PROBE_BYTES, PAGE_BYTES, parseLine, useCsvHeader, useCsvPage } from './csvData'
-import { resolveColStyles, resolveElide, TH_STYLE, type TableColumn, type TablePageCtx, type TableViewerOptions } from './table'
+import { PREVIEW_ROWS, resolveColStyles, resolveElide, TH_STYLE, type TableColumn, type TablePageCtx, type TableViewerOptions } from './table'
 import { PathNote, ROW_STYLE, TableRows } from './tableBody'
 import { pathModes } from './tableRuns'
 import { useColumnPins } from './columnPin'
 import { ColumnResizeHandle, useColumnWidths } from './columnResize'
-import type { PersistedState } from '../react/persistedState'
+import { TextViewer } from '../react/TextViewer'
+import type { ViewerProps } from '../react/viewers'
+import { TableOrText, useTableOrText } from './tableOrText'
+import { viewerHeight } from '../react/viewerHeight'
 
 export type { TableCellCtx, TableCellRenderer, TableColumn, TableViewerOptions } from './table'
 export { chainCellRenderers, repeatsAbove } from './table'
@@ -47,14 +49,23 @@ export interface CsvViewerOptions extends TableViewerOptions<TableColumn> {}
  *  customized viewer. Module scope: this mints a component type, and
  *  calling it in render would remount the table on every pass. */
 export function makeCsvViewer(opts: CsvViewerOptions = {}) {
-  return function BoundCsvViewer(props: { store: Store; path: string; delimiter: string; usePersistedState?: PersistedState }) {
+  return function BoundCsvViewer(props: ViewerProps & { delimiter: string }) {
     return <CsvViewer {...props} {...opts} />
   }
 }
 
-export function CsvViewer({ store, path, delimiter, usePersistedState, renderCell, renderHeader, cellProps, headerProps, columnPicker = false, hiddenColumns, fullLoadMaxBytes = DEFAULT_FULL_LOAD_MAX_BYTES, sortComparators, ditto, paths, groups, onPage, onCellHover, elide, resizableColumns = false, pinColumns }: {
-  store: Store; path: string; delimiter: string; usePersistedState?: PersistedState
-} & CsvViewerOptions) {
+export function CsvViewer(props: ViewerProps & { delimiter: string } & CsvViewerOptions) {
+  const { store, path, usePersistedState } = props
+  const [mode, setMode] = useTableOrText(usePersistedState)
+  return (
+    <>
+      <div style={{ margin: '0 0 0.5em' }}><TableOrText label="CSV view" mode={mode} setMode={setMode} /></div>
+      {mode === 'table' ? <CsvTable {...props} /> : <TextViewer store={store} path={path} />}
+    </>
+  )
+}
+
+function CsvTable({ store, path, delimiter, usePersistedState, embedded, renderCell, renderHeader, cellProps, headerProps, columnPicker = false, hiddenColumns, fullLoadMaxBytes = DEFAULT_FULL_LOAD_MAX_BYTES, sortComparators, ditto, paths, groups, onPage, onCellHover, elide, resizableColumns = false, pinColumns }: ViewerProps & { delimiter: string } & CsvViewerOptions) {
   const { header, total, error: headerError } = useCsvHeader(store, path, delimiter)
   const [page, setPage] = useState(0)
   // Small-table mode: below the threshold the whole file is read once
@@ -96,7 +107,14 @@ export function CsvViewer({ store, path, delimiter, usePersistedState, renderCel
 
   // Small-table mode has the whole file, so there's nothing to page and
   // an exact row count to show — which byte-range paging can never give.
-  const rows = smallTable ? allSorted : pageRows
+  // A preview pages it anyway, by rows.
+  const previewPages = smallTable && embedded && allSorted ? Math.max(1, Math.ceil(allSorted.length / PREVIEW_ROWS)) : null
+  const previewPage = previewPages === null ? 0 : Math.min(page, previewPages - 1)
+  const pageStart = previewPage * PREVIEW_ROWS
+  const rows = useMemo(
+    () => (!smallTable ? pageRows : previewPages === null ? allSorted : allSorted!.slice(pageStart, pageStart + PREVIEW_ROWS)),
+    [smallTable, pageRows, allSorted, previewPages, pageStart])
+  const rowCount = allSorted?.length ?? null
   // Rows go out keyed by name — a positional array would be unusable.
   // Built from *all* columns, so a `renderCell` reading a sibling (or a
   // neighbor, via `at`) keeps working when that sibling is hidden.
@@ -106,20 +124,21 @@ export function CsvViewer({ store, path, delimiter, usePersistedState, renderCel
 
   // Called before the early returns — see `usePageNotify`.
   const pageCtxRef = useRef<TablePageCtx>({ rows: [], columns: [], path, pageStart: 0, totalRows: null })
-  usePageNotify(onPage, pageCtxRef, [pageRows, allSorted, columns.length, path, smallTable])
+  usePageNotify(onPage, pageCtxRef, [pageRows, allSorted, columns.length, path, smallTable, pageStart])
 
   if (error) return <div style={{ color: 'salmon' }}>error: {error}</div>
   if (total === null || header === null) return <div style={{ opacity: 0.6 }}>reading CSV header…</div>
 
-  const pages = smallTable ? 1 : Math.max(1, Math.ceil(total / PAGE_BYTES))
+  const pages = smallTable ? previewPages ?? 1 : Math.max(1, Math.ceil(total / PAGE_BYTES))
+  const shownPage = smallTable ? previewPage : page
   // `totalRows` is null when streaming: byte-range pages never learn how
   // many rows preceded them, so the viewer genuinely doesn't know.
   pageCtxRef.current = {
     rows: rowObjs,
     columns,
     path,
-    pageStart: 0,
-    totalRows: smallTable ? (rows?.length ?? null) : null,
+    pageStart,
+    totalRows: smallTable ? rowCount : null,
   }
 
   const pathNotes = paths ? pathModes(rowObjs, columns, paths).notes : undefined
@@ -135,7 +154,7 @@ export function CsvViewer({ store, path, delimiter, usePersistedState, renderCel
       <p style={{ fontSize: '0.95em', margin: '0 0 0.6em', position: 'relative', zIndex: 2 }}>
         <span style={{ opacity: 0.7 }}>
           <b>{allColumns.length}</b> columns
-          {smallTable && rows ? <> · <b>{rows.length.toLocaleString()}</b> rows</> : null}
+          {smallTable && rowCount !== null ? <> · <b>{rowCount.toLocaleString()}</b> rows</> : null}
           {' '}· {fmtSize(total)}
         </span>
         {columnPicker && <> · <ColumnPicker columns={allColumns} vis={{ visible, ...vis }} /></>}
@@ -146,7 +165,7 @@ export function CsvViewer({ store, path, delimiter, usePersistedState, renderCel
             value={filter}
             onChange={setFilter}
             placeholder="filter rows"
-            {...(sortedKeyed ? { count: { shown: rows?.length ?? 0, total: sortedKeyed.length } } : {})}
+            {...(sortedKeyed ? { count: { shown: rowCount ?? 0, total: sortedKeyed.length } } : {})}
           />
         </p>
       )}
@@ -157,16 +176,18 @@ export function CsvViewer({ store, path, delimiter, usePersistedState, renderCel
       )}
       {pages > 1 && (
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5em', margin: '0.4em 0', fontSize: '0.9em', flexWrap: 'wrap' }}>
-          <button disabled={page === 0} onClick={() => setPage(0)}>«</button>
-          <button disabled={page === 0} onClick={() => setPage(page - 1)}>‹</button>
+          <button disabled={shownPage === 0} onClick={() => setPage(0)}>«</button>
+          <button disabled={shownPage === 0} onClick={() => setPage(shownPage - 1)}>‹</button>
           <span style={{ opacity: 0.8 }}>
-            page <b>{page + 1}</b> / {pages.toLocaleString()} · bytes {offsetStart.toLocaleString()}–{offsetEnd.toLocaleString()} / {total.toLocaleString()}
+            page <b>{shownPage + 1}</b> / {pages.toLocaleString()} · {smallTable
+              ? <>rows {(pageStart + 1).toLocaleString()}–{(pageStart + (rows?.length ?? 0)).toLocaleString()}</>
+              : <>bytes {offsetStart.toLocaleString()}–{offsetEnd.toLocaleString()} / {total.toLocaleString()}</>}
           </span>
-          <button disabled={page === pages - 1} onClick={() => setPage(page + 1)}>›</button>
-          <button disabled={page === pages - 1} onClick={() => setPage(pages - 1)}>»</button>
+          <button disabled={shownPage === pages - 1} onClick={() => setPage(shownPage + 1)}>›</button>
+          <button disabled={shownPage === pages - 1} onClick={() => setPage(pages - 1)}>»</button>
         </div>
       )}
-      <div ref={pins.boxRef} style={{ overflowX: 'auto', maxHeight: '70vh', overflowY: 'auto', isolation: 'isolate', border: '1px solid rgba(127,127,127,0.3)', borderRadius: 4 }}>
+      <div ref={pins.boxRef} style={{ overflowX: 'auto', maxHeight: viewerHeight('70vh'), overflowY: 'auto', isolation: 'isolate', border: '1px solid rgba(127,127,127,0.3)', borderRadius: 4 }}>
         <table style={{ borderCollapse: 'collapse', fontSize: '0.82em', fontFamily: 'ui-monospace, monospace' }}>
           <thead>
             {/* `Canvas` (the UA document background) rather than a
@@ -217,7 +238,7 @@ export function CsvViewer({ store, path, delimiter, usePersistedState, renderCel
             {...(usePersistedState ? { usePersistedState } : {})}
             {...(renderCell ? { renderCell } : {})}
             defaultNode={csvCell}
-            rowIndex={i => i}
+            rowIndex={i => pageStart + i}
             rowStyle={ROW_STYLE}
             {...(onCellHover ? { onCellHover } : {})}
           >

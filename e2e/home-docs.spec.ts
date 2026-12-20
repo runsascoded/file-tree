@@ -23,6 +23,7 @@ test.describe('Home (docs browser)', () => {
       'architecture.md',
       'downloads.md',
       'exports.md',
+      'listings.md',
       'navigation.md',
       'quick-start.md',
       'stores.md',

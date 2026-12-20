@@ -152,6 +152,11 @@
       "import": "./dist/renderers/parquetData.js",
       "require": "./dist/renderers/parquetData.cjs"
     },
+    "./renderers/parquetRows": {
+      "types": "./dist/renderers/parquetRows.d.ts",
+      "import": "./dist/renderers/parquetRows.js",
+      "require": "./dist/renderers/parquetRows.cjs"
+    },
     "./renderers/markdown": {
       "types": "./dist/renderers/markdown.d.ts",
       "import": "./dist/renderers/markdown.js",

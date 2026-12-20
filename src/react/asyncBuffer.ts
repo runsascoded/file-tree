@@ -40,6 +40,11 @@ export async function asyncBufferFromStore(store: Store, path: string): Promise<
     const head = await store.get(path, { offset: 0, length: 1 })
     byteLength = head.totalSize ?? head.bytes.byteLength
   }
+  return bufferOfSize(store, path, byteLength)
+}
+
+/** The same, for a file whose size is known already. */
+export function bufferOfSize(store: Store, path: string, byteLength: number): AsyncBuffer {
   return {
     byteLength,
     async slice(start: number, end?: number): Promise<ArrayBuffer> {

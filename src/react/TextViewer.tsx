@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import type { Store } from '../types'
 import { fmtSize } from './fmt'
 import type { PersistedState } from './persistedState'
+import { viewerHeight } from './viewerHeight'
 
 const HEAD_BYTES = 64 * 1024  // 64 KB head fetch — enough for most config / readme files.
 
@@ -91,7 +92,7 @@ export function TextViewer({ store, path, markdownRenderer, jsonRenderer, codeRe
           padding: '0.6em 0.8em',
           borderRadius: 4,
           overflow: 'auto',
-          maxHeight: '80vh',
+          maxHeight: viewerHeight('80vh'),
           fontSize: '0.85em',
           fontFamily: 'ui-monospace, monospace',
           whiteSpace: 'pre-wrap',

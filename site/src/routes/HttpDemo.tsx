@@ -8,6 +8,7 @@ import { renderJsonTree } from '@rdub/file-tree/renderers/json'
 import { CsvViewer } from '@rdub/file-tree/renderers/csv'
 import { NotebookViewer } from '@rdub/file-tree/renderers/notebook'
 import { PdfJsViewer } from '@rdub/file-tree/renderers/pdf'
+import { parquetRows } from '@rdub/file-tree/renderers/parquetRows'
 import { renderCode } from '@rdub/file-tree/renderers/code'
 import { useUrlPersistedState } from '@rdub/file-tree/url-state'
 import { renderViewerActions } from '../viewerActions'
@@ -38,6 +39,9 @@ export function HttpDemo() {
         routeBase="/http"
         title="R2 browser"
         markdownRenderer={renderMarkdown}
+        readmePosition="above"
+        countRows={parquetRows}
+        expandable
         parquetRenderer={ParquetViewer}
         jsonRenderer={renderJsonTree}
         csvRenderer={CsvViewer}

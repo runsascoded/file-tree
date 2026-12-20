@@ -147,6 +147,9 @@ export type TableHeaderRenderer<C extends TableColumn = TableColumn> = (ctx: Tab
 export type TableColumnProps<C extends TableColumn = TableColumn> =
   (col: C, path: string) => { style?: CSSProperties; className?: string } | void
 
+/** Rows per page of a table previewed in a listing row (`embedded`). */
+export const PREVIEW_ROWS = 20
+
 /** The page a viewer just rendered. */
 export interface TablePageCtx<C extends TableColumn = TableColumn> {
   rows: Record<string, unknown>[]
@@ -213,7 +216,7 @@ export interface TableViewerOptions<C extends TableColumn = TableColumn> {
   /** Rows per page, for viewers that paginate by *rows* — parquet, which
    *  pages within a row group. Ignored where a viewer paginates by bytes
    *  (CSV reads fixed byte ranges, so it has no rows-per-page). Default
-   *  100. */
+   *  100. A preview in a listing shows {@link PREVIEW_ROWS} at most. */
   pageSize?: number
   /** Columns whose runs of equal values collapse, so the eye lands where
    *  a column changes. Each run renders as one cell spanning its rows, its

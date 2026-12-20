@@ -14,6 +14,7 @@ import type { Store } from '../types'
 import { fmtSize } from './fmt'
 import { extOf, IMAGE, TEXTY } from './parsePath'
 import { readZipEntry } from './zip'
+import { viewerHeight } from './viewerHeight'
 
 /** Hard cap on entry bytes inflated for inline preview. Entries above
  *  this size stream until the cap is hit, with a banner saying so. */
@@ -85,7 +86,7 @@ export function ZipEntryPreview({ store, path, entry, markdownRenderer }: ZipEnt
             padding: '0.6em 0.8em',
             borderRadius: 4,
             overflow: 'auto',
-            maxHeight: '80vh',
+            maxHeight: viewerHeight('80vh'),
             fontSize: '0.85em',
             fontFamily: 'ui-monospace, monospace',
             whiteSpace: 'pre-wrap',
@@ -102,7 +103,7 @@ export function ZipEntryPreview({ store, path, entry, markdownRenderer }: ZipEnt
         <img
           src={blobUrl}
           alt={entry}
-          style={{ maxWidth: '100%', maxHeight: '80vh', display: 'block', borderRadius: 4 }}
+          style={{ maxWidth: '100%', maxHeight: viewerHeight('80vh'), display: 'block', borderRadius: 4 }}
         />
       </>
     )

@@ -23,6 +23,7 @@ import sql from 'highlight.js/lib/languages/sql'
 import typescript from 'highlight.js/lib/languages/typescript'
 import xml from 'highlight.js/lib/languages/xml'
 import yaml from 'highlight.js/lib/languages/yaml'
+import { viewerHeight } from '../react/viewerHeight'
 import 'highlight.js/styles/github-dark.css'
 
 hljs.registerLanguage('bash', bash)
@@ -55,7 +56,7 @@ export function renderCode(source: string, lang: string) {
       padding: '0.6em 0.8em',
       borderRadius: 4,
       overflow: 'auto',
-      maxHeight: '80vh',
+      maxHeight: viewerHeight('80vh'),
       fontSize: '0.85em',
       fontFamily: 'ui-monospace, monospace',
       margin: 0,

@@ -45,6 +45,7 @@ export default defineConfig({
     'src/renderers/yaml.tsx',
     'src/renderers/parquet.tsx',
     'src/renderers/parquetData.ts',
+    'src/renderers/parquetRows.ts',
     'src/renderers/markdown.tsx',
     'src/renderers/csv.tsx',
     'src/renderers/jsonl.tsx',

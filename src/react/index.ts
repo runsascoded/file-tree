@@ -3,6 +3,8 @@ export { isPlainClick, markdownCtx, resolveTreeHref, resolveTreeKey } from './ma
 export type { MarkdownCtx } from './markdownLinks'
 export type { FileTreeProps, MarkdownRenderer, ParquetRenderer, TreemapRenderer, TreemapRendererProps, ViewerActionCtx } from './FileTree'
 export type { CellColumn, CellCtx, CellRenderer } from './DirListing'
+export type { ReadmePosition } from './ReadmePanel'
+export type { RowCounter } from './rowCounts'
 export type { CrumbCtx, CrumbRenderer } from './Breadcrumb'
 export { asyncBufferFromStore } from './asyncBuffer'
 export type { AsyncBuffer } from './asyncBuffer'

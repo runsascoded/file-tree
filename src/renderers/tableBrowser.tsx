@@ -22,6 +22,7 @@ import {
 import type { PersistedState } from '../react/persistedState'
 import { defaultUseState } from '../react/persistedState'
 import {
+  PREVIEW_ROWS,
   resolveColStyles, resolveElide, TD_STYLE, TH_STYLE,
   type TableColumn, type TablePageCtx, type TableViewerOptions,
 } from './table'
@@ -31,8 +32,9 @@ import { HEAD_BACKGROUND, useColumnPins } from './columnPin'
 import { ColumnResizeHandle, useColumnWidths } from './columnResize'
 import { columnGroupsDigits, groupDigits as fmtDigits, maxMagnitude } from './digits'
 import type { PageResult, TableCatalog, TableObject } from './tableSource'
-import { ColumnPicker, FilterInput, useColumnVisibility, useFilter, usePageNotify } from './tableControls'
+import { BTN, ColumnPicker, FilterInput, useColumnVisibility, useFilter, usePageNotify } from './tableControls'
 import { sortGlyph, useSort } from './tableSort'
+import { viewerHeight } from '../react/viewerHeight'
 
 /** Rows per page.
  *
@@ -41,14 +43,10 @@ import { sortGlyph, useSort } from './tableSort'
  *  pages the engine is already holding, not another range request. */
 export const DEFAULT_PAGE_SIZE = 100
 
-export const BTN: CSSProperties = {
-  font: 'inherit', fontSize: '0.85em', lineHeight: 1.4, cursor: 'pointer',
-  padding: '0.15em 0.5em', borderRadius: 3, color: 'inherit',
-  border: '1px solid rgba(127,127,127,0.4)', background: 'transparent',
-}
-
 export interface TableBrowserOptions extends Omit<TableViewerOptions, 'fullLoadMaxBytes' | 'sortComparators'> {
   pageSize?: number
+  /** See `ViewerProps.embedded`. */
+  embedded?: boolean
   /** Extra chrome for the summary line — a read counter, a latency
    *  readout, whatever the wiring can say that this component can't. */
   status?: ReactNode
@@ -75,7 +73,7 @@ export function defaultTableCell(value: unknown): ReactNode {
 }
 
 export function TableBrowser({
-  catalog, objects, path, usePersistedState, pageSize = DEFAULT_PAGE_SIZE, status,
+  catalog, objects, path, usePersistedState, pageSize: fullPageSize = DEFAULT_PAGE_SIZE, embedded, status,
   renderCell, renderHeader, cellProps, headerProps,
   columnPicker = false, hiddenColumns, ditto, paths, groups, onPage, onCellHover, elide, resizableColumns = false,
   pinColumns, groupDigits = true,
@@ -87,6 +85,7 @@ export function TableBrowser({
   usePersistedState?: PersistedState
 } & TableBrowserOptions) {
   const use = usePersistedState ?? defaultUseState
+  const pageSize = embedded ? Math.min(PREVIEW_ROWS, fullPageSize) : fullPageSize
 
   const [table, setTable] = use<string>('table', '')
   // 1-based in the URL, as displayed.
@@ -248,7 +247,7 @@ export function TableBrowser({
         <p style={{ color: 'crimson', fontSize: '0.9em' }}>{error.message}</p>
       )}
 
-      <div ref={pins.boxRef} style={{ overflowX: 'auto', maxHeight: '70vh', overflowY: 'auto', isolation: 'isolate' }}>
+      <div ref={pins.boxRef} style={{ overflowX: 'auto', maxHeight: viewerHeight('70vh'), overflowY: 'auto', isolation: 'isolate' }}>
         <table style={{ borderCollapse: 'collapse', fontSize: '0.82em', fontFamily: 'ui-monospace, monospace' }}>
           <thead>
             <tr style={{ position: 'sticky', top: 0, zIndex: 2, background: HEAD_BACKGROUND }}>

@@ -18,6 +18,8 @@ interface Store {
 }
 ```
 
+An `Entry` is `{ key, isDir, size?, lastModified?, rows? }`. Give what the store knows; listings leave out a column nothing fills. `rows` is a table file's [row count](listings.md#row-counts).
+
 `list` + `get` are required; the rest are optional capabilities the UI uses when present (download anchor, server-accelerated zip preview, etc.).
 
 **`describe()`** is optional and display-only: what the store is fronting, for the breadcrumb root. Without it the root crumb reads `root`, which hides the one thing a reader can't infer from the page — *which* bucket they're looking at.

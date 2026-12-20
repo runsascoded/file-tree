@@ -24,6 +24,10 @@ export interface ViewerProps {
   store: Store
   path: string
   usePersistedState?: PersistedState
+  /** This is a preview in an expanded listing row, not the file's own page:
+   *  show fewer rows, and nothing that acts on the URL (`usePersistedState`
+   *  is absent). For height, `--ft-viewer-height` is set around it. */
+  embedded?: boolean
 }
 
 /** What `match` gets to decide on. Deliberately a predicate rather than
@@ -74,17 +78,18 @@ export function findViewer(viewers: readonly ViewerEntry<never>[] | undefined, p
   return viewers.find(v => v.match(ctx))
 }
 
-export function RegistryViewer({ entry, store, path, usePersistedState, fallback }: {
+export function RegistryViewer({ entry, store, path, usePersistedState, embedded, fallback }: {
   entry: ViewerEntry<never>
   store: Store
   path: string
   usePersistedState?: PersistedState
+  embedded?: boolean
   fallback?: ReactNode
 }) {
   const Component = lazyFor(entry)
   return (
     <Suspense fallback={fallback ?? <div style={{ opacity: 0.6 }}>loading viewer…</div>}>
-      <Component store={store} path={path} usePersistedState={usePersistedState} {...(entry.options ?? {})} />
+      <Component store={store} path={path} usePersistedState={usePersistedState} embedded={embedded} {...(entry.options ?? {})} />
     </Suspense>
   )
 }

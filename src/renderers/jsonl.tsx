@@ -12,9 +12,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { Store } from '../types'
 import { fmtSize } from '../react/fmt'
-import type { PersistedState } from '../react/persistedState'
+import type { ViewerProps } from '../react/viewers'
 import { RowsTable, type RowsTableOptions } from './rowsTable'
-import { BTN } from './tableBrowser'
+import { TableOrText, useTableOrText } from './tableOrText'
+import { viewerHeight } from '../react/viewerHeight'
 
 /** Bytes read. Above this, the head is read and its last partial line
  *  dropped. */
@@ -90,19 +91,15 @@ export interface JsonlViewerOptions extends Omit<RowsTableOptions, 'columns'> {
 /** Options bound up front, like `makeCsvViewer`. Module scope: this
  *  mints a component type. */
 export function makeJsonlViewer(opts: JsonlViewerOptions = {}) {
-  return function BoundJsonlViewer(props: { store: Store; path: string; usePersistedState?: PersistedState }) {
+  return function BoundJsonlViewer(props: ViewerProps) {
     return <JsonlViewer {...props} {...opts} />
   }
 }
 
-export function JsonlViewer({ store, path, usePersistedState, maxBytes = JSONL_MAX_BYTES, maxRows = JSONL_MAX_ROWS, elide = true, ...table }: {
-  store: Store
-  path: string
-  usePersistedState?: PersistedState
-} & JsonlViewerOptions) {
+export function JsonlViewer({ store, path, usePersistedState, maxBytes = JSONL_MAX_BYTES, maxRows = JSONL_MAX_ROWS, elide = true, ...table }: ViewerProps & JsonlViewerOptions) {
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [mode, setMode] = useState<'table' | 'text'>('table')
+  const [mode, setMode] = useTableOrText(usePersistedState)
 
   useEffect(() => {
     let cancelled = false
@@ -130,19 +127,7 @@ export function JsonlViewer({ store, path, usePersistedState, maxBytes = JSONL_M
   return (
     <div className="rdub-file-tree-jsonl" data-path={path}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.5em', margin: '0 0 0.5em', flexWrap: 'wrap' }}>
-        <span role="group" aria-label="JSONL view" style={{ display: 'inline-flex', gap: '0.25em' }}>
-          {(['table', 'text'] as const).map(m => (
-            <button
-              key={m}
-              type="button"
-              aria-pressed={mode === m}
-              onClick={() => setMode(m)}
-              style={{ ...BTN, ...(mode === m ? { background: 'rgba(74,158,255,0.25)' } : {}) }}
-            >
-              {m === 'table' ? 'Table' : 'Text'}
-            </button>
-          ))}
-        </span>
+        <TableOrText label="JSONL view" mode={mode} setMode={setMode} />
         {notes.length > 0 && (
           <span data-testid="jsonl-notes" style={{ fontSize: '0.85em', opacity: 0.75 }}>{notes.join(' · ')}</span>
         )}
@@ -152,7 +137,7 @@ export function JsonlViewer({ store, path, usePersistedState, maxBytes = JSONL_M
         : (
           <pre style={{
             background: 'rgba(127,127,127,0.08)', padding: '0.6em 0.8em', borderRadius: 4,
-            overflow: 'auto', maxHeight: '80vh', fontSize: '0.85em', fontFamily: 'ui-monospace, monospace', margin: 0,
+            overflow: 'auto', maxHeight: viewerHeight('80vh'), fontSize: '0.85em', fontFamily: 'ui-monospace, monospace', margin: 0,
           }}>{shownText}{shownText.length < loaded.text.length ? '\n…' : ''}</pre>
         )}
     </div>

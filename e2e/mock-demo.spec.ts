@@ -59,15 +59,15 @@ test.describe('MockDemo', () => {
     // intro.md 587 + squarified-treemaps.pdf 2.8 KB = 4.8 KB; assert the
     // whole row so a regression that drops the rollup (back to —) fails loudly.
     const docsRow = page.getByRole('row').filter({ hasText: /📁\s*docs\// })
-    await expect(docsRow.getByRole('cell').nth(1)).toHaveText('4.8 KB')
+    await expect(docsRow.getByRole('cell').nth(2)).toHaveText('4.8 KB')
 
     // Drilling in, the level's own rows roll up their subtrees and stay
     // additive with the parent.
     await page.getByRole('link', { name: /^📁\s*docs\/$/ }).click()
     const guideRow = page.getByRole('row').filter({ hasText: /📁\s*guide\// })
-    await expect(guideRow.getByRole('cell').nth(1)).toHaveText('698 B')
+    await expect(guideRow.getByRole('cell').nth(2)).toHaveText('698 B')
     const regionsRow = page.getByRole('row').filter({ hasText: /📁\s*regions\// })
-    await expect(regionsRow.getByRole('cell').nth(1)).toHaveText('742 B')
+    await expect(regionsRow.getByRole('cell').nth(2)).toHaveText('742 B')
   })
 
   test('the treemap toggle renders the tree as area, and a dir tile navigates', async ({ page }) => {
@@ -531,7 +531,7 @@ test.describe('MockDemo', () => {
     // `renderCell` (dir listing) appends a label derived from the key,
     // wrapping the node the listing would have rendered — so the link
     // itself still reads as the bare filename.
-    const names = await page.locator('tbody tr td:first-child').allTextContents()
+    const names = await page.locator('tbody tr td:nth-child(2)').allTextContents()
     expect(names.map(t => t.replace(/\s+/g, ' ').trim())).toEqual([
       'q1.csv Q1 2024',
       'q2.csv Q2 2024',

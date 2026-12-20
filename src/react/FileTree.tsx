@@ -12,12 +12,14 @@
 import { cloneElement, isValidElement, useEffect, useMemo, useState, type ComponentProps, type ComponentType, type ReactElement, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { markdownCtx, type MarkdownCtx } from './markdownLinks'
-import type { Store } from '../types'
+import type { Entry, Store } from '../types'
 import type { TreeSource } from '../renderers/treeSource'
 import { Breadcrumb, type Crumb, type CrumbRenderer } from './Breadcrumb'
 import { DirListing, type CellRenderer } from './DirListing'
 import { MediaViewer } from './MediaViewer'
 import { PdfViewer } from './PdfViewer'
+import type { ReadmePosition } from './ReadmePanel'
+import type { RowCounter } from './rowCounts'
 import { TextViewer } from './TextViewer'
 import { ZipEntryList } from './ZipEntryList'
 import { ZipEntryPreview } from './ZipEntryPreview'
@@ -26,7 +28,8 @@ import { BinaryView } from './BinaryView'
 import { TarEntryList } from './TarEntryList'
 import { CompressedView, TarMember } from './VirtualFile'
 import { defaultUseState, type PersistedState } from './persistedState'
-import { findViewer, RegistryViewer, type ViewerEntry } from './viewers'
+import { findViewer, RegistryViewer, type ViewerEntry, type ViewerProps } from './viewers'
+import { viewerHeight } from './viewerHeight'
 
 export type { PersistedState } from './persistedState'
 
@@ -56,7 +59,7 @@ export type MarkdownRenderer = (source: string, ctx?: MarkdownCtx) => ReactNode
  *  wants to persist (e.g. `?page=N`). Renderers that don't care
  *  ignore the prop; likewise the `parquetOptions` spread onto every
  *  renderer, which a custom one is free to ignore. */
-export interface ParquetRendererProps { store: Store; path: string; usePersistedState?: PersistedState }
+export interface ParquetRendererProps extends ViewerProps {}
 export type ParquetRenderer = ComponentType<ParquetRendererProps>
 
 /** Optional component that renders a `TreeSource` as a treemap.
@@ -131,8 +134,21 @@ export interface FileTreeProps<R extends ParquetRenderer = ParquetRenderer> {
   /** Optional markdown renderer (see `MarkdownRenderer`). When set, `.md`
    *  files render as rich markdown (instead of plaintext `<pre>`) and a
    *  directory's or archive's README (`README.md`, `.rst`, `.txt`, bare
-   *  `README`, …; see `pickReadme`) is rendered below its listing. */
+   *  `README`, …; see `pickReadme`) is rendered with its listing. */
   markdownRenderer?: MarkdownRenderer
+  /** Put that README `'below'` the listing (the default) or `'above'` it,
+   *  for trees whose READMEs say what the files are. */
+  readmePosition?: ReadmePosition
+  /** Show how many rows each table file holds, in listings, for stores that
+   *  don't give `Entry.rows` themselves: `parquetRows` from
+   *  `@rdub/file-tree/renderers/parquetRows` reads parquet footers. Off by
+   *  default, since it's a request or two per file scrolled to. */
+  countRows?: RowCounter
+  /** Let files expand in place, to a short preview below their listing row
+   *  (the same viewer their own page has): all files, or those this returns
+   *  `true` for. Which are open persists as `?open=`; a preview's own page,
+   *  sort and filter don't, since several can be open at once. */
+  expandable?: boolean | ((entry: Entry) => boolean)
   /** Optional parquet renderer (see `ParquetRenderer`). When set,
    *  `.parquet`/`.pqt` paths render via this component (typically a
    *  hyparquet-backed table). */
@@ -186,22 +202,22 @@ export interface FileTreeProps<R extends ParquetRenderer = ParquetRenderer> {
   /** Optional CSV/TSV renderer. When set, `.csv` and `.tsv` paths
    *  render via this component (typically a range-paginated sticky-
    *  header table) instead of plaintext `<pre>`. */
-  csvRenderer?: ComponentType<{ store: Store; path: string; delimiter: string; usePersistedState?: PersistedState }>
+  csvRenderer?: ComponentType<ViewerProps & { delimiter: string }>
   /** Optional JSONL renderer. When set, `.jsonl` / `.ndjson` paths
    *  (including `.jsonl.gz` and members of a tarball) render via this
    *  component (typically one record per table row, as `JsonlViewer`
    *  from `@rdub/file-tree/renderers/jsonl`) instead of plaintext. */
-  jsonlRenderer?: ComponentType<{ store: Store; path: string; usePersistedState?: PersistedState }>
+  jsonlRenderer?: ComponentType<ViewerProps>
   /** Optional notebook renderer. When set, `.ipynb` paths render via
    *  this component (typically a cell-by-cell view with rendered
    *  markdown cells + code outputs). */
-  notebookRenderer?: ComponentType<{ store: Store; path: string; usePersistedState?: PersistedState }>
+  notebookRenderer?: ComponentType<ViewerProps>
   /** Optional PDF renderer. When set, `.pdf` paths render via this
    *  component (e.g. `PdfJsViewer` from `renderers/pdf`, which works on
    *  phones and links to pages) instead of the built-in `<PdfViewer>`,
    *  which embeds the file in a native `<iframe>` — the browser's own PDF
    *  chrome, no peer needed, desktop only. */
-  pdfRenderer?: ComponentType<{ store: Store; path: string; usePersistedState?: PersistedState }>
+  pdfRenderer?: ComponentType<ViewerProps>
   /** Optional code-highlighting renderer. When set, TEXTY paths whose
    *  extension maps to a language in `CODE_LANG` (e.g. `.ts`, `.py`,
    *  `.go`) render via this fn (`(source, lang) => ReactNode`) instead
@@ -244,7 +260,7 @@ export interface ViewerActionCtx {
   entry?: string
 }
 
-export function FileTree<R extends ParquetRenderer = ParquetRenderer>({ store, routeBase, rootPrefix = '', extraTexty, title, titleHref, home, className, style, markdownRenderer, parquetRenderer, parquetOptions, viewers, jsonRenderer, jsonlRenderer, csvRenderer, notebookRenderer, pdfRenderer, codeRenderer, viewerActions, renderCell, renderCrumb, filterPlaceholder, usePersistedState, treeSource, treemapRenderer }: FileTreeProps<R>) {
+export function FileTree<R extends ParquetRenderer = ParquetRenderer>({ store, routeBase, rootPrefix = '', extraTexty, title, titleHref, home, className, style, markdownRenderer, readmePosition, countRows, expandable, parquetRenderer, parquetOptions, viewers, jsonRenderer, jsonlRenderer, csvRenderer, notebookRenderer, pdfRenderer, codeRenderer, viewerActions, renderCell, renderCrumb, filterPlaceholder, usePersistedState, treeSource, treemapRenderer }: FileTreeProps<R>) {
   const location = useLocation()
   const baseRe = new RegExp(`^${routeBase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/?`)
   const splat = location.pathname.replace(baseRe, '')
@@ -296,12 +312,10 @@ export function FileTree<R extends ParquetRenderer = ParquetRenderer>({ store, r
         </h1>
       )}
       <Breadcrumb crumbs={crumbs} rightSlot={right} renderCrumb={renderCrumb} />
-      <Body store={store} parsed={parsed} texty={texty} routeBase={routeBase} rootPrefix={rootPrefix} markdownRenderer={markdownRenderer} parquetRenderer={parquetRenderer} parquetOptions={parquetOptions} viewers={viewers} jsonRenderer={jsonRenderer} jsonlRenderer={jsonlRenderer} csvRenderer={csvRenderer} notebookRenderer={notebookRenderer} pdfRenderer={pdfRenderer} codeRenderer={codeRenderer} renderCell={renderCell} filterPlaceholder={filterPlaceholder} usePersistedState={usePersistedState} treeSource={treeSource} treemapRenderer={treemapRenderer} />
+      <Body store={store} parsed={parsed} texty={texty} routeBase={routeBase} rootPrefix={rootPrefix} markdownRenderer={markdownRenderer} readmePosition={readmePosition} countRows={countRows} expandable={expandable} parquetRenderer={parquetRenderer} parquetOptions={parquetOptions} viewers={viewers} jsonRenderer={jsonRenderer} jsonlRenderer={jsonlRenderer} csvRenderer={csvRenderer} notebookRenderer={notebookRenderer} pdfRenderer={pdfRenderer} codeRenderer={codeRenderer} renderCell={renderCell} filterPlaceholder={filterPlaceholder} usePersistedState={usePersistedState} treeSource={treeSource} treemapRenderer={treemapRenderer} />
     </div>
   )
 }
-
-type ComponentRenderer = ComponentType<{ store: Store; path: string; usePersistedState?: PersistedState }>
 
 interface BodyProps {
   store: Store
@@ -310,14 +324,19 @@ interface BodyProps {
   routeBase: string
   rootPrefix: string
   markdownRenderer?: MarkdownRenderer
+  readmePosition?: ReadmePosition
+  countRows?: RowCounter
+  expandable?: boolean | ((entry: Entry) => boolean)
+  /** This is a preview, in a listing row. */
+  embedded?: boolean
   parquetRenderer?: ParquetRenderer
   parquetOptions?: Record<string, unknown>
   viewers?: readonly ViewerEntry<never>[]
   jsonRenderer?: (s: string, ups?: PersistedState) => ReactNode
-  jsonlRenderer?: ComponentRenderer
-  csvRenderer?: ComponentType<{ store: Store; path: string; delimiter: string; usePersistedState?: PersistedState }>
-  notebookRenderer?: ComponentRenderer
-  pdfRenderer?: ComponentRenderer
+  jsonlRenderer?: ComponentType<ViewerProps>
+  csvRenderer?: ComponentType<ViewerProps & { delimiter: string }>
+  notebookRenderer?: ComponentType<ViewerProps>
+  pdfRenderer?: ComponentType<ViewerProps>
   codeRenderer?: (s: string, lang: string) => ReactNode
   renderCell?: CellRenderer
   filterPlaceholder?: string
@@ -327,13 +346,18 @@ interface BodyProps {
 }
 
 function Body(props: BodyProps) {
-  const { store, parsed, texty, routeBase, rootPrefix, markdownRenderer, parquetRenderer, parquetOptions, viewers, jsonRenderer, jsonlRenderer, csvRenderer, notebookRenderer, pdfRenderer, codeRenderer, renderCell, filterPlaceholder, usePersistedState, treeSource, treemapRenderer } = props
+  const { store, parsed, texty, routeBase, rootPrefix, markdownRenderer, readmePosition, countRows, expandable, embedded, parquetRenderer, parquetOptions, viewers, jsonRenderer, jsonlRenderer, csvRenderer, notebookRenderer, pdfRenderer, codeRenderer, renderCell, filterPlaceholder, usePersistedState, treeSource, treemapRenderer } = props
   // Bytes that aren't an object in `store` (a decompressed file, an
   // archive member) render through this same dispatch, over a one-file
   // store holding them — so every viewer, registry entries included,
   // covers `foo.csv.gz` and `bundle.tgz!/data.parquet` too.
   const inner = (s: Store, key: string) => <Body {...props} store={s} parsed={parseFileKey(key, texty)} />
   const navigate = useNavigate()
+  // Previews keep their page, sort and filter to themselves: several share
+  // the listing's URL.
+  const renderPreview = (entry: Entry) => <Body {...props} parsed={parseFileKey(entry.key, texty)} usePersistedState={undefined} embedded />
+  // For views with no scroll box of their own, which a preview needs.
+  const boxed = (view: ReactNode) => (embedded ? <div style={{ maxHeight: viewerHeight('none'), overflow: 'auto' }}>{view}</div> : view)
   // The registry wins over the built-ins: a consumer registering a
   // `.parquet` viewer means they want theirs, not the prop's. `dir` and
   // `zipEntry` are excluded — the first isn't a file, and the second is
@@ -341,12 +365,12 @@ function Body(props: BodyProps) {
   // (`specs/viewer-registry.md`).
   if (parsed.kind !== 'dir' && parsed.kind !== 'zipEntry' && parsed.kind !== 'tarEntry') {
     const entry = findViewer(viewers, parsed.path)
-    if (entry) return <RegistryViewer entry={entry} store={store} path={parsed.path} usePersistedState={usePersistedState} />
+    if (entry) return <RegistryViewer entry={entry} store={store} path={parsed.path} usePersistedState={usePersistedState} embedded={embedded} />
   }
 
   switch (parsed.kind) {
     case 'dir': {
-      const listing = <DirListing store={store} prefix={parsed.prefix} routeBase={routeBase} rootPrefix={rootPrefix} markdownRenderer={markdownRenderer} renderCell={renderCell} filterPlaceholder={filterPlaceholder} usePersistedState={usePersistedState} treeSource={treeSource} />
+      const listing = <DirListing store={store} prefix={parsed.prefix} routeBase={routeBase} rootPrefix={rootPrefix} markdownRenderer={markdownRenderer} readmePosition={readmePosition} countRows={countRows} expandable={expandable} renderPreview={renderPreview} renderCell={renderCell} filterPlaceholder={filterPlaceholder} usePersistedState={usePersistedState} treeSource={treeSource} />
       if (!treeSource || !treemapRenderer) return listing
       return (
         <DirView
@@ -369,13 +393,13 @@ function Body(props: BodyProps) {
       const lang = CODE_LANG[ext]
       if (isCsv && csvRenderer) {
         const Component = csvRenderer
-        return <Component store={store} path={parsed.path} delimiter={ext === 'tsv' ? '\t' : ','} usePersistedState={usePersistedState} />
+        return <Component store={store} path={parsed.path} embedded={embedded} delimiter={ext === 'tsv' ? '\t' : ','} usePersistedState={usePersistedState} />
       }
       if (JSONL.has(ext) && jsonlRenderer) {
         const Component = jsonlRenderer
-        return <Component store={store} path={parsed.path} usePersistedState={usePersistedState} />
+        return <Component store={store} path={parsed.path} embedded={embedded} usePersistedState={usePersistedState} />
       }
-      return (
+      const text = (
         <TextViewer
           store={store}
           path={parsed.path}
@@ -386,13 +410,14 @@ function Body(props: BodyProps) {
           usePersistedState={usePersistedState}
         />
       )
+      return isMd && markdownRenderer ? boxed(text) : text
     }
     case 'zip':
-      return <ZipEntryList store={store} path={parsed.path} routeBase={routeBase} rootPrefix={rootPrefix} markdownRenderer={markdownRenderer} />
+      return boxed(<ZipEntryList store={store} path={parsed.path} routeBase={routeBase} rootPrefix={rootPrefix} markdownRenderer={markdownRenderer} readmePosition={readmePosition} />)
     case 'zipEntry':
       return <ZipEntryPreview store={store} path={parsed.path} entry={parsed.entry} markdownRenderer={markdownRenderer} />
     case 'tar':
-      return <TarEntryList store={store} path={parsed.path} codec={parsed.codec} routeBase={routeBase} rootPrefix={rootPrefix} markdownRenderer={markdownRenderer} />
+      return boxed(<TarEntryList store={store} path={parsed.path} codec={parsed.codec} routeBase={routeBase} rootPrefix={rootPrefix} markdownRenderer={markdownRenderer} readmePosition={readmePosition} />)
     case 'tarEntry':
       return <TarMember store={store} path={parsed.path} entry={parsed.entry} codec={parsed.codec} render={inner} />
     case 'compressed':
@@ -400,12 +425,12 @@ function Body(props: BodyProps) {
     case 'parquet': {
       if (!parquetRenderer) return <UnsupportedView label="Parquet preview" />
       const Component = parquetRenderer
-      return <Component store={store} path={parsed.path} usePersistedState={usePersistedState} {...parquetOptions} />
+      return <Component store={store} path={parsed.path} embedded={embedded} usePersistedState={usePersistedState} {...parquetOptions} />
     }
     case 'notebook': {
       if (!notebookRenderer) return <UnsupportedView label="Notebook preview" />
       const Component = notebookRenderer
-      return <Component store={store} path={parsed.path} usePersistedState={usePersistedState} />
+      return boxed(<Component store={store} path={parsed.path} embedded={embedded} usePersistedState={usePersistedState} />)
     }
     case 'image':
       return <MediaViewer store={store} path={parsed.path} kind="image" />
@@ -416,7 +441,7 @@ function Body(props: BodyProps) {
     case 'pdf': {
       if (pdfRenderer) {
         const Component = pdfRenderer
-        return <Component store={store} path={parsed.path} usePersistedState={usePersistedState} />
+        return <Component store={store} path={parsed.path} embedded={embedded} usePersistedState={usePersistedState} />
       }
       return <PdfViewer store={store} path={parsed.path} />
     }

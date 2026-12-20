@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import type { Store } from '../types'
 import { fmtSize } from './fmt'
 import { hexdump, looksLikeText } from './hexdump'
+import { viewerHeight } from './viewerHeight'
 
 /** Bytes shown. A hexdump line is 16 bytes, so this is 256 lines. */
 export const HEXDUMP_BYTES = 4096
@@ -14,7 +15,7 @@ const PRE = {
   padding: '0.6em 0.8em',
   borderRadius: 4,
   overflow: 'auto',
-  maxHeight: '80vh',
+  maxHeight: viewerHeight('80vh'),
   fontSize: '0.85em',
   fontFamily: 'ui-monospace, monospace',
   margin: 0,

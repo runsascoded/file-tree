@@ -12,6 +12,7 @@
  *  the user always sees something. */
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { defaultUseState, type PersistedState } from '../react/persistedState'
+import { viewerHeight } from '../react/viewerHeight'
 
 const COLORS = {
   key: 'rgb(180, 200, 240)',
@@ -290,7 +291,7 @@ function JsonViewer({ source, usePersistedState, renderValue, renderKey, initial
           jq error: {jqError}
         </div>
       )}
-      <div className="rdub-file-tree-json-tree" style={{ overflowX: 'auto', maxHeight: '80vh' }}>
+      <div className="rdub-file-tree-json-tree" style={{ overflowX: 'auto', maxHeight: viewerHeight('80vh') }}>
         <Node
           value={value}
           path=""
@@ -338,7 +339,7 @@ function RawPre({ children }: { children: string }) {
       padding: '0.6em 0.8em',
       borderRadius: 4,
       overflow: 'auto',
-      maxHeight: '80vh',
+      maxHeight: viewerHeight('80vh'),
       fontSize: '0.85em',
       fontFamily: FONT,
       whiteSpace: 'pre-wrap',

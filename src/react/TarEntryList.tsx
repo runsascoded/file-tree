@@ -6,6 +6,7 @@ import { Link } from 'react-router-dom'
 import type { Store } from '../types'
 import { ArchiveReadme } from './ArchiveReadme'
 import type { MarkdownRenderer } from './FileTree'
+import type { ReadmePosition } from './ReadmePanel'
 import { fmtSize } from './fmt'
 import { keyToSplat, type Codec } from './parsePath'
 import { readTar, tarEntryBytes, type TarArchive } from './tar'
@@ -16,13 +17,15 @@ export interface TarEntryListProps {
   codec?: Codec
   routeBase: string
   rootPrefix?: string
-  /** When set, the archive's README (if any) renders below the listing. */
+  /** When set, the archive's README (if any) renders with the listing. */
   markdownRenderer?: MarkdownRenderer
+  /** Where that README goes. Default `'below'`. */
+  readmePosition?: ReadmePosition
 }
 
 const TD = { padding: '0.3em 0.6em', textAlign: 'right', fontVariantNumeric: 'tabular-nums' } as const
 
-export function TarEntryList({ store, path, codec, routeBase, rootPrefix = '', markdownRenderer }: TarEntryListProps) {
+export function TarEntryList({ store, path, codec, routeBase, rootPrefix = '', markdownRenderer, readmePosition = 'below' }: TarEntryListProps) {
   const [archive, setArchive] = useState<TarArchive | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -49,8 +52,13 @@ export function TarEntryList({ store, path, codec, routeBase, rootPrefix = '', m
   const files = archive.entries.filter(e => e.type === 'file')
   const total = files.reduce((n, e) => n + e.size, 0)
 
+  const readme = markdownRenderer && (
+    <ArchiveReadme store={store} path={path} names={names} load={load} markdownRenderer={markdownRenderer} position={readmePosition} routeBase={routeBase} rootPrefix={rootPrefix} />
+  )
+
   return (
     <>
+      {readmePosition === 'above' && readme}
       <p style={{ opacity: 0.7, fontSize: '0.95em', margin: '0 0 0.6em' }}>
         <b>{files.length}</b> files · <b>{fmtSize(total)}</b>
         {codec && <> · {codec}</>}
@@ -82,9 +90,7 @@ export function TarEntryList({ store, path, codec, routeBase, rootPrefix = '', m
           ))}
         </tbody>
       </table>
-      {markdownRenderer && (
-        <ArchiveReadme store={store} path={path} names={names} load={load} markdownRenderer={markdownRenderer} routeBase={routeBase} rootPrefix={rootPrefix} />
-      )}
+      {readmePosition === 'below' && readme}
     </>
   )
 }

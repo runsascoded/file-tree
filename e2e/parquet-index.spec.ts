@@ -127,8 +127,8 @@ test.describe('listings at phone width', () => {
     // One line box per size cell.
     expect(await rows.evaluateAll(trs => trs.map(tr => {
       const r = document.createRange()
-      r.selectNodeContents(tr.children[1])
-      return [tr.children[1].textContent, new Set([...r.getClientRects()].map(b => b.top)).size]
+      r.selectNodeContents(tr.children[3])
+      return [tr.children[3].textContent, new Set([...r.getClientRects()].map(b => b.top)).size]
     }))).toEqual([['72.0 KB', 1], ['6.4 KB', 1], ['9.1 KB', 1], ['12.9 KB', 1]])
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
   })

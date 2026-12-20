@@ -11,6 +11,7 @@
  *  videos it'll buffer the whole file — accept that or wire an HTTP proxy. */
 import { useEffect, useState } from 'react'
 import type { Store } from '../types'
+import { viewerHeight } from './viewerHeight'
 
 export type MediaKind = 'image' | 'video' | 'audio'
 
@@ -53,7 +54,7 @@ export function MediaViewer({ store, path, kind }: MediaViewerProps) {
       <img
         src={src}
         alt={path}
-        style={{ maxWidth: '100%', maxHeight: '80vh', display: 'block', borderRadius: 4 }}
+        style={{ maxWidth: '100%', maxHeight: viewerHeight('80vh'), display: 'block', borderRadius: 4 }}
       />
     )
   }
@@ -72,7 +73,7 @@ export function MediaViewer({ store, path, kind }: MediaViewerProps) {
       src={src}
       controls
       preload="metadata"
-      style={{ maxWidth: '100%', maxHeight: '80vh', display: 'block', borderRadius: 4 }}
+      style={{ maxWidth: '100%', maxHeight: viewerHeight('80vh'), display: 'block', borderRadius: 4 }}
     />
   )
 }

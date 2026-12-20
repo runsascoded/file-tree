@@ -16,7 +16,7 @@ import type { PersistedState } from '../react/persistedState'
 import { defaultUseState } from '../react/persistedState'
 import type { TableColumn } from './table'
 
-const BTN: CSSProperties = {
+export const BTN: CSSProperties = {
   font: 'inherit', fontSize: '0.85em', lineHeight: 1.4, cursor: 'pointer',
   padding: '0.15em 0.5em', borderRadius: 3, color: 'inherit',
   border: '1px solid rgba(127,127,127,0.4)', background: 'transparent',
@@ -112,7 +112,6 @@ export function ColumnPicker({ columns, vis }: { columns: readonly TableColumn[]
   )
 }
 
-
 /** Free-text filter over the rows the viewer has.
  *
  *  Same idiom as the directory listing's filter and the JSON tree's
@@ -168,7 +167,6 @@ export function FilterInput({ value, onChange, count, placeholder = 'filter' }: 
     </span>
   )
 }
-
 
 /** Hold a callback in a ref, and return a stable wrapper.
  *

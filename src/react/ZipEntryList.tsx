@@ -7,6 +7,7 @@ import { Link } from 'react-router-dom'
 import type { Store, ZipEntriesResult } from '../types'
 import { ARCHIVE_README_MAX_BYTES, ArchiveReadme } from './ArchiveReadme'
 import type { MarkdownRenderer } from './FileTree'
+import type { ReadmePosition } from './ReadmePanel'
 import { fmtSize } from './fmt'
 import { keyToSplat } from './parsePath'
 import { readZipEntries, readZipEntry } from './zip'
@@ -18,11 +19,13 @@ export interface ZipEntryListProps {
   routeBase: string
   /** Root prefix, mirroring `<FileTree rootPrefix>`. */
   rootPrefix?: string
-  /** When set, the archive's README (if any) renders below the listing. */
+  /** When set, the archive's README (if any) renders with the listing. */
   markdownRenderer?: MarkdownRenderer
+  /** Where that README goes. Default `'below'`. */
+  readmePosition?: ReadmePosition
 }
 
-export function ZipEntryList({ store, path, routeBase, rootPrefix = '', markdownRenderer }: ZipEntryListProps) {
+export function ZipEntryList({ store, path, routeBase, rootPrefix = '', markdownRenderer, readmePosition = 'below' }: ZipEntryListProps) {
   const [resp, setResp] = useState<ZipEntriesResult | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -52,8 +55,13 @@ export function ZipEntryList({ store, path, routeBase, rootPrefix = '', markdown
   const baseTrimmed = routeBase.replace(/\/+$/, '')
   const splat = keyToSplat(path, rootPrefix)
 
+  const readme = markdownRenderer && (
+    <ArchiveReadme store={store} path={path} names={names} load={load} markdownRenderer={markdownRenderer} position={readmePosition} routeBase={routeBase} rootPrefix={rootPrefix} />
+  )
+
   return (
     <>
+      {readmePosition === 'above' && readme}
       <p style={{ opacity: 0.7, fontSize: '0.95em', margin: '0 0 0.6em' }}>
         <b>{resp.entries.length}</b> entries · uncompressed{' '}
         <b>{fmtSize(resp.totalSize)}</b> · compressed{' '}
@@ -91,9 +99,7 @@ export function ZipEntryList({ store, path, routeBase, rootPrefix = '', markdown
           })}
         </tbody>
       </table>
-      {markdownRenderer && (
-        <ArchiveReadme store={store} path={path} names={names} load={load} markdownRenderer={markdownRenderer} routeBase={routeBase} rootPrefix={rootPrefix} />
-      )}
+      {readmePosition === 'below' && readme}
     </>
   )
 }

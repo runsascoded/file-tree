@@ -10,8 +10,8 @@ Live: [Runs](https://file-tree.rbw.sh/runs) (ditto runs, path trees, row groups)
 
 ```ts
 type CellRenderer = (ctx: {
-  entry: Entry                                // { key, isDir, size?, lastModified? }
-  column: 'name' | 'size' | 'modified'
+  entry: Entry                                // { key, isDir, size?, lastModified?, rows? }
+  column: 'name' | 'rows' | 'size' | 'modified'
   prefix: string                              // dir being listed
   href: string                                // route this row links to
   defaultNode: ReactNode
@@ -45,7 +45,7 @@ const deviceName = (key: string) => DEVICES[/(?:^|\/)awair-(\d+)\/?$/.exec(key)?
 />
 ```
 
-Ignoring `defaultNode` gives you a total override of that cell. For replacing the listing wholesale (a different table engine, sortable columns, virtualization), fork `src/react/DirListing.tsx` — it's ~230 lines with no private imports.
+Ignoring `defaultNode` gives you a total override of that cell. For replacing the listing wholesale (a different table engine, sortable columns, virtualization), fork `src/react/DirListing.tsx`.
 
 The parquet viewer takes the same hook, one table down. Either bind the options to a component up front:
 

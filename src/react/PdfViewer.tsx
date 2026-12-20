@@ -12,6 +12,7 @@
  *  rather than an inline render. */
 import { useEffect, useState } from 'react'
 import type { Store } from '../types'
+import { viewerHeight } from './viewerHeight'
 
 export interface PdfViewerProps {
   store: Store
@@ -50,7 +51,7 @@ export function PdfViewer({ store, path }: PdfViewerProps) {
     <iframe
       src={src}
       title={path}
-      style={{ width: '100%', height: '80vh', border: 'none', borderRadius: 4 }}
+      style={{ width: '100%', height: viewerHeight('80vh'), border: 'none', borderRadius: 4 }}
     />
   )
 }

@@ -131,9 +131,11 @@ More built-ins:
 
 - **TAR** (`.tar`, `.tar.gz` / `.tgz`, `.tar.zst`): a member list, each member at `<archive>!/<member>` (the same URL form as zip) and opened with whatever viewer its own name implies. The archive is read whole, capped at 32 MiB compressed / 64 MiB inflated, and a cut-off listing says so.
 - **Compressed files** (`.gz`, `.zst`): inflated in the browser (`DecompressionStream`; `fzstd` for zstd), then dispatched on the inner name, so `runs.jsonl.gz` gets the JSONL table and `app.log.gz` whatever viewer handles `.log`. `.bz2` / `.xz` aren't decoded.
-- **READMEs** (with `markdownRenderer` set): a directory's README renders below its listing, as on GitHub. `README.md` / `.markdown` render as markdown; `.rst`, `.txt` and a bare `README` render as text (there's no reStructuredText renderer). If a directory has several, `.md` wins, then `.markdown`, `.rst`, `.txt`, bare. Zip and tar listings do the same, using the README at the archive root or, when every member sits under one top-level directory (`foo-1.2.3/…`), the one in that directory. Its relative links open sibling members. `pickReadme` / `pickArchiveReadme` are exported.
+- **READMEs** (with `markdownRenderer` set): a directory's README renders below its listing, as on GitHub (or above: [`readmePosition`](listings.md#readme)). `README.md` / `.markdown` render as markdown; `.rst`, `.txt` and a bare `README` render as text (there's no reStructuredText renderer). If a directory has several, `.md` wins, then `.markdown`, `.rst`, `.txt`, bare. Zip and tar listings do the same, using the README at the archive root or, when every member sits under one top-level directory (`foo-1.2.3/…`), the one in that directory. Its relative links open sibling members. `pickReadme` / `pickArchiveReadme` are exported.
 - **Unknown types**: the first 4 KiB is read; text-looking bytes render as text, anything else as a `hexdump -C`-style dump.
 - **Extension-less names** (`Makefile`, `Dockerfile`, `LICENSE`, …) and dotfiles (`.gitignore`) render as text rather than being taken for directories.
+
+CSVs and JSONL have a Table / Text switch, for checking the exact bytes, or a file that isn't what its name says. With URL state it's `?view=text`.
 
 JSONL / NDJSON rows render as a table when `jsonlRenderer` is set (sort, filter, column picker, elision; nested values as compact JSON), reading at most 16 MiB / 10,000 rows; without it they're plain text.
 
@@ -154,7 +156,7 @@ const VIEWERS: readonly ViewerEntry<never>[] = [
 <FileTree store={store} routeBase="/files" viewers={VIEWERS} />
 ```
 
-`load` is a dynamic import, so **each viewer lands in its own chunk** and a page downloads only the formats it opens. Every viewer is handed `{ store, path, usePersistedState }`, plus whatever the entry's `options` carries. The bundled renderers all default-export their component, so `load: () => import('@rdub/file-tree/renderers/parquet')` works directly.
+`load` is a dynamic import, so **each viewer lands in its own chunk** and a page downloads only the formats it opens. Every viewer is handed `{ store, path, usePersistedState, embedded }`, plus whatever the entry's `options` carries. The bundled renderers all default-export their component, so `load: () => import('@rdub/file-tree/renderers/parquet')` works directly. `embedded` is set in a [listing preview](listings.md#previews-in-place).
 
 `match` is a predicate rather than an extension list because plenty of real dispatch isn't extension-shaped — `manifest.jsonl` wanting a different viewer than other `.jsonl`, a key with no extension at all. It receives `{ path, ext }`.
 

@@ -20,6 +20,7 @@ Every entry point, and the optional peer each one needs.
 | `@rdub/file-tree/renderers/diskTreeTreeSource` | `diskTreeTreeSource` (also re-exported from `/react`) |
 | `@rdub/file-tree/renderers/httpTreeSource` | `httpTreeSource` (also re-exported from `/react`) |
 | `@rdub/file-tree/renderers/parquet` | `ParquetViewer` (peer: `hyparquet`) |
+| `@rdub/file-tree/renderers/parquetRows` | `parquetRows`, for `<FileTree countRows>` (peer: `hyparquet`) |
 | `@rdub/file-tree/renderers/markdown` | `renderMarkdown` (peers: `react-markdown`, `remark-gfm`) |
 | `@rdub/file-tree/renderers/csv` | `CsvViewer` (pure JS) |
 | `@rdub/file-tree/renderers/table` | Format-neutral table hooks: `TableCellCtx`, `chainCellRenderers`, `repeatsAbove`, elide helpers |
