@@ -92,6 +92,9 @@ export default defineConfig({
   resolve: {
     dedupe: ['react', 'react-dom', 'react-router-dom'],
   },
+  // Already ESM, and loaded only when a PDF opens: pre-bundling it would be
+  // discovered at that moment, and reload the page out from under it.
+  optimizeDeps: { exclude: ['pdfjs-dist'] },
   server: {
     port: PORT,
     strictPort: true,

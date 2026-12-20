@@ -10,6 +10,7 @@ import { renderJsonTree } from '@rdub/file-tree/renderers/json'
 import { makeCsvViewer } from '@rdub/file-tree/renderers/csv'
 import { JsonlViewer } from '@rdub/file-tree/renderers/jsonl'
 import { NotebookViewer } from '@rdub/file-tree/renderers/notebook'
+import { PdfJsViewer } from '@rdub/file-tree/renderers/pdf'
 import { renderCode } from '@rdub/file-tree/renderers/code'
 import { TreeMapView, brushRing, brushSpotlight, brushBold, type BrushStyle } from '@rdub/file-tree/renderers/treemap'
 import { useUrlPersistedState } from '@rdub/file-tree/url-state'
@@ -420,6 +421,7 @@ export function MockDemo() {
         csvRenderer={CsvViewer}
         jsonlRenderer={JsonlViewer}
         notebookRenderer={NotebookViewer}
+        pdfRenderer={PdfJsViewer}
         codeRenderer={renderCode}
         viewerActions={renderViewerActions}
         usePersistedState={useUrlPersistedState}

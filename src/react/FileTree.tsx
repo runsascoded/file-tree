@@ -197,9 +197,10 @@ export interface FileTreeProps<R extends ParquetRenderer = ParquetRenderer> {
    *  markdown cells + code outputs). */
   notebookRenderer?: ComponentType<{ store: Store; path: string; usePersistedState?: PersistedState }>
   /** Optional PDF renderer. When set, `.pdf` paths render via this
-   *  component (e.g. a pdf.js viewer with text selection / search)
-   *  instead of the built-in `<PdfViewer>`, which embeds the file in a
-   *  native `<iframe>` — the browser's own PDF chrome, no peer needed. */
+   *  component (e.g. `PdfJsViewer` from `renderers/pdf`, which works on
+   *  phones and links to pages) instead of the built-in `<PdfViewer>`,
+   *  which embeds the file in a native `<iframe>` — the browser's own PDF
+   *  chrome, no peer needed, desktop only. */
   pdfRenderer?: ComponentType<{ store: Store; path: string; usePersistedState?: PersistedState }>
   /** Optional code-highlighting renderer. When set, TEXTY paths whose
    *  extension maps to a language in `CODE_LANG` (e.g. `.ts`, `.py`,

@@ -27,6 +27,7 @@ Every entry point, and the optional peer each one needs.
 | `@rdub/file-tree/renderers/tableRuns` | Pure run / path / group layout: `computeRuns`, `pathGroups`, `runGroups`, `sharedPathPrefix`, `tableLayout`, `RunSpec`, `RowGroup` |
 | `@rdub/file-tree/renderers/rowsTable` | `RowsTable` (a table of in-memory rows), `memoryTableSource`, `inferColumns` |
 | `@rdub/file-tree/renderers/notebook` | `NotebookViewer` (peers via `markdown`) |
+| `@rdub/file-tree/renderers/pdf` | `PdfJsViewer`, `makePdfViewer` (peer: `pdfjs-dist`) |
 | `@rdub/file-tree/renderers/code` | `renderCode` (peer: `highlight.js`) |
 | `@rdub/file-tree/renderers/json` | `renderJsonTree` — search, jq filter (optional `jq-web` peer), expand/collapse-all, copy-jq-path on key click |
 | `@rdub/file-tree/omnibar` | `treePathEndpoint` (⌘K path search over a `TreeSource`, as a `use-kbd` omnibar endpoint), `treePathIndex`, `scorePath` (optional peer: `use-kbd`) |

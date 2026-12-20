@@ -6,6 +6,7 @@ import { CATALOG_SQLITE } from './catalog'
 import { TREEMAPS_PDF } from './paper'
 import { EVENTS_GROUPED_PARQUET, EVENTS_PARQUET } from './parquet'
 import { PATH_2013_PARQUET } from './path2013'
+import { numberedPdf } from './pdf'
 
 /** Training-run records, one per line: nested `config` and `tags`
  *  exercise the JSONL table's compact-JSON cells. Deterministic. */
@@ -230,6 +231,8 @@ export const DEMO_FIXTURE = {
   'formats/metrics.csv.zst': zstdRaw(METRICS_CSV),
   'formats/bundle.tar.gz': gzipStored(BUNDLE_TAR),
   'formats/blob.bin': BLOB,
+  // Twelve pages, each naming itself; `?page=7` opens the seventh.
+  'formats/pages.pdf': numberedPdf(12),
   'formats/Makefile': 'demo:\n\tpnpm dev\n\ntest:\n\tpnpm test\n',
   'formats/2026-01-08.log.gz': gzipStored('[INFO] Rotated and gzipped\n[INFO] Opened in place, no download\n'),
 }

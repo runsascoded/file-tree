@@ -14,6 +14,7 @@ import { renderMarkdown } from '@rdub/file-tree/renderers/markdown'   // react-m
 import { ParquetViewer } from '@rdub/file-tree/renderers/parquet'     // hyparquet
 import { CsvViewer } from '@rdub/file-tree/renderers/csv'             // (no peer)
 import { NotebookViewer } from '@rdub/file-tree/renderers/notebook'   // pulls react-markdown via markdown
+import { PdfJsViewer } from '@rdub/file-tree/renderers/pdf'           // pdfjs-dist
 import { renderCode } from '@rdub/file-tree/renderers/code'           // highlight.js
 import { renderJsonTree } from '@rdub/file-tree/renderers/json'       // search, expand-all, copy-path; jq filter via optional `jq-web`
 import { renderViewerActions } from './viewerActions'                 // ↗ SQL link, etc.
@@ -26,6 +27,7 @@ import { renderViewerActions } from './viewerActions'                 // ↗ SQL
   jsonRenderer={renderJsonTree}
   csvRenderer={CsvViewer}
   notebookRenderer={NotebookViewer}
+  pdfRenderer={PdfJsViewer}
   codeRenderer={renderCode}
   viewerActions={renderViewerActions}
 />
@@ -37,6 +39,7 @@ import { renderViewerActions } from './viewerActions'                 // ↗ SQL
 | `renderMarkdown` | `@rdub/file-tree/renderers/markdown` | `react-markdown`, `remark-gfm` |
 | `CsvViewer` | `@rdub/file-tree/renderers/csv` | — |
 | `NotebookViewer` | `@rdub/file-tree/renderers/notebook` | `react-markdown` + `remark-gfm` (via `markdown`) |
+| `PdfJsViewer` (`pdfRenderer`) | `@rdub/file-tree/renderers/pdf` | `pdfjs-dist` |
 | `renderCode` | `@rdub/file-tree/renderers/code` | `highlight.js` |
 | `renderJsonTree` | `@rdub/file-tree/renderers/json` | `jq-web` (optional, for jq filter only) |
 | `JsonlViewer` (`jsonlRenderer`) | `@rdub/file-tree/renderers/jsonl` | — |
@@ -44,6 +47,42 @@ import { renderViewerActions } from './viewerActions'                 // ↗ SQL
 **Markdown links resolve against the tree.** `<FileTree>` calls `markdownRenderer(source, ctx)`, where `ctx` (`MarkdownCtx`) knows the file's store key: `renderMarkdown` uses it to point a relative link (`../data/`, `sfo.md#tz`) at that file's route in the browser, navigating in-app on a plain click (a real `href` stays, so cmd-click works), and a relative image at `store.getUrl` when the store can mint one. Absolute, external and `#anchor` links render as written, as do links that would climb out of the tree. A custom `markdownRenderer` can ignore `ctx`, or use `resolveTreeHref` / `markdownCtx` from `@rdub/file-tree/react` itself.
 
 `renderJsonTree` also comes in a parameterized form, for annotating domain-specific scalars (epoch timestamps, byte counts, ids) without forking the viewer. Same `defaultNode` convention as `renderCell` below:
+
+### PDF
+
+Without a `pdfRenderer`, a `.pdf` is embedded in an `<iframe>`, in the browser's own viewer. That needs no dependency, but works only on desktop: iOS shows a placeholder with an "Open" button, and Android Chrome nothing.
+
+`PdfJsViewer` draws the pages itself, with [pdf.js], so it works on phones, and the page in view is part of the URL: `?page=7` opens at page 7 and follows the scroll (given `usePersistedState`). A link written for a browser's viewer (`#page=7`) works too. Text can be selected, and the browser's find reaches it.
+
+Live: [a 12-page PDF, at page 7](https://file-tree.rbw.sh/mock/formats/pages.pdf?page=7).
+
+pdf.js loads when the first PDF opens: a 560 KB chunk (170 KB gzipped), and its worker (1.3 MB). Options go through `makePdfViewer`:
+
+```tsx
+import { makePdfViewer } from '@rdub/file-tree/renderers/pdf'
+
+const PdfViewer = makePdfViewer({ textLayer: false, maxHeight: '60vh' })   // at module scope
+
+<FileTree pdfRenderer={PdfViewer} … />
+```
+
+| Option | Default | |
+|---|---|---|
+| `workerSrc` | the copy in `pdfjs-dist` | Where pdf.js's worker is served, if your bundler doesn't handle `new URL(…, import.meta.url)`. Must match the installed version. |
+| `textLayer` | `true` | Selectable, findable text over each page. |
+| `fullLoadMaxBytes` | 4 MiB | Files up to this size are read whole; bigger ones by byte range, as pages are looked at. Find reaches every page of a file read whole (up to 200 pages), and only the pages seen so far otherwise. |
+| `documentOptions` | | Passed to pdf.js's `getDocument`: `wasmUrl` for scans in JPEG 2000 or JBIG2, `cMapUrl` / `standardFontDataUrl` for files that don't embed their fonts. |
+| `maxHeight` | `80vh` | How tall the viewer gets before it scrolls. |
+
+With Vite's dev server, add `optimizeDeps: { exclude: ['pdfjs-dist'] }`. Otherwise Vite discovers pdf.js when the first PDF opens, and reloads the page.
+
+It also works outside `<FileTree>`, on any URL:
+
+```tsx
+<PdfJsViewer url="https://example.com/report.pdf" usePersistedState={useUrlPersistedState} />
+```
+
+pdf.js fetches the file from the page, so another site's server has to allow that with CORS headers. Many don't; those need a proxy of yours, whose URL you pass instead. If the server (or proxy) doesn't answer `Range` requests, the whole file usually has to download before any page shows. [Try one](https://file-tree.rbw.sh/pdf).
 
 ### YAML
 
@@ -156,3 +195,5 @@ Per-file action buttons rendered next to the download icon. Signature:
 ```
 
 Use for "open in SQL REPL", "view raw", "share", etc. — consumer-app-specific. See `site/src/viewerActions.tsx` for a reference (parquet/CSV → `/sql?url=...`).
+
+[pdf.js]: https://mozilla.github.io/pdf.js/

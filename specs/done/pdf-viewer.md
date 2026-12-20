@@ -40,6 +40,26 @@ A pdf.js-based viewer as the default for `.pdf`, with:
 - Playwright, against a fixture PDF with known per-page text (e.g. generated with each page saying "page N"): opening `…?page=3` shows page 3's text in view; scrolling to page 5 updates the URL to `?page=5`; the text layer's text for page 2 is exactly "page 2"; at a 390×844 viewport the first page renders as a canvas as wide as the container.
 - Range loading: with a store that records requests, opening page 1 of a multi-page fixture fetches fewer bytes than the file's size.
 
+## As built
+
+`PdfJsViewer`, at `@rdub/file-tree/renderers/pdf` (docs: `docs/viewers.md`, "PDF"). Demos: `/mock/formats/pages.pdf?page=7`, and `/pdf` for any URL.
+
+- **Opt-in, not the default.** It's passed as `pdfRenderer={PdfJsViewer}`, like every other renderer with a peer; without it the `<iframe>` viewer stays. `pdfjs-dist` is an optional peer, and an import of it from the core bundle would break the build of every consumer that doesn't install it, even those that never open a PDF. So there's no `pdf: 'native'` option: that's what leaving `pdfRenderer` out means.
+- **pdf.js's legacy build** (`pdfjs-dist/legacy/build/…`), worker included. The modern one uses `Map.getOrInsert` and `Math.sumPrecise`, which only the newest browsers have.
+- **Size**: a 558 KB chunk (170 KB gzipped) plus the 1,328 KB worker, both loaded when the first PDF opens.
+- **Range loading starts above 4 MiB** (`fullLoadMaxBytes`). pdf.js reads the page list before showing anything, which for many light pages touches most of the file: PANYNJ's 2 MB, 197-page hourly report took 23 requests and 1.4 MB of the 2.0 to open at page 1. Whole files are one request, and let find reach every page (up to 200). All of path's reports load whole.
+- **Positions are computed, not observed**: each page's box follows from its size and the zoom, so which pages to draw, which one is in view and where to scroll are arithmetic (`pdfPages.ts`, unit tested) rather than an `IntersectionObserver`. In a range-loaded file, pages not seen yet are assumed to match the one opened at, and the scroll position is held as real sizes come in.
+- **The viewer scrolls in its own box** (`maxHeight`, default 80vh), as the tables do.
+- **`#page=N`** becomes `?page=N` when `usePersistedState` is passed. Without it the fragment is left alone, and the copy-link button makes `#page=N` links.
+- **Download** is in the toolbar only for the `url` form; in `<FileTree>` the header has it.
+- **`url` sources use pdf.js's own loading** (streaming, with ranges when the server has them) rather than ranges only, since the point there is often a server without them.
+- Links built from `url` are limited to `http(s)`, `blob:` and relative URLs: an app may take it from its own query string, where `javascript:…` would run on a click.
+- The path-style `${base}/get/<path>` route isn't done; nothing here needs it.
+
+Checked at phone size (in desktop Chrome, not on a phone) against two of path's reports, a 13-page monthly and the 197-page hourly one: text lines up with the drawn page.
+
+Tests: `test/pdf-{pages,source}.test.ts`, `e2e/pdf.spec.ts`.
+
 ## Then, in path
 
-path drops nothing (it uses the built-in viewer today) and picks this up with a dist bump: its PDF pages then render on phones and get `?page=N` links. Its e2e `performance.spec.ts` JS budget may need raising for the lazy chunk.
+Bump the dist, `pnpm add pdfjs-dist`, and pass `pdfRenderer={PdfJsViewer}`: its PDF pages then render on phones and get `?page=N` links. Add `optimizeDeps: { exclude: ['pdfjs-dist'] }` to its Vite config. Its e2e `performance.spec.ts` JS budget may need raising for the lazy chunk.

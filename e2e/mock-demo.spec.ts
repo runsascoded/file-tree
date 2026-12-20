@@ -79,9 +79,9 @@ test.describe('MockDemo', () => {
     await page.getByRole('button', { name: 'Treemap view' }).click()
     await expect(page).toHaveURL(/\?view=tree$/)
     // The map's own crumb bar reports the rooted node + its recursive
-    // total (121.4 KB = samples 100.4K + formats 10.5K + logs 4.4K + docs 4.8K + the rest).
+    // total (125.1 KB = samples 100.4K + formats 14.2K + logs 4.4K + docs 4.8K + the rest).
     await expect(page.getByText('root').first()).toBeVisible()
-    await expect(page.getByText('121.4 KB')).toBeVisible()
+    await expect(page.getByText('125.1 KB')).toBeVisible()
     // samples dominates the map; its cell carries label + size. Locate
     // the branch cell itself (the click handler) rather than the label
     // span inside it, which the cell div intercepts pointer events for.

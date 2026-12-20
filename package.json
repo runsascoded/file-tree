@@ -177,6 +177,11 @@
       "import": "./dist/renderers/notebook.js",
       "require": "./dist/renderers/notebook.cjs"
     },
+    "./renderers/pdf": {
+      "types": "./dist/renderers/pdf.d.ts",
+      "import": "./dist/renderers/pdf.js",
+      "require": "./dist/renderers/pdf.cjs"
+    },
     "./renderers/code": {
       "types": "./dist/renderers/code.d.ts",
       "import": "./dist/renderers/code.js",
@@ -295,6 +300,7 @@
     "highlight.js": "^11",
     "hyparquet": "^1",
     "jq-web": "^0.6",
+    "pdfjs-dist": "^6",
     "react": "^18 || ^19",
     "react-dom": "^18 || ^19",
     "react-markdown": "^7 || ^8 || ^9 || ^10",
@@ -330,6 +336,9 @@
     "jq-web": {
       "optional": true
     },
+    "pdfjs-dist": {
+      "optional": true
+    },
     "react-markdown": {
       "optional": true
     },
@@ -353,6 +362,7 @@
     "@types/react-dom": "^18.3.0",
     "highlight.js": "^11.11.1",
     "hyparquet": "^1.25.8",
+    "pdfjs-dist": "^6.5.438",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-markdown": "^10.1.0",
