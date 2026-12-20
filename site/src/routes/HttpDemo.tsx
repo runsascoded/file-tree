@@ -66,11 +66,11 @@ export function HttpDemo() {
             </li>
             <li>
               <code>ctbk/</code> — live <a href="https://ctbk.dev" target="_blank" rel="noreferrer">ctbk.dev</a>{' '}
-              GBFS pipeline data, scoped to <code>gbfs/</code> + <code>avail/</code>.
+              bike-share data, through that project's own file API (an <code>HttpStore</code>).
             </li>
             <li>
               <code>crashes/</code> — live <a href="https://nj-crashes.com" target="_blank" rel="noreferrer">NJ&nbsp;Crashes</a>{' '}
-              raw inputs, scoped to <code>raw/</code>.
+              raw inputs, likewise.
             </li>
           </ul>
           <p>
@@ -85,7 +85,7 @@ export function HttpDemo() {
         <p>
           <code>HttpStore</code> talks to a backend that exposes the file-tree HTTP protocol
           (see <code>site/worker/src/index.ts</code> for the reference implementation —
-          a Cloudflare Worker wrapping <code>MultiStore</code> over R2 bindings).
+          a Cloudflare Worker wrapping a <code>MultiStore</code>).
         </p>
         <p>
           Endpoints (under <code>{API_BASE}</code>):

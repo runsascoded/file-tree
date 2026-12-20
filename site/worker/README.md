@@ -4,11 +4,11 @@ The demo site's whole edge (Workers + Assets), one Worker:
 
 | Path | Serves |
 | --- | --- |
-| `/v1/files/*` | the file-tree HTTP protocol over `MultiStore({ demo, ctbk, crashes })` (R2 bindings) — what `/http` browses |
+| `/v1/files/*` | the file-tree HTTP protocol over `MultiStore({ demo, ctbk, crashes })` — what `/http` browses. `demo` is an R2 binding; the other two are `HttpStore`s over those projects' public file APIs (`src/stores.ts`) |
 | `/og/<mount>/<splat>.png` (or `.svg`) | a 1200×630 share card for that path: `renderOgCard(await ogCardData(...))` from `@rdub/file-tree/og`, rasterized by `@resvg/resvg-wasm` with the bundled [fonts](fonts/README.md) |
 | everything else | the built SPA (`../dist`, `[assets]`), with per-path `og:*` / `twitter:*` tags stamped into `index.html`'s `<head>` |
 
-The image URL is the page's splat verbatim plus the extension, so a dir keeps its slash: `/mock/docs/` → `/og/mock/docs/.png`, `/mock` → `/og/mock/.png` (`src/routes.ts`). Cards per mount (`MOUNT_SOURCES`): `mock` → the site's `MockStore` fixture (`../src/fixtures/demo.ts`, bundled); `http` → the live R2 `MultiStore` (walk capped at 500 nodes, else a plain dir card); `s3` / `r2` / `gcs` → path-only (those browsers are client-credentialed). Pages outside a mount get the `/og/mock/.png` site card. PNGs are `Cache-Control`'d (1 day fixture/path-only, 1 h R2) and put in the colo cache keyed by deploy version (a no-op on `*.workers.dev`).
+The image URL is the page's splat verbatim plus the extension, so a dir keeps its slash: `/mock/docs/` → `/og/mock/docs/.png`, `/mock` → `/og/mock/.png` (`src/routes.ts`). Cards per mount (`MOUNT_SOURCES`): `mock` → the site's `MockStore` fixture (`../src/fixtures/demo.ts`, bundled); `http` → the live `MultiStore` (sizes for `demo/` only, its walk capped at 500 nodes; else a plain dir card); `s3` / `r2` / `gcs` → path-only (those browsers are client-credentialed). Pages outside a mount get the `/og/mock/.png` site card. PNGs are `Cache-Control`'d (1 day fixture/path-only, 1 h R2) and put in the colo cache keyed by deploy version (a no-op on `*.workers.dev`).
 
 Bundle: ~720 KB JS (~150 KB gz), resvg wasm 2.4 MB (~950 KB gz), fonts ~180 KB (~90 KB gz) — ~1.2 MB gzipped total, under the free plan's 3 MB.
 
@@ -40,6 +40,8 @@ pnpm deploy       # builds ../dist first
 
 ## Optional: R2 presigned downloads
 
+`MultiStore` only offers presigned URLs when every child can, and the crashes API can't yet. So for now this has no effect unless `demo` is served alone.
+
 Without configuration, the `/v1/files/get` endpoint proxies object bytes
 through the worker (capped ~128 MB / worker memory, CPU billed against
 the worker). For large files, configure presigned URLs so the browser
@@ -52,8 +54,7 @@ Cloudflare dashboard → R2 → **Manage R2 API Tokens** → Create API Token.
 - Permissions: **Object Read** (sufficient for downloads). Object
   Read & Write if you want presign to cover uploads later.
 - TTL: long-lived (rotate manually).
-- Buckets: either "Apply to all buckets" or scope to `file-tree-demo`,
-  `ctbk`, `nj-crashes` individually.
+- Bucket: `file-tree-demo`.
 
 The token page shows:
 - `Access Key ID` (`R2_ACCESS_KEY_ID`)

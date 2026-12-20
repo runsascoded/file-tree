@@ -1,6 +1,7 @@
 /** The stores the edge serves, shared by the `/v1/files/*` API and the
  *  OG image route so both see the same tree. */
 import type { Store } from '@rdub/file-tree'
+import { HttpStore } from '@rdub/file-tree/stores/http'
 import { R2Store, type R2PresignOptions } from '@rdub/file-tree/stores/r2'
 import { MultiStore } from '@rdub/file-tree/stores/multi'
 import { MockStore } from '@rdub/file-tree/stores/mock'
@@ -21,20 +22,20 @@ function presignFor(env: Env, bucketName: string): R2PresignOptions | undefined 
   }
 }
 
-/** `MultiStore({ demo, ctbk, crashes })` over the R2 bindings — what
- *  `/http` browses. Each child bucket is scoped via `R2Store.prefixes`
- *  to the same subset the real consumer apps expose (gbfs/, avail/ for
- *  ctbk; raw/ for crashes), so this demo worker can't reveal anything
- *  its parent apps don't already serve. */
+/** Two projects' public file APIs, each `createHandlers` over a bucket in
+ *  that project's own Cloudflare account, where this Worker can't bind it. */
+const CTBK_API = 'https://ctbk-gbfs-api.hccs-ctbk.workers.dev/api/files'
+const CRASHES_API = 'https://crashes-cells.hccs.dev/v1/files'
+
+/** `MultiStore({ demo, ctbk, crashes })`, what `/http` browses: our own
+ *  bucket, and two projects' APIs. Those decide which prefixes to show, so
+ *  this Worker can't reveal anything they don't already serve. */
 export function r2DemoStore(env: Env): Store {
-  const presign = (bucket: string) => {
-    const p = presignFor(env, bucket)
-    return p ? { presign: p } : {}
-  }
+  const presign = presignFor(env, 'file-tree-demo')
   return MultiStore({
-    demo: R2Store(env.DEMO, { prefixes: [''], ...presign('file-tree-demo') }),
-    ctbk: R2Store(env.CTBK, { prefixes: ['gbfs/', 'avail/'], ...presign('ctbk') }),
-    crashes: R2Store(env.NJ_CRASHES, { prefixes: ['raw/'], ...presign('nj-crashes') }),
+    demo: R2Store(env.DEMO, { prefixes: [''], ...(presign ? { presign } : {}) }),
+    ctbk: HttpStore(CTBK_API),
+    crashes: HttpStore(CRASHES_API),
   })
 }
 
@@ -62,8 +63,10 @@ function fixtureCardSource(): Promise<CardSource> {
   return fixtureSource
 }
 
-/** The card source for a mount, per `MOUNT_SOURCES`. */
-export async function cardSource(mount: Mount, env: Env): Promise<CardSource> {
+/** The card source for a mount, per `MOUNT_SOURCES`. Of the live tree, only
+ *  our own bucket is walked for sizes: elsewhere each dir would be a request
+ *  to another project's API. */
+export async function cardSource(mount: Mount, splat: string, env: Env): Promise<CardSource> {
   const { kind } = MOUNT_SOURCES[mount]
   switch (kind) {
     case 'fixture':
@@ -72,7 +75,7 @@ export async function cardSource(mount: Mount, env: Env): Promise<CardSource> {
       const store = r2DemoStore(env)
       return {
         store: { ...store, describe: () => 'r2 · demo · ctbk · crashes' },
-        treeSource: walkTreeSource(store, { maxNodes: R2_MAX_NODES }),
+        ...(splat.startsWith('demo/') ? { treeSource: walkTreeSource(store, { maxNodes: R2_MAX_NODES }) } : {}),
       }
     }
     case 'path':

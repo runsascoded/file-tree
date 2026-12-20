@@ -60,7 +60,7 @@ export async function serveOgImage(
     if (hit) return hit
   }
 
-  const { store, treeSource } = await cardSource(req.mount, env)
+  const { store, treeSource } = await cardSource(req.mount, req.splat, env)
   const data = await ogCardData({ store, splat: req.splat, ...(treeSource ? { treeSource } : {}) })
   const svg = renderOgCard(data, CARD_FONTS)
   const { maxAge } = MOUNT_SOURCES[req.mount]

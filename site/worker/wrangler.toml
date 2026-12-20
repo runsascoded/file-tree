@@ -37,19 +37,8 @@ type = "Data"
 globs = ["**/*.ttf"]
 fallthrough = true
 
-# Two prod buckets exposed read-only via MultiStore. Each is scoped to a
-# safe prefix subset (matching the existing ctbk + crashes consumer
-# integrations). `DEMO` is the frozen demo fixture bucket.
-
-[[r2_buckets]]
-binding = "CTBK"
-bucket_name = "ctbk"
-remote = true
-
-[[r2_buckets]]
-binding = "NJ_CRASHES"
-bucket_name = "nj-crashes"
-remote = true
+# The frozen demo fixture bucket. `/http` also shows two other projects'
+# files, through their own public APIs (see `src/stores.ts`).
 
 [[r2_buckets]]
 binding = "DEMO"

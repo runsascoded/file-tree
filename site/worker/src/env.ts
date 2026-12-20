@@ -1,6 +1,4 @@
 export interface Env {
-  CTBK: R2Bucket
-  NJ_CRASHES: R2Bucket
   DEMO: R2Bucket
   /** The built SPA (`site/dist`), via `[assets]` in `wrangler.toml`. */
   ASSETS: Fetcher
@@ -8,8 +6,7 @@ export interface Env {
    *  fixture, new card renderer) never serves a previous one's PNGs. */
   CF_VERSION_METADATA: WorkerVersionMetadata
   CORS_ORIGIN?: string
-  /** R2 S3-compatible endpoint, `https://<account>.r2.cloudflarestorage.com`.
-   *  All three buckets share an account, so one endpoint covers them all. */
+  /** R2 S3-compatible endpoint, `https://<account>.r2.cloudflarestorage.com`. */
   R2_S3_ENDPOINT?: string
   /** Account-scoped S3 API token (R2 dashboard → Manage API Tokens). When
    *  set alongside `R2_S3_ENDPOINT`, the worker mints presigned URLs so

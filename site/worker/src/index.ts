@@ -1,7 +1,7 @@
 /** The demo site's edge: one Worker serving
  *
  *   - `/v1/files/*` — the file-tree HTTP protocol over a `MultiStore` of
- *     R2 buckets (what `<HttpDemo>` at `/http` browses);
+ *     an R2 bucket and two other projects' file APIs (what `<HttpDemo>` at `/http` browses);
  *   - `/og/<mount>/<splat>.<png|svg>` — per-path share cards
  *     (`@rdub/file-tree/og`, rasterized with resvg-wasm);
  *   - everything else — the built SPA (`site/dist`, the `[assets]`

@@ -81,7 +81,6 @@ test.describe('HttpDemo', () => {
 
     await expect(page.getByRole('link', { name: /^📁\s*gbfs\/$/ })).toBeVisible()
     await expect(page.getByRole('link', { name: /^📁\s*avail\/$/ })).toBeVisible()
-    await expect(page.getByText('2 entries')).toBeVisible()
 
     const breadcrumb = page.getByRole('navigation', { name: 'Breadcrumb' })
     await expect(breadcrumb.getByRole('link', { name: 'root', exact: true })).toBeVisible()
