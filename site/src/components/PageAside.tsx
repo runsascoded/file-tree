@@ -82,9 +82,9 @@ export function PageAside({ page, cell }: AsideState) {
           <>
             <p style={{ opacity: 0.7, margin: '0 0 0.5em' }}>
               {page.rows.length} rows{page.totalRows !== null && <> of {page.totalRows.toLocaleString()}</>}
-              {' · '}rows {page.pageStart.toLocaleString()}–{(page.pageStart + page.rows.length).toLocaleString()}
+              {' · '}rows {(page.pageStart + 1).toLocaleString()}–{(page.pageStart + page.rows.length).toLocaleString()}
             </p>
-            <PageMap page={page} cell={cell} />
+            {page.columns.some(c => c.name === 's2_cell') && <PageMap page={page} cell={cell} />}
           </>
         )
         : <p style={{ opacity: 0.6 }}>no page yet</p>}
@@ -95,7 +95,7 @@ export function PageAside({ page, cell }: AsideState) {
           <div style={{ fontFamily: 'ui-monospace, monospace', lineHeight: 1.6 }}>
             <div style={{ opacity: 0.6 }}>{cell.column.name}{cell.column.kind ? ` · ${cell.column.kind}` : ''}</div>
             <div style={{ wordBreak: 'break-all' }}>{String(cell.value)}</div>
-            <div style={{ opacity: 0.6, marginTop: '0.4em' }}>row {cell.rowIndex.toLocaleString()}</div>
+            <div style={{ opacity: 0.6, marginTop: '0.4em' }}>row {(cell.rowIndex + 1).toLocaleString()}</div>
           </div>
         )
         : <p style={{ opacity: 0.6 }}>hover a cell</p>}

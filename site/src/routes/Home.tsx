@@ -13,7 +13,7 @@ import { PathSearch } from '../components/PathSearch'
  *  every doc is a route (`/docs/tables.md`). Mounted at the site root, so it
  *  owns every path the demo routes don't. */
 export function Home() {
-  const store = useMemo(() => MockStore(DOCS_FIXTURE, { describe: 'file-tree' }), [])
+  const store = useMemo(() => MockStore(DOCS_FIXTURE, { describe: 'file-tree', defaultLastModified: null }), [])
   const treeSource = useMemo(() => walkTreeSource(store), [store])
   return (
     <div style={{ maxWidth: 1000, margin: '0 auto', padding: '1.5em' }}>

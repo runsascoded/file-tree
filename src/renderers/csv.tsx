@@ -20,6 +20,7 @@ export { HEADER_PROBE_BYTES, PAGE_BYTES, parseLine, useCsvHeader, useCsvPage } f
 import { resolveColStyles, resolveElide, TH_STYLE, type TableColumn, type TablePageCtx, type TableViewerOptions } from './table'
 import { PathNote, ROW_STYLE, TableRows } from './tableBody'
 import { pathModes } from './tableRuns'
+import { useColumnPins } from './columnPin'
 import { ColumnResizeHandle, useColumnWidths } from './columnResize'
 import type { PersistedState } from '../react/persistedState'
 
@@ -51,7 +52,7 @@ export function makeCsvViewer(opts: CsvViewerOptions = {}) {
   }
 }
 
-export function CsvViewer({ store, path, delimiter, usePersistedState, renderCell, renderHeader, cellProps, headerProps, columnPicker = false, hiddenColumns, fullLoadMaxBytes = DEFAULT_FULL_LOAD_MAX_BYTES, sortComparators, ditto, paths, groups, onPage, onCellHover, elide, resizableColumns = false }: {
+export function CsvViewer({ store, path, delimiter, usePersistedState, renderCell, renderHeader, cellProps, headerProps, columnPicker = false, hiddenColumns, fullLoadMaxBytes = DEFAULT_FULL_LOAD_MAX_BYTES, sortComparators, ditto, paths, groups, onPage, onCellHover, elide, resizableColumns = false, pinColumns }: {
   store: Store; path: string; delimiter: string; usePersistedState?: PersistedState
 } & CsvViewerOptions) {
   const { header, total, error: headerError } = useCsvHeader(store, path, delimiter)
@@ -91,6 +92,7 @@ export function CsvViewer({ store, path, delimiter, usePersistedState, renderCel
   const colStyles = useMemo(
     () => resolveColStyles(columns, path, { cellProps, headerProps }, () => false, el),
     [columns, path, cellProps, headerProps, el])
+  const pins = useColumnPins({ columns: visible, pin: pinColumns, headBackground: 'Canvas' })
 
   // Small-table mode has the whole file, so there's nothing to page and
   // an exact row count to show — which byte-range paging can never give.
@@ -130,10 +132,12 @@ export function CsvViewer({ store, path, delimiter, usePersistedState, renderCel
       {/* `position`/`z-index`: the column picker's panel drops over the
           table below, and its own z-index can't lift it past this
           line's place in the paint order. */}
-      <p style={{ opacity: 0.7, fontSize: '0.95em', margin: '0 0 0.6em', position: 'relative', zIndex: 2 }}>
-        <b>{allColumns.length}</b> columns
-        {smallTable && rows ? <> · <b>{rows.length.toLocaleString()}</b> rows</> : null}
-        {' '}· {fmtSize(total)}
+      <p style={{ fontSize: '0.95em', margin: '0 0 0.6em', position: 'relative', zIndex: 2 }}>
+        <span style={{ opacity: 0.7 }}>
+          <b>{allColumns.length}</b> columns
+          {smallTable && rows ? <> · <b>{rows.length.toLocaleString()}</b> rows</> : null}
+          {' '}· {fmtSize(total)}
+        </span>
         {columnPicker && <> · <ColumnPicker columns={allColumns} vis={{ visible, ...vis }} /></>}
       </p>
       {smallTable && (
@@ -162,13 +166,13 @@ export function CsvViewer({ store, path, delimiter, usePersistedState, renderCel
           <button disabled={page === pages - 1} onClick={() => setPage(pages - 1)}>»</button>
         </div>
       )}
-      <div style={{ overflowX: 'auto', maxHeight: '70vh', overflowY: 'auto', border: '1px solid rgba(127,127,127,0.3)', borderRadius: 4 }}>
+      <div ref={pins.boxRef} style={{ overflowX: 'auto', maxHeight: '70vh', overflowY: 'auto', isolation: 'isolate', border: '1px solid rgba(127,127,127,0.3)', borderRadius: 4 }}>
         <table style={{ borderCollapse: 'collapse', fontSize: '0.82em', fontFamily: 'ui-monospace, monospace' }}>
           <thead>
             {/* `Canvas` (the UA document background) rather than a
                 hardcoded dark fallback, which rendered a black bar in a
                 light-themed host that didn't define `--bg`. */}
-            <tr style={{ position: 'sticky', top: 0, zIndex: 1, background: 'Canvas' }}>
+            <tr style={{ position: 'sticky', top: 0, zIndex: 2, background: 'Canvas' }}>
               {columns.map(c => {
                 const st = colStyles.get(c.name)
                 // Sort control absent, not disabled, above the threshold.
@@ -190,7 +194,7 @@ export function CsvViewer({ store, path, delimiter, usePersistedState, renderCel
                   )
                   : c.name
                 return (
-                  <th key={c.name} style={{ ...(st?.header ?? TH_STYLE), whiteSpace: 'nowrap', ...(resizableColumns ? { position: 'relative' } : {}), ...cw.styleFor(c.name) }} className={st?.headerClass}>
+                  <th key={c.name} style={pins.style(c.name, 'head', { ...(st?.header ?? TH_STYLE), whiteSpace: 'nowrap', ...(resizableColumns ? { position: 'relative' } : {}), ...cw.styleFor(c.name) })} className={st?.headerClass}>
                     {renderHeader ? renderHeader({ column: c, path, defaultNode }) : defaultNode}
                     <PathNote note={pathNotes?.get(c.name)} onSort={smallTable ? () => sort.toggle(c.name) : undefined} />
                     {resizableColumns && <ColumnResizeHandle col={c.name} widths={cw} />}
@@ -205,6 +209,7 @@ export function CsvViewer({ store, path, delimiter, usePersistedState, renderCel
             path={path}
             colStyles={colStyles}
             widthStyle={cw.styleFor}
+            cellStyle={(c, base) => pins.style(c, 'cell', base)}
             el={el}
             {...(ditto ? { ditto } : {})}
             {...(paths ? { paths } : {})}

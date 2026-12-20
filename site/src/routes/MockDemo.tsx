@@ -396,8 +396,9 @@ export function MockDemo() {
   const showBrush = (pathname === '/mock' || pathname.endsWith('/')) && new URLSearchParams(search).get('view') !== 'list'
   return (
     <div style={{ maxWidth: 1100, margin: '0 auto', padding: '1.5em' }}>
-      <div style={{ display: 'flex', gap: '1em', alignItems: 'flex-start' }}>
-      <div style={{ minWidth: 0, flex: 1 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1em', alignItems: 'flex-start' }}>
+      {/* The basis is what sends the aside below it on a narrow screen. */}
+      <div style={{ minWidth: 0, flex: '1 1 30em' }}>
       <PathSearch source={treeSource} routeBase="/mock">
       <BrushContext.Provider value={BRUSHES[brushKey].fn}>
       <FileTree

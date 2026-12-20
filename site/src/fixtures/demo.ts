@@ -4,7 +4,8 @@
 import { gzipStored, tar, zstdRaw } from './archives'
 import { CATALOG_SQLITE } from './catalog'
 import { TREEMAPS_PDF } from './paper'
-import { EVENTS_PARQUET } from './parquet'
+import { EVENTS_GROUPED_PARQUET, EVENTS_PARQUET } from './parquet'
+import { PATH_2013_PARQUET } from './path2013'
 
 /** Training-run records, one per line: nested `config` and `tags`
  *  exercise the JSONL table's compact-JSON cells. Deterministic. */
@@ -212,11 +213,14 @@ export const DEMO_FIXTURE = {
   // lives in.
   'samples/catalog.sqlite': CATALOG_SQLITE,
   'samples/events.parquet': EVENTS_PARQUET,
-  // Same bytes, second extension: `MockDemo` registers `.pqt` with
+  // Same rows in four row groups, second extension: `MockDemo` registers `.pqt` with
   // `fullLoadMaxBytes: 0` so the streaming half of small-table mode —
   // row-group pruning from footer statistics — is demoed on real data
   // rather than only unit-tested.
-  'samples/events.pqt': EVENTS_PARQUET,
+  'samples/events.pqt': EVENTS_GROUPED_PARQUET,
+  // Written by pandas with a `(month, station)` index, which the viewer
+  // puts first, sparsifies, and pins when the table scrolls right.
+  'samples/path-2013.parquet': PATH_2013_PARQUET,
   // Formats beyond the classic set. JSONL renders as a table; the `.gz`
   // twin is decompressed in the browser and dispatched on its inner
   // extension, so it gets the same table (likewise `.csv.zst`, `.log.gz`).

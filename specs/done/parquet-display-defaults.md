@@ -1,6 +1,6 @@
 # Parquet display defaults: pandas index (first, pinned), 1-based rows, calendar dates, digit grouping; listing fit at phone width
 
-*(From the `$c/hccs/path` session, 2026-12-19.)*
+*(From the `$c/hccs/path` session, 2026-12-19. Built 2026-12-20; see [As built](#as-built) for where it differs.)*
 
 path's `/files` page ([`www/src/FilesPage.tsx`][path FilesPage]) is `<FileTree>` + `ParquetViewer` over its DVX-tracked files. Viewing `data/2013.pqt` there on a phone showed several things that read worse than they should. All of them are generic, so they belong here as defaults rather than as per-project config.
 
@@ -56,7 +56,7 @@ The header row already floats: the table scrolls inside a `maxHeight: 70vh` box 
 
 `RowPager` prints `rows 0–100 / 204`: `rowStart` 0-based inclusive, `rowEnd` exclusive. The other table viewers (`tableBrowser.tsx`: CSV, JSONL, SQLite) print `rows 1–100`. Make parquet match: `rows 1–100 / 204`. Same for the row-group footer (`row group 1 / 3 · rows 0–25,000`).
 
-The URL too: `?page=` is the 0-based row-group index, so the page that says "page 2/3" is `?page=1`. Make it 1-based (first page omitted, as now), matching what's displayed and the PDF viewer's `?page=N` (`specs/pdf-viewer.md`). Old 0-based links then open one page later; the clamp already handles the last one.
+The URL too: `?page=` is the 0-based row-group index, so the page that says "page 2/3" is `?page=1`. Make it 1-based (first page omitted, as now), matching what's displayed and the PDF viewer's `?page=N` (`specs/pdf-viewer.md`). Old 0-based links then open one page *earlier* (`?page=1`, the second page, is now the first); nothing can tell the two apart, so there's no shim.
 
 ## 3. Temporal precision: day, month, year
 
@@ -89,7 +89,23 @@ At ~400px:
 
 path works around all three in `www/src/FilesPage.{tsx,scss}`: `renderCell` wraps sizes in `.files-size` and adds the `<wbr>`s to names, and CSS hides the third column of `table:has(.files-size)`. It drops those after bumping to a build with this.
 
+## As built
+
+- **Pinning threshold**: skipped when the pinned columns would leave less than a *quarter* of the box, not half. At 390px, `month` and `station` are 236px of a 340px box (69%), so "about half" would have turned pinning off for this very file, and the test below with it.
+- **Edge cue**: a 1px rule always ends the index, and the last pinned column's rule thickens to 2px while something is scrolled under it. No shadow: `box-shadow` isn't drawn on the cells of a collapsed-border table.
+- **`?page=`** became 1-based in the SQLite / JSONL / rows viewers too, which had the same 0-based param. For a parquet file small enough to load whole, it's now the page of *rows* (it was the row-group index, so the page the pager showed was never in the URL). CSV's page still isn't in the URL.
+- **Row-group pager under a predicate**: it stepped by file-wide row-group index while `page` indexed the surviving groups, and decoded the wrong group. Fixed, since renumbering touched the same lines. `/mock/samples/events.pqt` has four row groups now, so e2e covers it.
+- **Temporal precision** scans the whole column before settling on `'day'` or coarser, rather than a sample: a time of day past the sample would be dropped from display.
+- **Label names** also cover compact dates (`ym`, `ymd`, `yyyymm`, `yyyymmdd`), suffixes after a space, `-` or `.`, and camelCase (`stationId`).
+- **Digit grouping** judges by the footer's bounds only when every row group has them; otherwise by the decoded rows.
+- **`modified`** also stays when a consumer's `renderCell` returns something for it. `MockStore` takes `defaultLastModified: null`, so a store without mtimes can be mocked; the docs site uses it.
+- The column picker's panel inherited its summary line's opacity (70% or 85%), so the table showed through it. It's opaque now.
+
+path can drop, after bumping: `breakable` and the `.files-size` wrapper from `FilesPage.tsx`'s `renderCell`, and the `.files-size` and `:nth-child(3)` rules from `FilesPage.scss`.
+
 ## Tests
+
+In `test/{temporal,digits,column-pin,parquet-index,breakable}.test.ts` and `e2e/parquet-index.spec.ts`, over the real `2013.pqt` (`site/src/fixtures/path2013.ts`, shown at `/mock/samples/path-2013.parquet`).
 
 Exact equality throughout:
 

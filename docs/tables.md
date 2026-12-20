@@ -199,6 +199,26 @@ Two differences worth knowing: `rowIndex` is absolute in parquet but **page-rela
 
 The registry that will let consumers add formats — and stop every page bundling every renderer — is specced in `specs/viewer-registry.md`.
 
+## Index columns and pinning
+
+pandas writes a frame's index as ordinary columns *after* the data, and names them in the file's `pandas` metadata. The parquet viewer reads that and shows the file the way `pd.read_parquet` does: index columns first (a rule marks where they end), and with two or more, each outer level stated once per run and ditto-marked below (an explicit `ditto` replaces this). A plain `RangeIndex` has no column, and polars and DuckDB write no such metadata, so those files are unchanged.
+
+Index columns also stay in view when the table scrolls right, so a number keeps the key that says what it's for. `pinColumns` sets this for any viewer:
+
+```tsx
+makeCsvViewer({ pinColumns: 1 })                     // the first displayed column
+makeParquetViewer({ pinColumns: ['dt', 'region'] })  // by name
+makeParquetViewer({ pinColumns: 0 })                 // none, not even the index
+```
+
+Pinning is skipped while it would leave less than a quarter of the box for the other columns (a long string key on a phone).
+
+## Digit grouping
+
+Numeric columns group their digits (`121,939`), all or none per column: a column whose values all stay under 10,000 is left bare, as is one whose name says its digits are a label (`id`, `year`, `zip`, `fips`, `code`, or any of those as a suffix, like `station_id`). Parquet judges by the footer's statistics for the whole file where it has them; SQLite, JSONL and the other typed tables judge by the page. CSV has no numeric columns to go by, so it never groups.
+
+It's display only: sorting and filtering see the value, fractions aren't rounded, and the raw digits are on the cell's tooltip. `groupDigits: false` turns it off.
+
 ## Timestamp inference (parquet)
 
 Epoch integers are the worst-reading thing in a data table, and often the column you scan most. The viewer reads a column as temporal on the first signal that hits:
@@ -207,7 +227,7 @@ Epoch integers are the worst-reading thing in a data table, and often the column
 2. **Value range** — every sampled value inside one unit's plausible-epoch window (~1990–2100). The windows are ~3 orders of magnitude apart, so seconds/millis/micros/nanos don't get confused with each other; the unit is read off the data rather than assumed.
 3. **Name gate** — (2) only applies to a column already named like a timestamp (`dt`, `ts`, `time`, `timestamp`, `date`, or a `_at` / `_time` / `_ts` / `_date` suffix). A large-integer `id` column must never become a date, and a name alone never triggers anything.
 
-Mixed units, out-of-window values, or a non-numeric in the column all fall back to rendering raw — a silently mis-rendered timestamp is worse than a visible integer. Output is always UTC with an explicit `Z`, elided to the coarsest form that loses nothing (`2026-04-25 00:00Z`, `… 00:00:37Z`, `… 00:00:37.500Z`, or a bare `2026-04-25` for a `DATE`), and the raw value stays on the cell's `title`. The schema panel labels a guess as `INT64 · epoch millis (inferred)`, so you can always see which readings were inferred rather than declared.
+Mixed units, out-of-window values, or a non-numeric in the column all fall back to rendering raw — a silently mis-rendered timestamp is worse than a visible integer. Output is always UTC with an explicit `Z`, elided per column to the coarsest form that loses nothing (`2026-04-25 00:30Z`, `… 00:00:37Z`, `… 00:00:37.500Z`; a bare `2026-04-25` when every value is a midnight, `2026-04` when they're all firsts of a month, `2026` when they're all January 1sts), and the raw value stays on the cell's `title`. The schema panel labels a guess as `INT64 · epoch millis (inferred)`, so you can always see which readings were inferred rather than declared.
 
 To turn the heuristic off — annotated columns still format — use `makeParquetViewer({ inferTimestamps: false })`. `formatTemporal` / `inferTemporalFormat` are exported from the same subpath if you'd rather drive it yourself from a `renderCell`.
 

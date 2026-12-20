@@ -6,7 +6,7 @@
  *
  *  | column     | written as            | expected rendering          |
  *  |------------|-----------------------|-----------------------------|
- *  | `dt`       | bare `INT64` ms       | `2026-04-25 00:00Z` (guess) |
+ *  | `dt`       | bare `INT64` ms       | `2026-04-25` (guess)        |
  *  | `event_ts` | bare `INT64` ms       | `…00:00:37Z` (guess)        |
  *  | `recorded` | annotated `TIMESTAMP` | `…00:00:37Z` (declared)     |
  *  | `id`       | bare `INT64` ms-range | raw integer (name gate)     |
@@ -61,7 +61,7 @@ function s2Token([lat, lng]: LatLng): string {
  *  cell has somewhere to sit. */
 export const REGION_POINTS: Record<string, LatLng[]> = { nyc: [], sfo: [], lax: [] }
 
-function build(): Uint8Array {
+function eventColumns(): Parameters<typeof parquetWriteBuffer>[0]['columnData'] {
   const dt = new BigInt64Array(N)
   const eventTs = new BigInt64Array(N)
   const id = new BigInt64Array(N)
@@ -73,7 +73,7 @@ function build(): Uint8Array {
 
   for (let i = 0; i < N; i++) {
     // Day-aligned: the common "partition column" shape, and the case
-    // that should elide to minute precision rather than a wall of zeros.
+    // that should elide to a bare day rather than a wall of zeros.
     dt[i] = BigInt(EPOCH_START + Math.floor(i / 24) * DAY_MS)
     // Same instants at second granularity, so the column renders one
     // tier finer than `dt`.
@@ -93,21 +93,24 @@ function build(): Uint8Array {
     s2Cell[i] = s2Token(pt)
   }
 
-  const buf = parquetWriteBuffer({
-    columnData: [
-      { name: 'dt', data: dt, type: 'INT64' },
-      { name: 'event_ts', data: eventTs, type: 'INT64' },
-      { name: 'recorded', data: recorded, type: 'TIMESTAMP' },
-      { name: 'id', data: id, type: 'INT64' },
-      { name: 'region', data: region, type: 'STRING' },
-      { name: 's2_cell', data: s2Cell, type: 'STRING' },
-      { name: 'value', data: value, type: 'DOUBLE' },
-    ],
-  })
-  return new Uint8Array(buf)
+  return [
+    { name: 'dt', data: dt, type: 'INT64' },
+    { name: 'event_ts', data: eventTs, type: 'INT64' },
+    { name: 'recorded', data: recorded, type: 'TIMESTAMP' },
+    { name: 'id', data: id, type: 'INT64' },
+    { name: 'region', data: region, type: 'STRING' },
+    { name: 's2_cell', data: s2Cell, type: 'STRING' },
+    { name: 'value', data: value, type: 'DOUBLE' },
+  ]
 }
 
-export const EVENTS_PARQUET = build()
+const EVENTS = eventColumns()
+
+export const EVENTS_PARQUET = new Uint8Array(parquetWriteBuffer({ columnData: EVENTS }))
+
+/** The same rows in four row groups, whose `id` ranges don't overlap, so a
+ *  comparison on `id` rules some of them out. */
+export const EVENTS_GROUPED_PARQUET = new Uint8Array(parquetWriteBuffer({ columnData: EVENTS, rowGroupSize: 60 }))
 
 /** A GCS-listing-shaped parquet for the `foldConstantColumns` demo,
  *  mirroring the mgu shard that motivated it: `bucket` and `region` are

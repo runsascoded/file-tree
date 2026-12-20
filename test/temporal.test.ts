@@ -31,15 +31,15 @@ function render(col: TemporalColumn, values: unknown[], opts?: { infer?: boolean
 describe('signal (a): type annotations', () => {
   it('reads a TIMESTAMP logical type at its declared unit', () => {
     const col: TemporalColumn = { name: 'whenever', physicalType: 'INT64', logicalType: 'TIMESTAMP', timeUnit: 'MICROS' }
-    expect(inferTemporalFormat(col, [DT_US])).toEqual<TemporalFormat>({ unit: 'MICROS', precision: 'min', source: 'logical' })
-    expect(render(col, [DT_US])).toEqual(['2026-04-25 00:00Z'])
+    expect(inferTemporalFormat(col, [DT_US])).toEqual<TemporalFormat>({ unit: 'MICROS', precision: 'day', source: 'logical' })
+    expect(render(col, [DT_US])).toEqual(['2026-04-25'])
   })
 
   it('reads legacy converted types', () => {
     expect(inferTemporalFormat({ name: 'x', physicalType: 'INT64', convertedType: 'TIMESTAMP_MILLIS' }, [DT_MS]))
-      .toEqual<TemporalFormat>({ unit: 'MILLIS', precision: 'min', source: 'converted' })
+      .toEqual<TemporalFormat>({ unit: 'MILLIS', precision: 'day', source: 'converted' })
     expect(inferTemporalFormat({ name: 'x', physicalType: 'INT64', convertedType: 'TIMESTAMP_MICROS' }, [DT_US]))
-      .toEqual<TemporalFormat>({ unit: 'MICROS', precision: 'min', source: 'converted' })
+      .toEqual<TemporalFormat>({ unit: 'MICROS', precision: 'day', source: 'converted' })
   })
 
   it('renders DATE as a bare day, from days-since-epoch', () => {
@@ -50,27 +50,27 @@ describe('signal (a): type annotations', () => {
 
   it('fires on a name the gate would reject — annotation needs no gate', () => {
     const col: TemporalColumn = { name: 'id', physicalType: 'INT64', logicalType: 'TIMESTAMP', timeUnit: 'MILLIS' }
-    expect(render(col, [DT_MS])).toEqual(['2026-04-25 00:00Z'])
+    expect(render(col, [DT_MS])).toEqual(['2026-04-25'])
   })
 
   it('reads Date values as already-converted, whatever the name', () => {
     // hyparquet resolves annotated TIMESTAMP columns to JS `Date`, so
     // the annotation can be invisible by the time we see the values.
     const col: TemporalColumn = { name: 'id', physicalType: 'INT64' }
-    expect(inferTemporalFormat(col, [new Date(DT_MS)])).toEqual<TemporalFormat>({ unit: 'MILLIS', precision: 'min', source: 'logical' })
-    expect(render(col, [new Date(DT_MS)])).toEqual(['2026-04-25 00:00Z'])
+    expect(inferTemporalFormat(col, [new Date(DT_MS)])).toEqual<TemporalFormat>({ unit: 'MILLIS', precision: 'day', source: 'logical' })
+    expect(render(col, [new Date(DT_MS)])).toEqual(['2026-04-25'])
   })
 })
 
 describe('signals (b)+(c): range heuristic behind a name gate', () => {
   it('renders the motivating ctbk case as a readable instant', () => {
     // `dt` in avail-v6/3m/8d/2026-04-25.parquet: bare INT64 epoch ms.
-    expect(render(bareInt64('dt'), [DT_MS])).toEqual(['2026-04-25 00:00Z'])
+    expect(render(bareInt64('dt'), [DT_MS])).toEqual(['2026-04-25'])
   })
 
   it('labels the reading as inferred, not as a declared type', () => {
     expect(inferTemporalFormat(bareInt64('dt'), [DT_MS]))
-      .toEqual<TemporalFormat>({ unit: 'MILLIS', precision: 'min', source: 'inferred' })
+      .toEqual<TemporalFormat>({ unit: 'MILLIS', precision: 'day', source: 'inferred' })
   })
 
   it('picks the unit from the value range', () => {
@@ -115,15 +115,15 @@ describe('signals (b)+(c): range heuristic behind a name gate', () => {
 
   it('only considers INT64 / DOUBLE physical types', () => {
     expect(render({ name: 'ts', physicalType: 'INT32' }, [DT_S])).toBe(null)
-    expect(render({ name: 'ts', physicalType: 'DOUBLE' }, [DT_S])).toEqual(['2026-04-25 00:00Z'])
+    expect(render({ name: 'ts', physicalType: 'DOUBLE' }, [DT_S])).toEqual(['2026-04-25'])
   })
 
   it('skips nulls rather than disqualifying the column', () => {
-    expect(render(bareInt64('ts'), [null, DT_MS, undefined])).toEqual(['null', '2026-04-25 00:00Z', 'undefined'])
+    expect(render(bareInt64('ts'), [null, DT_MS, undefined])).toEqual(['null', '2026-04-25', 'undefined'])
   })
 
   it('reads bigint values, and keeps ms precision past 2^53', () => {
-    expect(render(bareInt64('ts'), [BigInt(DT_MS)])).toEqual(['2026-04-25 00:00Z'])
+    expect(render(bareInt64('ts'), [BigInt(DT_MS)])).toEqual(['2026-04-25'])
     // A nanosecond epoch exceeds Number.MAX_SAFE_INTEGER; narrowing
     // before dividing would lose whole milliseconds.
     expect(toMillis(DT_NS + 123456789n, 'NANOS')).toBe(DT_MS + 123)
@@ -132,12 +132,13 @@ describe('signals (b)+(c): range heuristic behind a name gate', () => {
   it('is suppressed by `infer: false`, which leaves annotations alone', () => {
     expect(render(bareInt64('dt'), [DT_MS], { infer: false })).toBe(null)
     const annotated: TemporalColumn = { name: 'dt', physicalType: 'INT64', logicalType: 'TIMESTAMP', timeUnit: 'MILLIS' }
-    expect(render(annotated, [DT_MS], { infer: false })).toEqual(['2026-04-25 00:00Z'])
+    expect(render(annotated, [DT_MS], { infer: false })).toEqual(['2026-04-25'])
   })
 })
 
 describe('precision tiers', () => {
   const precisionOf = (values: unknown[]) => inferTemporalFormat(bareInt64('ts'), values)?.precision ?? null
+  const utc = (...ymd: [number, number, number]) => Date.UTC(ymd[0], ymd[1] - 1, ymd[2])
 
   it('elides to the coarsest unit that loses nothing', () => {
     expect([
@@ -145,16 +146,35 @@ describe('precision tiers', () => {
       precisionOf([DT_MS + 60000]),         // minute-aligned
       precisionOf([DT_MS + 1000]),          // whole second
       precisionOf([DT_MS + 1500]),          // sub-second
-    ]).toEqual(['min', 'min', 'sec', 'ms'])
+    ]).toEqual(['day', 'min', 'sec', 'ms'])
   })
 
-  it('renders each tier with an explicit UTC marker', () => {
+  it('reads whole days, months and years off the alignment', () => {
+    expect(render(bareInt64('ts'), [utc(2013, 1, 1), utc(2013, 1, 2)])).toEqual(['2013-01-01', '2013-01-02'])
+    expect(render(bareInt64('ts'), [utc(2013, 1, 1), utc(2013, 2, 1)])).toEqual(['2013-01', '2013-02'])
+    expect(render(bareInt64('ts'), [utc(2013, 1, 1), utc(2014, 1, 1)])).toEqual(['2013', '2014'])
+  })
+
+  it('needs two distinct values for a month or a year', () => {
+    expect(render(bareInt64('ts'), [utc(2013, 2, 1), utc(2013, 2, 1)])).toEqual(['2013-02-01', '2013-02-01'])
+    expect(render(bareInt64('ts'), [utc(2013, 1, 1)])).toEqual(['2013-01-01'])
+  })
+
+  it('reads a time of day past the sampled prefix', () => {
+    // A whole-day reading drops the time, so it has to hold for every
+    // value, not just the first 10,000.
+    const days = Array.from({ length: 12_000 }, (_, i) => utc(2013, 1, 1) + (i % 365) * 86_400_000)
+    expect(precisionOf(days)).toBe('day')
+    expect(precisionOf([...days, DT_MS + 60_000])).toBe('min')
+  })
+
+  it('renders each time tier with an explicit UTC marker', () => {
     expect([
-      render(bareInt64('ts'), [DT_MS]),
+      render(bareInt64('ts'), [DT_MS + 60000]),
       render(bareInt64('ts'), [DT_MS + 1000]),
       render(bareInt64('ts'), [DT_MS + 1500]),
     ]).toEqual([
-      ['2026-04-25 00:00Z'],
+      ['2026-04-25 00:01Z'],
       ['2026-04-25 00:00:01Z'],
       ['2026-04-25 00:00:01.500Z'],
     ])
@@ -171,8 +191,8 @@ describe('precision tiers', () => {
 
   it('keeps sub-ms nanosecond detail out of the display', () => {
     // Nothing below a millisecond is renderable, so a ns column that's
-    // ms-aligned stays at the minute tier.
-    expect(render(bareInt64('ts'), [DT_NS + 500n])).toEqual(['2026-04-25 00:00Z'])
+    // midnight-aligned to the millisecond reads as whole days.
+    expect(render(bareInt64('ts'), [DT_NS + 500n])).toEqual(['2026-04-25'])
   })
 })
 
@@ -190,7 +210,7 @@ describe('inferColumnFormats', () => {
       { cell: '89283082807ffff', dt: DT_MS + 86400000, count_sum: 7.0, duration_sum: 1777075200.5 },
     ]
     expect([...inferColumnFormats(schema, rows).entries()]).toEqual([
-      ['dt', { unit: 'MILLIS', precision: 'min', source: 'inferred' }],
+      ['dt', { unit: 'MILLIS', precision: 'day', source: 'inferred' }],
     ])
   })
 

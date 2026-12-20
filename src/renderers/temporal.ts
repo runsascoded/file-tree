@@ -31,7 +31,7 @@ export type TemporalUnit = 'DAYS' | 'SECONDS' | 'MILLIS' | 'MICROS' | 'NANOS'
 /** How much of the time to print. Chosen from the sampled values'
  *  alignment, so a column of midnight-aligned days doesn't render as a
  *  wall of zeros. */
-export type TemporalPrecision = 'day' | 'min' | 'sec' | 'ms'
+export type TemporalPrecision = 'year' | 'month' | 'day' | 'min' | 'sec' | 'ms'
 
 /** Which signal produced the interpretation — `inferred` is the
  *  heuristic (b+c) and is worth surfacing in UI, since it's a guess. */
@@ -154,22 +154,46 @@ function unitFromValues(col: TemporalColumn, values: Iterable<unknown>): { unit:
   return unit === null ? null : { unit, source: 'inferred' }
 }
 
-/** Coarsest precision that loses nothing across the sampled values.
- *  Alignment is always measured in milliseconds, after normalization,
- *  so `Date`s and raw integers take the same path. */
+/** Coarsest precision that loses nothing across the values. Alignment is
+ *  always measured in UTC milliseconds, after normalization, so `Date`s
+ *  and raw integers take the same path.
+ *
+ *  `'month'` and `'year'` also need two distinct values: one value can't
+ *  show the granularity, and a lone `2013-01-01` shouldn't print as
+ *  `2013`.
+ *
+ *  Sampling stops at `SAMPLE_LIMIT` once a time of day has been seen. A
+ *  column that still looks whole-day is scanned to the end: printing it
+ *  as a day drops the time, so that has to hold for every value. */
 function precisionOf(values: Iterable<unknown>, unit: TemporalUnit): TemporalPrecision {
-  let subSecond = false
-  let withinMinute = false
+  let sec = false
+  let time = false
+  let day = false
+  let month = false
+  let first: number | null = null
+  let distinct = false
   let seen = 0
   for (const v of values) {
-    if (seen >= SAMPLE_LIMIT) break
+    if (time && seen >= SAMPLE_LIMIT) break
     const ms = toMillis(v, unit)
     if (ms === null) continue
     seen++
-    if (!Number.isInteger(ms) || ms % 1000 !== 0) { subSecond = true; break }
-    if (ms % 60000 !== 0) withinMinute = true
+    if (!Number.isInteger(ms) || ms % 1000 !== 0) return 'ms'
+    if (ms % 60_000 !== 0) sec = true
+    if (ms % MS_PER_DAY !== 0) time = true
+    if (time) continue
+    if (first === null) first = ms
+    else if (ms !== first) distinct = true
+    if (day) continue
+    const d = new Date(ms)
+    if (d.getUTCDate() !== 1) day = true
+    else if (d.getUTCMonth() !== 0) month = true
   }
-  return subSecond ? 'ms' : withinMinute ? 'sec' : 'min'
+  if (sec) return 'sec'
+  // No values: nothing says the column is whole days.
+  if (time || seen === 0) return 'min'
+  if (day || !distinct) return 'day'
+  return month ? 'month' : 'year'
 }
 
 /** Decide whether `col` is temporal, and how precisely to print it.
@@ -200,20 +224,24 @@ export function inferTemporalFormat(
 }
 
 /** Render a cell as a UTC instant, or `null` if it isn't one.
- *  Always UTC with an explicit `Z`: these are analytical files, and
- *  coercing to local time invents a timezone the data doesn't carry. */
+ *  Always UTC, with an explicit `Z` on a time: these are analytical
+ *  files, and coercing to local time invents a timezone the data doesn't
+ *  carry. */
 export function formatTemporal(v: unknown, fmt: TemporalFormat): string | null {
   const ms = toMillis(v, fmt.unit)
   if (ms === null) return null
   const d = new Date(ms)
   if (Number.isNaN(d.getTime())) return null
   const iso = d.toISOString()   // 2026-04-25T00:00:00.000Z
-  const day = iso.slice(0, 10)
+  // Years outside 0–9999 print signed, with six digits.
+  const day = iso.slice(0, iso.indexOf('T'))
   switch (fmt.precision) {
+    case 'year': return day.slice(0, -6)
+    case 'month': return day.slice(0, -3)
     case 'day': return day
-    case 'min': return `${day} ${iso.slice(11, 16)}Z`
-    case 'sec': return `${day} ${iso.slice(11, 19)}Z`
-    case 'ms': return `${day} ${iso.slice(11, 23)}Z`
+    case 'min': return `${day} ${iso.slice(-13, -8)}Z`
+    case 'sec': return `${day} ${iso.slice(-13, -5)}Z`
+    case 'ms': return `${day} ${iso.slice(-13, -1)}Z`
   }
 }
 

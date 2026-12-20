@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import type { Entry, Store } from '../types'
 import type { TreeSource } from '../renderers/treeSource'
+import { breakable } from './breakable'
 import { fmtSize } from './fmt'
 import type { MarkdownRenderer } from './FileTree'
 import { markdownCtx } from './markdownLinks'
@@ -252,6 +253,18 @@ export function DirListing({ store, prefix, routeBase, rootPrefix = '', q: qExte
   }
 
   const baseTrimmed = routeBase.replace(/\/+$/, '')
+  const hrefOf = (e: Entry) => `${baseTrimmed}/${keyToSplat(e.key, rootPrefix)}`
+  const cell = (entry: Entry, column: CellColumn, defaultNode: ReactNode) =>
+    renderCell ? renderCell({ entry, column, prefix, href: hrefOf(entry), defaultNode }) : defaultNode
+  const modified = (e: Entry) => cell(e, 'modified', e.lastModified?.slice(0, 10) ?? '')
+  // Many stores have no mtimes (a manifest, a plain HTTP index), and an
+  // empty column still takes its width from the names. Judged over the
+  // whole listing, so filtering doesn't add or drop it.
+  const showModified = entries.some(e => {
+    if (e.lastModified) return true
+    const node = modified(e)
+    return node !== null && node !== undefined && node !== '' && typeof node !== 'boolean'
+  })
   return (
     <>
       {filterUI}
@@ -260,17 +273,12 @@ export function DirListing({ store, prefix, routeBase, rootPrefix = '', q: qExte
           <tr style={{ textAlign: 'left', opacity: 0.7 }}>
             <th style={{ padding: '0.2em 0.6em 0.2em 0', fontWeight: 400 }}>name</th>
             <th style={{ padding: '0.2em 0.6em', fontWeight: 400, textAlign: 'right' }}>size</th>
-            <th style={{ padding: '0.2em 0', fontWeight: 400, textAlign: 'right' }}>modified</th>
+            {showModified && <th style={{ padding: '0.2em 0', fontWeight: 400, textAlign: 'right' }}>modified</th>}
           </tr>
         </thead>
         <tbody>
           {filtered.map(e => {
-            const name = basename(e.key)
-            const splat = keyToSplat(e.key, rootPrefix)
-            const href = `${baseTrimmed}/${splat}`
-            const rowPath = splat.replace(/\/+$/, '')
-            const cell = (column: CellColumn, defaultNode: ReactNode) =>
-              renderCell ? renderCell({ entry: e, column, prefix, href, defaultNode }) : defaultNode
+            const rowPath = keyToSplat(e.key, rootPrefix).replace(/\/+$/, '')
             return (
               <tr
                 key={e.key}
@@ -284,19 +292,21 @@ export function DirListing({ store, prefix, routeBase, rootPrefix = '', q: qExte
                 }}
               >
                 <td style={{ padding: '0.3em 0.6em 0.3em 0', fontFamily: 'ui-monospace, monospace' }}>
-                  {cell('name', (
-                    <Link to={href}>
+                  {cell(e, 'name', (
+                    <Link to={hrefOf(e)}>
                       {e.isDir ? <span style={{ opacity: 0.6 }}>📁 </span> : null}
-                      {name}{e.isDir ? '/' : ''}
+                      {breakable(basename(e.key))}{e.isDir ? '/' : ''}
                     </Link>
                   ))}
                 </td>
-                <td style={{ padding: '0.3em 0.6em', textAlign: 'right', fontVariantNumeric: 'tabular-nums', opacity: e.isDir && !dirSizes?.has(e.key) ? 0.4 : 1 }}>
-                  {cell('size', e.isDir ? dirSize(dirSizes, e.key) : fmtSize(e.size))}
+                <td style={{ padding: '0.3em 0.6em', textAlign: 'right', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums', opacity: e.isDir && !dirSizes?.has(e.key) ? 0.4 : 1 }}>
+                  {cell(e, 'size', e.isDir ? dirSize(dirSizes, e.key) : fmtSize(e.size))}
                 </td>
-                <td style={{ padding: '0.3em 0', textAlign: 'right', fontVariantNumeric: 'tabular-nums', opacity: 0.6, fontSize: '0.9em' }}>
-                  {cell('modified', e.lastModified?.slice(0, 10) ?? '')}
-                </td>
+                {showModified && (
+                  <td style={{ padding: '0.3em 0', textAlign: 'right', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums', opacity: 0.6, fontSize: '0.9em' }}>
+                    {modified(e)}
+                  </td>
+                )}
               </tr>
             )
           })}

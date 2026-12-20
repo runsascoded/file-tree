@@ -40,7 +40,7 @@ test.describe('snapshot demo', () => {
       ['docs/', 'changed', '4.5 KB', '4.8 KB'],
       ['formats/', 'unchanged', '10.5 KB', '10.5 KB'],
       ['logs/', 'changed', '3.5 KB', '4.4 KB'],
-      ['samples/', 'changed', '78.4 KB', '84.7 KB'],
+      ['samples/', 'changed', '78.4 KB', '100.4 KB'],
       ['tmp/', 'removed', '4.0 KB', '—'],
     ])
   })

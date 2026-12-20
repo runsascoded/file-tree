@@ -79,9 +79,9 @@ test.describe('MockDemo', () => {
     await page.getByRole('button', { name: 'Treemap view' }).click()
     await expect(page).toHaveURL(/\?view=tree$/)
     // The map's own crumb bar reports the rooted node + its recursive
-    // total (105.7 KB = samples 84.7K + formats 10.5K + logs 4.4K + docs 4.8K + the rest).
+    // total (121.4 KB = samples 100.4K + formats 10.5K + logs 4.4K + docs 4.8K + the rest).
     await expect(page.getByText('root').first()).toBeVisible()
-    await expect(page.getByText('105.7 KB')).toBeVisible()
+    await expect(page.getByText('121.4 KB')).toBeVisible()
     // samples dominates the map; its cell carries label + size. Locate
     // the branch cell itself (the click handler) rather than the label
     // span inside it, which the cell div intercepts pointer events for.
@@ -96,7 +96,7 @@ test.describe('MockDemo', () => {
     // (top-left) so a nested child tile can't intercept.
     await samples.click({ position: { x: 30, y: 10 } })
     await expect(page).toHaveURL(/\/mock\/samples\/?$/)
-    await expect(page.getByText('84.7 KB')).toBeVisible()
+    await expect(page.getByText('100.4 KB')).toBeVisible()
     const catalog = page.locator('.dt-treemap-cell', { hasText: 'catalog.sqlite' }).first()
     await expect(catalog).toBeVisible()
     await expect(catalog).toContainText('72.0 KB')
@@ -113,9 +113,9 @@ test.describe('MockDemo', () => {
     await samples.click({ position: { x: 30, y: 10 } })
 
     await expect(page).toHaveURL(/\/mock\/samples\/?$/)
-    // The listing followed: samples/ has three files, and a samples/ row is
+    // The listing followed: samples/ has four files, and a samples/ row is
     // gone (we're inside it now).
-    await expect(page.getByText('3 entries')).toBeVisible()
+    await expect(page.getByText('4 entries')).toBeVisible()
     await expect(page.getByRole('link', { name: 'catalog.sqlite', exact: true })).toBeVisible()
     await expect(page.getByRole('row').filter({ hasText: /📁\s*samples\// })).toHaveCount(0)
     // …and the breadcrumb.
@@ -293,7 +293,7 @@ test.describe('MockDemo', () => {
     // being read as a date. The `$` on `value` comes from the demo's
     // `renderCell`, so this row pins the hook too.
     expect(await parquetRow(page, 0)).toEqual([
-      '2026-04-25 00:00Z', '2026-04-25 00:00:00Z', '2026-04-25 00:00:00Z',
+      '2026-04-25', '2026-04-25 00:00:00Z', '2026-04-25 00:00:00Z',
       '1777075200000', 'nyc', '89c259c413', '$0.00',
     ])
   })
@@ -303,7 +303,7 @@ test.describe('MockDemo', () => {
     const pager = page.getByText(/^rows /)
 
     await page.getByRole('button', { name: '\u203a', exact: true }).first().click()
-    await expect(pager).toHaveText('rows 100\u2013200 / 240 \u00b7 page 2/3')
+    await expect(pager).toHaveText('rows 101\u2013200 / 240 \u00b7 page 2/3')
 
     // `dt` renders as an inferred epoch; `epoch` puts the integer back.
     await page.getByTitle('dt format').selectOption('epoch')
@@ -313,7 +313,7 @@ test.describe('MockDemo', () => {
     // component type, so changing one re-renders the table rather than
     // remounting it. A remount would reset the pager to page 1/3 and
     // drop the row-group cache.
-    await expect(pager).toHaveText('rows 100\u2013200 / 240 \u00b7 page 2/3')
+    await expect(pager).toHaveText('rows 101\u2013200 / 240 \u00b7 page 2/3')
 
     // Only the chosen column changes — `event_ts` is still formatted.
     expect((await parquetRow(page, 0))[1]).toBe('2026-04-25 01:01:40Z')
@@ -411,7 +411,7 @@ test.describe('MockDemo', () => {
 
     // Third click clears it, back to file order.
     await page.getByTitle('Sort by value').click()
-    expect((await parquetRow(page, 0))[0]).toBe('2026-04-25 00:00Z')
+    expect((await parquetRow(page, 0))[0]).toBe('2026-04-25')
   })
 
   test('filters a small table, counting matches', async ({ page }) => {
@@ -422,23 +422,39 @@ test.describe('MockDemo', () => {
   })
 
   test('above the threshold, a comparison prunes row groups from the footer', async ({ page }) => {
-    // `.pqt` is the same bytes registered with `fullLoadMaxBytes: 0`, so
+    // `.pqt` is the same rows in four row groups, registered with `fullLoadMaxBytes: 0`, so
     // this is the streaming path. There's no table to filter — but a
     // comparison can still be answered from statistics already loaded,
     // without decoding any column data.
     await page.goto('/mock/samples/events.pqt?q=id >= 1777075200500')
-    await expect(page.getByText('1 / 1 row groups can match')).toBeVisible()
+    await expect(page.getByText('3 / 4 row groups can match')).toBeVisible()
 
     // A value outside every range prunes everything, and says so
     // instead of rendering an empty table.
     await page.goto('/mock/samples/events.pqt?q=id >= 9999999999999')
-    await expect(page.getByText('0 / 1 row groups can match')).toBeVisible()
+    await expect(page.getByText('0 / 4 row groups can match')).toBeVisible()
     await expect(page.getByText(/^No row group can contain a match/)).toBeVisible()
 
     // A bare word is not a comparison: a substring says nothing about a
     // range, so nothing can be pruned and the viewer says why.
     await page.goto('/mock/samples/events.pqt?q=nyc')
     await expect(page.getByText(/only comparisons/)).toBeVisible()
+  })
+
+  test('the pager steps through the row groups a comparison left', async ({ page }) => {
+    // Row groups 3 and 4 can match; the pager's two pages are those.
+    await page.goto('/mock/samples/events.pqt?q=id >= 1777075200840')
+    const footer = page.getByText(/^row group \d/)
+    const firstId = async () => (await parquetRow(page, 0))[3]
+    await expect(page.getByText('2 / 4 row groups can match')).toBeVisible()
+    await expect(footer).toHaveText('row group 3 / 4 · rows 121–180 / 240 · 1.8 KB')
+    await expect.poll(firstId).toBe('1777075200840')
+
+    await page.getByRole('button', { name: '»', exact: true }).click()
+    await expect(footer).toHaveText('row group 4 / 4 · rows 181–240 / 240 · 1.8 KB')
+    await expect.poll(firstId).toBe('1777075201260')
+    await expect(page).toHaveURL(/[?&]page=2(&|$)/)
+    await expect(page.getByRole('button', { name: '»', exact: true })).toBeDisabled()
   })
 
   test('publishes the page and the hovered cell to a sibling panel', async ({ page }) => {
@@ -460,7 +476,7 @@ test.describe('MockDemo', () => {
 
     // Paging re-publishes.
     await page.getByRole('button', { name: '›', exact: true }).first().click()
-    await expect(aside).toContainText('rows 100–200')
+    await expect(aside).toContainText('rows 101–200')
   })
 
   test('a parquet cell can link to another file in the tree', async ({ page }) => {
@@ -627,11 +643,11 @@ test.describe('MockDemo', () => {
   test('sqlite keeps a shared ?page=', async ({ page }) => {
     // The page-reset effect has to fire on a *change* of table/filter/
     // sort, not on mount — otherwise a pasted link opens at page 1.
-    await page.goto('/mock/samples/catalog.sqlite?table=stations&q=lax&page=1')
+    await page.goto('/mock/samples/catalog.sqlite?table=stations&q=lax&page=2')
     await expect(page.getByText('page 2 / 2')).toBeVisible()
     expect(await sqliteRow(page, 0)).toEqual(
       ['77', 'Station 077', 'lax', '27', '37.77', '-121.23'])
-    await expect(page).toHaveURL(/page=1/)
+    await expect(page).toHaveURL(/page=2/)
   })
 
   test('the same view renders against a remote engine', async ({ page }) => {

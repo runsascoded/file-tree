@@ -16,6 +16,7 @@ import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode } from 're
 import type { SortComparators } from './tableSort'
 // Type-only (erased at build) — no runtime dependency on the React module.
 import type { ResizeScope } from './columnResize'
+import type { PinOption } from './columnPin'
 import type { DittoOption, GroupRows, PathsOption, TableRun } from './tableRuns'
 
 /** What a viewer can say about a column without knowing its format.
@@ -262,6 +263,17 @@ export interface TableViewerOptions<C extends TableColumn = TableColumn> {
    *  global), or your own `(columns, path) => string`. See `columnResize`
    *  and {@link ResizeScope}. */
   resizableColumns?: boolean | ColumnResizeConfig
+  /** Columns that stay in view while the table scrolls right: the first N
+   *  displayed, or these by name. `0` for none, the default, except that
+   *  parquet pins a pandas index. Skipped when the pinned columns would
+   *  fill most of the box (a long string key on a phone). */
+  pinColumns?: PinOption
+  /** Group the digits of numeric columns (`121,939`). Per column: one whose
+   *  values all stay under 10,000, or whose name says its digits are a label
+   *  (`id`, `year`, `zip_code`), stays bare. Display only; the raw value is
+   *  on the cell's tooltip. Default `true`. No effect on CSV, which has no
+   *  numeric columns to go by. */
+  groupDigits?: boolean
 }
 
 /** Options for {@link TableViewerOptions.resizableColumns} beyond a bare

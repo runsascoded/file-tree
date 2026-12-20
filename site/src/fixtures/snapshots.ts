@@ -8,7 +8,7 @@
  *
  *  Two scans of the `/mock` tree: the newest *is* `DEMO_FIXTURE`, so the
  *  listing and the snapshot agree; the older one is a month earlier —
- *  a few logs and a sample not yet written, a shorter intro, and a cache
+ *  a few logs and two samples not yet written, a shorter intro, and a cache
  *  file since deleted. */
 import { parquetWriteBuffer } from 'hyparquet-writer'
 import { DEMO_FIXTURE } from './demo'
@@ -28,11 +28,11 @@ const T_NEW = Date.parse('2026-09-01T00:00:00Z') / 1000
 const NEW: Record<string, File> = Object.fromEntries(
   Object.entries(DEMO_FIXTURE).map(([k, v]) => [k, { size: byteLen(v), mtime: T_OLD - 86_400 }]),
 )
-for (const k of ['logs/2026-01-05.log', 'logs/2026-01-06.log', 'logs/2026-01-07.log', 'samples/events.pqt', 'docs/intro.md']) {
+for (const k of ['logs/2026-01-05.log', 'logs/2026-01-06.log', 'logs/2026-01-07.log', 'samples/events.pqt', 'samples/path-2013.parquet', 'docs/intro.md']) {
   if (NEW[k]) NEW[k] = { ...NEW[k], mtime: T_NEW - 86_400 }
 }
 const OLD: Record<string, File> = {
-  ...Object.fromEntries(Object.entries(NEW).filter(([k]) => !/^logs\/2026-01-0[5-7]|^samples\/events\.pqt$/.test(k))),
+  ...Object.fromEntries(Object.entries(NEW).filter(([k]) => !/^logs\/2026-01-0[5-7]|^samples\/(events\.pqt|path-2013\.parquet)$/.test(k))),
   'docs/intro.md': { size: Math.round(NEW['docs/intro.md']!.size / 2), mtime: T_OLD - 86_400 },
   'tmp/cache.bin': { size: 4096, mtime: T_OLD - 86_400 },
 }

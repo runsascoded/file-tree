@@ -28,6 +28,8 @@ export interface TableRowsProps<C extends TableColumn = TableColumn> {
   colStyles: Map<string, ColStyle>
   /** A column's pinned width (`useColumnWidths().styleFor`). */
   widthStyle?: (col: string) => CSSProperties
+  /** Final say on a column's `<td>` style (`useColumnPins().style`). */
+  cellStyle?: (col: string, base: CSSProperties) => CSSProperties
   el: ResolvedElide<C>
   ditto?: DittoOption
   paths?: PathsOption
@@ -92,7 +94,7 @@ function scroller(el: HTMLElement): HTMLElement | Window {
 }
 
 export function TableRows<C extends TableColumn = TableColumn>({
-  rows, columns, path, colStyles, widthStyle, el, ditto, paths, groups, renderCell,
+  rows, columns, path, colStyles, widthStyle, cellStyle, el, ditto, paths, groups, renderCell,
   defaultNode, raw, rowIndex, rowKey = i => i, rowStyle, onCellHover, usePersistedState, children,
 }: TableRowsProps<C>) {
   const use = usePersistedState ?? defaultUseState
@@ -162,7 +164,7 @@ export function TableRows<C extends TableColumn = TableColumn>({
   const setHover = (d: number | null) => {
     tbody.current?.style.setProperty('--ft-hover', String(d ?? -1e4))
     if (hoverStyle.current) {
-      hoverStyle.current.textContent = d === null ? '' : `tbody[data-ft="${id}"] > tr[data-d="${d}"] > td:not([rowspan]) { background: ${ROW_HOVER}; }`
+      hoverStyle.current.textContent = d === null ? '' : `tbody[data-ft="${id}"] > tr[data-d="${d}"] > td:not([rowspan]) { background: ${ROW_HOVER}; --ft-tint: ${ROW_HOVER}; }`
     }
   }
   const onMouseMove = (e: ReactMouseEvent<HTMLTableSectionElement>) => {
@@ -231,10 +233,13 @@ export function TableRows<C extends TableColumn = TableColumn>({
     else (sc as HTMLElement).scrollTop += delta
   }
 
-  const width = (c: string) => widthStyle?.(c) ?? {}
   const coveredTo = new Map<string, number>()
   const covered = (c: string, d: number) => (coveredTo.get(c) ?? -1) >= d
-  const cellBase = (c: C): CSSProperties => ({ ...(colStyles.get(c.name)?.cell ?? TD_STYLE), ...width(c.name) })
+  const bases = new Map(columns.map(c => {
+    const base = { ...(colStyles.get(c.name)?.cell ?? TD_STYLE), ...widthStyle?.(c.name) }
+    return [c.name, cellStyle?.(c.name, base) ?? base]
+  }))
+  const cellBase = (c: C): CSSProperties => bases.get(c.name)!
   const indentStyle = (c: C, depth: number): CSSProperties =>
     (depth ? { paddingLeft: `calc(${cellBase(c).paddingLeft ?? '0.6em'} + ${depth * INDENT_EM}em)` } : {})
 
@@ -326,7 +331,7 @@ export function TableRows<C extends TableColumn = TableColumn>({
         rowSpan={span}
         data-run={m.runRows.length}
         className={colStyles.get(c.name)?.cellClass}
-        style={{ ...style, overflow: 'visible', verticalAlign: 'top', position: 'relative' }}
+        style={{ position: 'relative', ...style, overflow: 'visible', verticalAlign: 'top' }}
         {...props}
       >
         <span aria-hidden style={{

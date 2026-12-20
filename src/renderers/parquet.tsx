@@ -21,7 +21,7 @@ import { useEffect, useMemo, useState, type CSSProperties, type ReactNode, useRe
 import type { Compressors } from 'hyparquet'
 import type { Store } from '../types'
 import {
-  constantColumns, isSortedBy, NUMERIC_TYPES, parsePredicate, pruneRowGroups, useAllRows, useParquetMeta, useRowGroup,
+  columnMagnitude, constantColumns, indexFirst, isSortedBy, NUMERIC_TYPES, parsePredicate, pruneRowGroups, useAllRows, useParquetMeta, useRowGroup,
   type ParquetColumn, type ParquetColumnStats, type ParquetMeta, type RowGroupInfo,
 } from './parquetData'
 
@@ -36,7 +36,9 @@ import { fmtSize } from '../react/fmt'
 import { defaultUseState, type PersistedState } from '../react/persistedState'
 import { formatTemporal, inferColumnFormats, type TemporalColumn, type TemporalFormat } from './temporal'
 import { ColumnPicker, FilterInput, filterRows, useColumnVisibility, useFilter, usePageNotify } from './tableControls'
+import { HEAD_BACKGROUND, useColumnPins } from './columnPin'
 import { ColumnResizeHandle, useColumnWidths } from './columnResize'
+import { columnGroupsDigits, groupDigits as fmtDigits, maxMagnitude } from './digits'
 import { DEFAULT_FULL_LOAD_MAX_BYTES, sortGlyph, useSort, useSortedRows } from './tableSort'
 import {
   resolveColStyles, resolveElide, TH_STYLE,
@@ -44,7 +46,7 @@ import {
   type TableHeaderCtx, type TablePageCtx, type TableViewerOptions,
 } from './table'
 import { PathNote, ROW_STYLE, TableRows } from './tableBody'
-import { pathModes } from './tableRuns'
+import { pathModes, type DittoOption } from './tableRuns'
 
 // Re-exported so a consumer writing one `renderCell` for a mixed tree
 // (`.parquet` here, `.csv` next to it) can name the shared types from
@@ -148,16 +150,19 @@ export function makeParquetViewer(opts: ParquetViewerOptions = {}) {
   }
 }
 
-export function ParquetViewer({ store, path, usePersistedState, renderCell, renderHeader, cellProps, headerProps, inferTimestamps = true, alignNumeric = true, columnPicker = false, hiddenColumns, fullLoadMaxBytes = DEFAULT_FULL_LOAD_MAX_BYTES, sortComparators, pageSize = ROWS_PER_PAGE, ditto, paths, groups, foldConstantColumns = false, compressors, onPage, onCellHover, elide, resizableColumns = false }: { store: Store; path: string; usePersistedState?: PersistedState } & ParquetViewerOptions) {
+export function ParquetViewer({ store, path, usePersistedState, renderCell, renderHeader, cellProps, headerProps, inferTimestamps = true, alignNumeric = true, columnPicker = false, hiddenColumns, fullLoadMaxBytes = DEFAULT_FULL_LOAD_MAX_BYTES, sortComparators, pageSize = ROWS_PER_PAGE, ditto, paths, groups, foldConstantColumns = false, compressors, onPage, onCellHover, elide, resizableColumns = false, pinColumns, groupDigits = true }: { store: Store; path: string; usePersistedState?: PersistedState } & ParquetViewerOptions) {
   const { meta, error: metaError } = useParquetMeta(store, path)
 
-  // 0-indexed row-group pagination. Default `useState` (in-memory);
-  // when `usePersistedState` is the URL hook, binds to `?page=N` with
-  // `page=0` omitted from URL.
+  // The page in the URL, when `usePersistedState` is the URL hook (else
+  // `useState`): 1-based, as displayed, the first page omitted. It's the
+  // row group when streaming, and the page of rows in small-table mode,
+  // which has no row groups to step through.
   const use = usePersistedState ?? defaultUseState
-  const [page, setPage] = use<number>('page', 0)
-  // In-RG page index (0-based). Deliberately in-memory-only — shared
-  // URLs open at the top of the linked RG, which is a saner
+  const [pageNum, setPageNum] = use<number>('page', 1)
+  const page = pageNum - 1
+  const setPage = (p: number) => setPageNum(p + 1)
+  // Streaming: in-RG page index (0-based). Deliberately in-memory-only —
+  // shared URLs open at the top of the linked RG, which is a saner
   // "here's-the-row-group" entry point than restoring a mid-RG scroll
   // position across paste.
   const [rgPage, setRgPage] = useState(0)
@@ -168,31 +173,8 @@ export function ParquetViewer({ store, path, usePersistedState, renderCell, rend
   // it always has — see `specs/small-table-mode.md` for why this is a
   // mode switch rather than a feature flag.
   const smallTable = meta !== null && meta.byteSize <= fullLoadMaxBytes
-  const { rows: rgRows, error: rgError } = useRowGroup(store, path, meta, page, undefined, compressors)
-  const { rows: allRows, error: allError } = useAllRows(store, path, meta, smallTable, compressors)
   const sort = useSort(usePersistedState)
   const [filter, setFilter] = useFilter(usePersistedState)
-  const { visible, ...vis } = useColumnVisibility(meta?.schema ?? [], usePersistedState, hiddenColumns)
-  const error = metaError ?? (smallTable ? allError : rgError)
-
-  // Clamp `page` to row-group count once metadata is loaded. Survives
-  // stale `?page=N` URLs pasted across files with different rg counts.
-  useEffect(() => {
-    if (meta && (page < 0 || page >= meta.rowGroups.length)) setPage(0)
-  }, [meta, page, setPage])
-
-  // Temporal reading per column, from the decoded rows of the current
-  // row group. Recomputed per RG rather than per file: a later RG can
-  // legitimately disagree (a column that's all-null early, say), and
-  // re-deriving is cheap next to the fetch + decode that produced them.
-  // The rows in play: everything (sorted) in small-table mode, the
-  // current row group otherwise.
-  const sortedAll = useSortedRows(smallTable ? allRows : null, sort, sortComparators, meta?.schema)
-  const filteredAll = useMemo(
-    () => filterRows(sortedAll, filter, visible),
-    [sortedAll, filter, visible])
-  const rows = smallTable ? filteredAll : rgRows
-
   // Above the threshold there's no table to filter — but a *comparison*
   // can still be answered from the footer, which is already loaded. So
   // `dt >= 2026-01-01` prunes row groups whose min/max can't contain a
@@ -202,11 +184,51 @@ export function ParquetViewer({ store, path, usePersistedState, renderCell, rend
   const prunedGroups = useMemo(
     () => (predicate && meta ? pruneRowGroups(meta.rowGroups, predicate) : null),
     [predicate?.column, predicate?.op, predicate?.value, meta])
+  // With a predicate active, the pager walks only the row groups that
+  // could match, so `page` indexes *those*. Nothing else changes: each
+  // group still decodes on demand.
+  const activeGroups = prunedGroups ?? meta?.rowGroups ?? []
+  const rgIndex = Math.min(Math.max(page, 0), activeGroups.length - 1)
+  const { rows: rgRows, error: rgError } = useRowGroup(store, path, smallTable ? null : meta, activeGroups[rgIndex]?.index ?? 0, undefined, compressors)
+  const { rows: allRows, error: allError } = useAllRows(store, path, meta, smallTable, compressors)
+  const columns = useMemo(() => (meta ? indexFirst(meta) : []), [meta])
+  const { visible, ...vis } = useColumnVisibility(columns, usePersistedState, hiddenColumns)
+  const error = metaError ?? (smallTable ? allError : rgError)
 
+  // The rows in play: everything (sorted) in small-table mode, the
+  // current row group otherwise.
+  const sortedAll = useSortedRows(smallTable ? allRows : null, sort, sortComparators, meta?.schema)
+  const filteredAll = useMemo(
+    () => filterRows(sortedAll, filter, visible),
+    [sortedAll, filter, visible])
+  const rows = smallTable ? filteredAll : rgRows
+
+  // Drop a `?page=N` this file doesn't have (pasted across files, say),
+  // once the page count is known.
+  const pageCount = smallTable ? (rows ? Math.max(1, Math.ceil(rows.length / pageSize)) : null) : (meta?.rowGroups.length ?? null)
+  useEffect(() => {
+    if (pageCount !== null && pageNum !== 1 && (pageNum < 1 || pageNum > pageCount)) setPageNum(1)
+  }, [pageCount, pageNum, setPageNum])
+
+  // How each column reads, from the decoded rows: the whole file when it's
+  // loaded (so a filter can't reformat a column), else the current row
+  // group. Recomputed per RG rather than per file: a later RG can
+  // legitimately disagree (a column that's all-null early, say), and
+  // re-deriving is cheap next to the fetch + decode that produced them.
+  const decoded = smallTable ? allRows : rgRows
   const temporal = useMemo(
-    () => (meta ? inferColumnFormats(meta.schema, rows, { infer: inferTimestamps }) : new Map<string, TemporalFormat>()),
-    [meta, rows, inferTimestamps],
+    () => inferColumnFormats(columns, decoded, { infer: inferTimestamps }),
+    [columns, decoded, inferTimestamps],
   )
+  // Numeric columns whose digits are grouped. Off the footer's bounds for
+  // the whole file where the writer recorded them, so a column doesn't
+  // change format from one row group to the next.
+  const grouped = useMemo(
+    () => new Set(!meta || !groupDigits ? [] : columns.filter(c =>
+      isQuantity(c) && !temporal.has(c.name)
+      && columnGroupsDigits(c.name, columnMagnitude(meta, c.name) ?? maxMagnitude((decoded ?? []).map(r => r[c.name]))),
+    ).map(c => c.name)),
+    [meta, columns, temporal, decoded, groupDigits])
 
   const el = useMemo(() => resolveElide(elide), [elide])
   // Whole-file-constant columns, folded out of the grid and stated once.
@@ -217,17 +239,22 @@ export function ParquetViewer({ store, path, usePersistedState, renderCell, rend
   const cw = useColumnWidths({
     on: !!resizableColumns,
     scope: typeof resizableColumns === 'object' ? (resizableColumns.scope ?? 'path') : 'path',
-    columns: meta?.schema ?? [], path, usePersistedState,
+    columns, path, usePersistedState,
   })
+  const shown = visible.filter(n => !folded.has(n))
+  const index = (meta?.indexColumns ?? []).filter(n => shown.includes(n))
+  const pins = useColumnPins({ columns: shown, pin: pinColumns ?? index, ruleAfter: index[index.length - 1] })
+  const indexKey = index.join('\0')
+  const runs = useMemo(() => ditto ?? sparseIndex(indexKey ? indexKey.split('\0') : []), [ditto, indexKey])
   // Resolved once per column rather than per cell — a 100-row page of a
   // 17-column file would otherwise call `cellProps` 1,700 times a render.
   const colStyles = useMemo(
     // Numeric alignment keys off the *rendered* meaning, not the
     // physical type: a column read as temporal prints as text, so
     // right-aligning it would just detach it from its header.
-    () => resolveColStyles(meta?.schema ?? [], path, { cellProps, headerProps },
+    () => resolveColStyles(columns, path, { cellProps, headerProps },
       c => alignNumeric && !temporal.has(c.name) && c.physicalType !== undefined && NUMERIC_TYPES.has(c.physicalType), el),
-    [meta, temporal, alignNumeric, cellProps, headerProps, path, el])
+    [columns, temporal, alignNumeric, cellProps, headerProps, path, el])
 
   // Outward-facing hooks, called before any early return — a hook after
   // a conditional `return` runs on some renders and not others, which
@@ -240,12 +267,12 @@ export function ParquetViewer({ store, path, usePersistedState, renderCell, rend
   if (error) return <div style={{ color: 'salmon' }}>error: {error}</div>
   if (!meta) return <div style={{ opacity: 0.6 }}>reading parquet metadata…</div>
 
-  const { schema: rawSchema, totalRows, byteSize, rowGroups } = meta
+  const { totalRows, byteSize, rowGroups } = meta
   // `kind` is finalised here rather than at parse time: a `TIMESTAMP`
   // is physically an `INT64`, so whether a column reads as temporal
   // isn't known until inference has run over the sampled values.
-  const allColumns = rawSchema.map(c => (temporal.has(c.name) ? { ...c, kind: 'temporal' as const } : c))
-  const schema = allColumns.filter(c => visible.includes(c.name) && !folded.has(c.name))
+  const allColumns = columns.map(c => (temporal.has(c.name) ? { ...c, kind: 'temporal' as const } : c))
+  const schema = allColumns.filter(c => shown.includes(c.name))
 
   // Two different filters behind one box, and the placeholder says
   // which you're getting: everything is in memory below the threshold,
@@ -275,10 +302,6 @@ export function ParquetViewer({ store, path, usePersistedState, renderCell, rend
   if (rowGroups.length === 0) {
     return <div style={{ opacity: 0.7 }}>parquet file has no row groups</div>
   }
-  // With a predicate active, the pager walks only the row groups that
-  // could match — `page` indexes *those*. Nothing else changes: each
-  // group still decodes on demand.
-  const activeGroups = prunedGroups ?? rowGroups
   if (activeGroups.length === 0) {
     return (
       <>
@@ -287,17 +310,18 @@ export function ParquetViewer({ store, path, usePersistedState, renderCell, rend
       </>
     )
   }
-  const rgIndex = Math.min(Math.max(page, 0), activeGroups.length - 1)
-  const rg = activeGroups[rgIndex]
   // In small-table mode the page is a slice of the *whole* file, so the
   // row offsets are absolute and there's no row group to cross. Sorting
   // makes this necessary as well as simpler: a sort is over every row,
   // so paging within one group would be meaningless.
-  const rowBase = smallTable ? 0 : rg.rowStart
+  const rowBase = smallTable ? 0 : activeGroups[rgIndex].rowStart
   const rgPageCount = rows ? Math.max(1, Math.ceil(rows.length / pageSize)) : 0
-  const clampedRgPage = Math.min(Math.max(rgPage, 0), Math.max(0, rgPageCount - 1))
+  const clampedRgPage = Math.min(Math.max(smallTable ? page : rgPage, 0), Math.max(0, rgPageCount - 1))
+  const setRowPage = smallTable ? setPage : setRgPage
   const pageRowStart = rowBase + clampedRgPage * pageSize
   const pageRowEnd = rows ? rowBase + Math.min((clampedRgPage + 1) * pageSize, rows.length) : pageRowStart
+  // The row group on screen: in small-table mode, the one the page starts in.
+  const rg = smallTable ? rowGroups.find(g => pageRowStart < g.rowEnd) ?? rowGroups[0] : activeGroups[rgIndex]
   const visibleRows = rows ? rows.slice(clampedRgPage * pageSize, (clampedRgPage + 1) * pageSize) : null
   pageCtxRef.current = { rows: visibleRows ?? [], columns: schema, path, pageStart: pageRowStart, totalRows }
   const pathNotes = paths ? pathModes(visibleRows ?? [], schema, paths).notes : undefined
@@ -311,11 +335,11 @@ export function ParquetViewer({ store, path, usePersistedState, renderCell, rend
   // at click time and coordinate with the reset effect above — not
   // worth the complexity for a rare interaction.
   const goPrevPage = () => {
-    if (clampedRgPage > 0) setRgPage(clampedRgPage - 1)
+    if (clampedRgPage > 0) setRowPage(clampedRgPage - 1)
     else if (!smallTable && rgIndex > 0) setPage(rgIndex - 1)
   }
   const goNextPage = () => {
-    if (clampedRgPage < rgPageCount - 1) setRgPage(clampedRgPage + 1)
+    if (clampedRgPage < rgPageCount - 1) setRowPage(clampedRgPage + 1)
     else if (!smallTable && rgIndex < activeGroups.length - 1) setPage(rgIndex + 1)
   }
   const canGoPrev = clampedRgPage > 0 || (!smallTable && rgIndex > 0)
@@ -329,10 +353,10 @@ export function ParquetViewer({ store, path, usePersistedState, renderCell, rend
           can't do this: it's a flex item of this line, so it's painted
           in this line's place in the root stacking order — which is
           before the table, sticky header and all. */}
-      <p style={{ opacity: 0.7, fontSize: '0.95em', display: 'flex', alignItems: 'center', gap: '0.6em', flexWrap: 'wrap', position: 'relative', zIndex: 2 }}>
+      <p style={{ fontSize: '0.95em', display: 'flex', alignItems: 'center', gap: '0.6em', flexWrap: 'wrap', position: 'relative', zIndex: 2 }}>
         {/* `allColumns.length` deliberately — the file's shape shouldn't
             change because you hid a column to read it. */}
-        <span>
+        <span style={{ opacity: 0.7 }}>
           <b>{totalRows.toLocaleString()}</b> rows · <b>{allColumns.length}</b> columns · <b>{rowGroups.length}</b> row group{rowGroups.length === 1 ? '' : 's'} · {fmtSize(byteSize)}
         </span>
         {columnPicker && <ColumnPicker columns={allColumns} vis={{ visible, ...vis }} />}
@@ -356,7 +380,7 @@ export function ParquetViewer({ store, path, usePersistedState, renderCell, rend
             {allColumns.map(c => (
               <tr key={c.name}>
                 <td style={{ padding: '0.1em 0.6em 0.1em 0', fontFamily: 'ui-monospace, monospace' }}>{c.name}</td>
-                <td style={{ padding: '0.1em 0', opacity: 0.7 }}>{typeLabel(c, temporal.get(c.name))}</td>
+                <td style={{ padding: '0.1em 0', opacity: 0.7 }}>{typeLabel(c, temporal.get(c.name))}{meta.indexColumns.includes(c.name) ? ' · index' : ''}</td>
               </tr>
             ))}
           </tbody>
@@ -376,9 +400,9 @@ export function ParquetViewer({ store, path, usePersistedState, renderCell, rend
               </tr>
             </thead>
             <tbody>
-              {rowGroups.map(g => (
-                <tr key={g.index} style={{ background: g.index === rgIndex ? 'rgba(127,127,127,0.12)' : undefined, cursor: 'pointer' }} onClick={() => setPage(g.index)}>
-                  <td style={{ padding: '0.1em 0.6em 0.1em 0', fontFamily: 'ui-monospace, monospace' }}>{g.index}</td>
+              {activeGroups.map((g, i) => (
+                <tr key={g.index} style={{ background: g === rg ? 'rgba(127,127,127,0.12)' : undefined, cursor: 'pointer' }} onClick={() => setPage(smallTable ? Math.floor(g.rowStart / pageSize) : i)}>
+                  <td style={{ padding: '0.1em 0.6em 0.1em 0', fontFamily: 'ui-monospace, monospace' }}>{g.index + 1}</td>
                   <td style={{ padding: '0.1em 0.6em', textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{g.numRows.toLocaleString()}</td>
                   <td style={{ padding: '0.1em 0.6em', textAlign: 'right', fontVariantNumeric: 'tabular-nums', opacity: 0.8 }}>{g.compressedBytes != null ? fmtSize(g.compressedBytes) : '—'}</td>
                   <td style={{ padding: '0.1em 0.6em', textAlign: 'right', fontVariantNumeric: 'tabular-nums', opacity: 0.6 }}>{fmtSize(g.uncompressedBytes)}</td>
@@ -391,7 +415,7 @@ export function ParquetViewer({ store, path, usePersistedState, renderCell, rend
 
       <FilterBar />
 
-      <Pager rg={rg} rgCount={activeGroups.length} setPage={setPage} totalRows={totalRows} />
+      {!smallTable && <Pager rg={rg} page={rgIndex} pages={activeGroups.length} rgCount={rowGroups.length} setPage={setPage} totalRows={totalRows} />}
 
       <RowPager
         canGoPrev={canGoPrev}
@@ -407,18 +431,16 @@ export function ParquetViewer({ store, path, usePersistedState, renderCell, rend
         rows={rows}
       />
 
-      <div style={{ overflowX: 'auto', maxHeight: '70vh', overflowY: 'auto', border: '1px solid rgba(127,127,127,0.3)', borderRadius: 4 }}>
+      {/* `isolation`: the sticky header and pinned columns stack among
+          themselves, below the column picker's panel. */}
+      <div ref={pins.boxRef} style={{ overflowX: 'auto', maxHeight: '70vh', overflowY: 'auto', isolation: 'isolate', border: '1px solid rgba(127,127,127,0.3)', borderRadius: 4 }}>
         <table style={{ borderCollapse: 'collapse', fontSize: '0.82em', fontFamily: 'ui-monospace, monospace' }}>
           <thead>
-            {/* The tint has to sit on an *opaque* base or scrolled rows
-                show through the sticky header. `Canvas` is the UA's
-                document background, so it tracks `color-scheme` and
-                keeps the header theme-neutral like everything else. */}
-            <tr style={{ position: 'sticky', top: 0, zIndex: 1, background: 'linear-gradient(rgba(127,127,127,0.15), rgba(127,127,127,0.15)), Canvas' }}>
+            <tr style={{ position: 'sticky', top: 0, zIndex: 2, background: HEAD_BACKGROUND }}>
               {schema.map(c => {
                 const st = colStyles.get(c.name)
                 const stats = rg.stats.get(c.name)
-                const title = statsTitle(stats, temporal.get(c.name))
+                const title = statsTitle(stats, temporal.get(c.name), grouped.has(c.name))
                 // The sort control is *absent* above the threshold, not
                 // disabled: a greyed arrow invites a click and teaches
                 // nothing, while the streaming note explains itself.
@@ -428,8 +450,8 @@ export function ParquetViewer({ store, path, usePersistedState, renderCell, rend
                     <span
                       role="button"
                       tabIndex={0}
-                      onClick={() => { sort.toggle(c.name); setRgPage(0) }}
-                      onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); sort.toggle(c.name); setRgPage(0) } }}
+                      onClick={() => { sort.toggle(c.name); setRowPage(0) }}
+                      onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); sort.toggle(c.name); setRowPage(0) } }}
                       title={`Sort by ${c.name}`}
                       style={{ cursor: 'pointer', userSelect: 'none' }}
                     >
@@ -441,9 +463,9 @@ export function ParquetViewer({ store, path, usePersistedState, renderCell, rend
                   )
                   : label
                 return (
-                  <th key={c.name} style={{ ...(st?.header ?? TH_STYLE), ...(resizableColumns ? { position: 'relative' } : {}), ...cw.styleFor(c.name) }} className={st?.headerClass}>
+                  <th key={c.name} style={pins.style(c.name, 'head', { ...(st?.header ?? TH_STYLE), ...(resizableColumns ? { position: 'relative' } : {}), ...cw.styleFor(c.name) })} className={st?.headerClass}>
                     {renderHeader ? renderHeader({ column: c, ...(stats ? { stats } : {}), path, defaultNode }) : defaultNode}
-                    <PathNote note={pathNotes?.get(c.name)} onSort={smallTable ? () => { sort.toggle(c.name); setRgPage(0) } : undefined} />
+                    <PathNote note={pathNotes?.get(c.name)} onSort={smallTable ? () => { sort.toggle(c.name); setRowPage(0) } : undefined} />
                     {resizableColumns && <ColumnResizeHandle col={c.name} widths={cw} />}
                   </th>
                 )
@@ -456,21 +478,22 @@ export function ParquetViewer({ store, path, usePersistedState, renderCell, rend
             path={path}
             colStyles={colStyles}
             widthStyle={cw.styleFor}
+            cellStyle={(c, base) => pins.style(c, 'cell', base)}
             el={el}
-            {...(ditto ? { ditto } : {})}
+            {...(runs ? { ditto: runs } : {})}
             {...(paths ? { paths } : {})}
             {...(groups ? { groups } : {})}
             {...(usePersistedState ? { usePersistedState } : {})}
             {...(renderCell ? { renderCell } : {})}
-            defaultNode={(value, c) => fmtCell(value, temporal.get(c.name))}
-            raw={(value, c) => cellRaw(value, temporal.get(c.name))}
+            defaultNode={(value, c) => fmtCell(value, temporal.get(c.name), grouped.has(c.name))}
+            raw={(value, c) => cellRaw(value, temporal.get(c.name), grouped.has(c.name))}
             rowIndex={i => pageRowStart + i}
             rowKey={i => clampedRgPage * pageSize + i}
             rowStyle={ROW_STYLE}
             {...(onCellHover ? { onCellHover } : {})}
           >
             {visibleRows === null && (
-              <tr><td colSpan={schema.length} style={{ padding: '0.5em', opacity: 0.6 }}>loading row group {rgIndex}…</td></tr>
+              <tr><td colSpan={schema.length} style={{ padding: '0.5em', opacity: 0.6 }}>loading row group {rg.index + 1}…</td></tr>
             )}
           </TableRows>
         </table>
@@ -488,6 +511,7 @@ function RowPager({ canGoPrev, canGoNext, goPrev, goNext, rowStart, rowEnd, tota
   canGoNext: boolean
   goPrev: () => void
   goNext: () => void
+  /** 0-based, half-open. */
   rowStart: number
   rowEnd: number
   totalRows: number
@@ -509,7 +533,7 @@ function RowPager({ canGoPrev, canGoNext, goPrev, goNext, rowStart, rowEnd, tota
     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5em', margin: '0.3em 0', fontSize: '0.85em', opacity: 0.9 }}>
       <button disabled={!canGoPrev} onClick={goPrev}>‹</button>
       <span style={{ fontVariantNumeric: 'tabular-nums' }}>
-        rows <b>{rowStart.toLocaleString()}</b>–<b>{rowEnd.toLocaleString()}</b> / {totalRows.toLocaleString()}
+        rows {rowEnd > rowStart ? <><b>{(rowStart + 1).toLocaleString()}</b>–<b>{rowEnd.toLocaleString()}</b></> : <b>0</b>} / {totalRows.toLocaleString()}
         {/* "of RG" only when paging *within* a row group — in
             small-table mode a page is a slice of the whole file. */}
         {pageCount > 1 && <span style={{ opacity: 0.6 }}> · page {pageIdx + 1}/{pageCount}{smallTable ? '' : ' of RG'}</span>}
@@ -519,25 +543,48 @@ function RowPager({ canGoPrev, canGoNext, goPrev, goNext, rowStart, rowEnd, tota
   )
 }
 
-function Pager({ rg, rgCount, setPage, totalRows }: {
+/** `page` walks the row groups in play: all `rgCount`, or the `pages` a
+ *  predicate left. */
+function Pager({ rg, page, pages, rgCount, setPage, totalRows }: {
   rg: RowGroupInfo
+  page: number
+  pages: number
   rgCount: number
   setPage: (p: number) => void
   totalRows: number
 }) {
-  if (rgCount <= 1) return null
+  if (pages <= 1) return null
   const sizeLabel = rg.compressedBytes != null ? fmtSize(rg.compressedBytes) : fmtSize(rg.uncompressedBytes)
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5em', margin: '0.4em 0', fontSize: '0.9em' }}>
-      <button disabled={rg.index === 0} onClick={() => setPage(0)}>«</button>
-      <button disabled={rg.index === 0} onClick={() => setPage(rg.index - 1)}>‹</button>
+      <button disabled={page === 0} onClick={() => setPage(0)}>«</button>
+      <button disabled={page === 0} onClick={() => setPage(page - 1)}>‹</button>
       <span style={{ opacity: 0.8 }}>
-        row group <b>{rg.index + 1}</b> / {rgCount} · rows {rg.rowStart.toLocaleString()}–{rg.rowEnd.toLocaleString()} / {totalRows.toLocaleString()} · {sizeLabel}
+        row group <b>{rg.index + 1}</b> / {rgCount} · rows {(rg.rowStart + 1).toLocaleString()}–{rg.rowEnd.toLocaleString()} / {totalRows.toLocaleString()} · {sizeLabel}
       </span>
-      <button disabled={rg.index === rgCount - 1} onClick={() => setPage(rg.index + 1)}>›</button>
-      <button disabled={rg.index === rgCount - 1} onClick={() => setPage(rgCount - 1)}>»</button>
+      <button disabled={page === pages - 1} onClick={() => setPage(page + 1)}>›</button>
+      <button disabled={page === pages - 1} onClick={() => setPage(pages - 1)}>»</button>
     </div>
   )
+}
+
+/** A numeric column that counts or measures something, so `1,234` is a way
+ *  to write its values. A `TIME` is stored as a number but isn't one. */
+function isQuantity(c: ParquetColumn): boolean {
+  return (c.logicalType === 'DECIMAL' || (c.physicalType !== undefined && NUMERIC_TYPES.has(c.physicalType)))
+    && !c.logicalType?.startsWith('TIME') && !c.convertedType?.startsWith('TIME')
+}
+
+/** The `ditto` a pandas MultiIndex displays with (`display.multi_sparse`):
+ *  every level but the last marks its repeats, a repeat being a row whose
+ *  outer levels all match too. Keyed on text because `TIMESTAMP` values are
+ *  `Date`s, no two of which are the same object. */
+function sparseIndex(index: readonly string[]): DittoOption | undefined {
+  if (index.length < 2) return undefined
+  return Object.fromEntries(index.slice(0, -1).map((c, i) => {
+    const levels = index.slice(0, i + 1)
+    return [c, { mode: 'mark' as const, key: (_: unknown, row: Record<string, unknown>) => levels.map(l => rawText(row[l])).join('\0') }]
+  }))
 }
 
 function rawText(v: unknown): string {
@@ -547,7 +594,7 @@ function rawText(v: unknown): string {
   return String(v)
 }
 
-function fmtCell(v: unknown, temporal?: TemporalFormat): ReactNode {
+function fmtCell(v: unknown, temporal: TemporalFormat | undefined, grouped: boolean): ReactNode {
   // Render null/undefined as a faded `·` so an all-optional row reads
   // as "missing values" rather than "broken row". Empty `<td>`s look
   // identical to a truncated render.
@@ -560,15 +607,20 @@ function fmtCell(v: unknown, temporal?: TemporalFormat): ReactNode {
     // native tooltip alongside a consumer's rich one.
     if (s !== null) return <span style={{ fontVariantNumeric: 'tabular-nums' }}>{s}</span>
   }
+  if (grouped && (typeof v === 'number' || typeof v === 'bigint')) return fmtDigits(v)
   return rawText(v)
 }
 
-/** The underlying scalar as text when `fmtCell` drew a lossy interpretation
- *  of it (a temporal integer as a date) — {@link ElideCtx.raw}, so the raw
- *  value the cell reformatted away rides the one tooltip system. `undefined`
- *  when the cell shows the value verbatim. */
-function cellRaw(v: unknown, temporal?: TemporalFormat): string | undefined {
-  if (temporal && v !== null && v !== undefined && formatTemporal(v, temporal) !== null) return rawText(v)
+/** The underlying scalar as text when `fmtCell` drew something else (a
+ *  temporal integer as a date, a count with its digits grouped) —
+ *  {@link ElideCtx.raw}, so the raw value the cell reformatted away rides
+ *  the one tooltip system. `undefined` when the cell shows the value
+ *  verbatim. */
+function cellRaw(v: unknown, temporal: TemporalFormat | undefined, grouped: boolean): string | undefined {
+  if (v === null || v === undefined) return undefined
+  const raw = rawText(v)
+  if (temporal && formatTemporal(v, temporal) !== null) return raw
+  if (grouped && (typeof v === 'number' || typeof v === 'bigint') && fmtDigits(v) !== raw) return raw
   return undefined
 }
 
@@ -576,13 +628,13 @@ function cellRaw(v: unknown, temporal?: TemporalFormat): string | undefined {
  *  Parquet stats are raw per-type values — byte arrays for strings,
  *  bigints for INT64 — so anything unrecognised is dropped rather than
  *  stringified into `[object Object]`. */
-function statValue(v: unknown, temporal?: TemporalFormat): string | null {
+function statValue(v: unknown, temporal: TemporalFormat | undefined, grouped: boolean): string | null {
   if (v === null || v === undefined) return null
   if (temporal) {
     const s = formatTemporal(v, temporal)
     if (s !== null) return s
   }
-  if (typeof v === 'bigint' || typeof v === 'number') return String(v)
+  if (typeof v === 'bigint' || typeof v === 'number') return grouped ? fmtDigits(v) : String(v)
   if (typeof v === 'string') return v.length > 40 ? `${v.slice(0, 40)}…` : v
   if (v instanceof Date) return v.toISOString()
   if (v instanceof Uint8Array) {
@@ -597,11 +649,11 @@ function statValue(v: unknown, temporal?: TemporalFormat): string | null {
 /** Header `title` summarising the current row group's range for a
  *  column — a cheap orientation cue in a file with millions of rows,
  *  and the footer already carries it. */
-function statsTitle(stats: ParquetColumnStats | undefined, temporal?: TemporalFormat): string | undefined {
+function statsTitle(stats: ParquetColumnStats | undefined, temporal: TemporalFormat | undefined, grouped: boolean): string | undefined {
   if (!stats) return undefined
   const parts: string[] = []
-  const min = statValue(stats.min, temporal)
-  const max = statValue(stats.max, temporal)
+  const min = statValue(stats.min, temporal, grouped)
+  const max = statValue(stats.max, temporal, grouped)
   if (min !== null && max !== null) parts.push(min === max ? `= ${min}` : `${min} … ${max}`)
   else if (min !== null) parts.push(`≥ ${min}`)
   else if (max !== null) parts.push(`≤ ${max}`)

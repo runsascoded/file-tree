@@ -25,8 +25,9 @@ export interface MockStoreOptions {
   /** Page size for `list`. Default 100 — small enough to exercise
    *  cursor logic in the conformance harness. */
   pageSize?: number
-  /** Default `lastModified` for files that don't specify one. */
-  defaultLastModified?: string
+  /** `lastModified` for files that don't specify one: `2026-01-01` unless
+   *  set, `null` for none (like a store that has no mtimes to report). */
+  defaultLastModified?: string | null
   /** Label for the breadcrumb root (`Store.describe`). */
   describe?: string
 }
@@ -37,7 +38,7 @@ const TEXT = new TextEncoder()
 const DEFAULT_PAGE_SIZE = 100
 const DEFAULT_LM = '2026-01-01T00:00:00.000Z'
 
-function toFile(v: string | Uint8Array | MockStoreFile, defaultLM: string): MockStoreFile {
+function toFile(v: string | Uint8Array | MockStoreFile, defaultLM: string | undefined): MockStoreFile {
   if (typeof v === 'string') return { bytes: TEXT.encode(v), lastModified: defaultLM }
   if (v instanceof Uint8Array) return { bytes: v, lastModified: defaultLM }
   return { ...v, lastModified: v.lastModified ?? defaultLM }
@@ -45,7 +46,7 @@ function toFile(v: string | Uint8Array | MockStoreFile, defaultLM: string): Mock
 
 export function MockStore(input: MockStoreInput, opts: MockStoreOptions = {}): Store {
   const pageSize = opts.pageSize ?? DEFAULT_PAGE_SIZE
-  const defaultLM = opts.defaultLastModified ?? DEFAULT_LM
+  const defaultLM = opts.defaultLastModified === null ? undefined : opts.defaultLastModified ?? DEFAULT_LM
   const files = new Map<string, MockStoreFile>(
     Object.entries(input).map(([k, v]) => [k, toFile(v, defaultLM)]),
   )

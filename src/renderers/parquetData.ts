@@ -74,6 +74,50 @@ export interface ParquetMeta {
   totalRows: number
   byteSize: number
   rowGroups: RowGroupInfo[]
+  /** The pandas index the file was written from, outermost level first;
+   *  empty for a file pandas didn't write, or a plain `RangeIndex`. See
+   *  {@link pandasIndexColumns}. */
+  indexColumns: string[]
+}
+
+/** The index columns recorded in a parquet file's `pandas` key-value
+ *  metadata, outermost level first. pandas writes them as ordinary columns
+ *  after the data; this is what `pd.read_parquet` reads to restore them.
+ *
+ *  A `RangeIndex` is recorded as a dict with no column behind it, so only
+ *  string entries count. */
+export function pandasIndexColumns(
+  keyValueMetadata: readonly { key: string; value?: string }[] | undefined,
+): string[] {
+  const text = keyValueMetadata?.find(kv => kv.key === 'pandas')?.value
+  if (!text) return []
+  let md: { index_columns?: unknown } | null
+  // A mangled block only costs the column order; the data still reads.
+  try { md = JSON.parse(text) } catch { return [] }
+  const cols = md?.index_columns
+  return Array.isArray(cols) ? cols.filter((c): c is string => typeof c === 'string') : []
+}
+
+/** The file's columns in reading order: the pandas index first, as
+ *  `pd.read_parquet` has it, then the rest as written. (`schema` stays in
+ *  file order, which is what column indices elsewhere in the footer mean.) */
+export function indexFirst(meta: Pick<ParquetMeta, 'schema' | 'indexColumns'>): ParquetColumn[] {
+  const index = meta.indexColumns.map(n => meta.schema.find(c => c.name === n)!)
+  return [...index, ...meta.schema.filter(c => !meta.indexColumns.includes(c.name))]
+}
+
+/** Largest magnitude in a column over the whole file, or `undefined` unless
+ *  every row group's statistics bound it. */
+export function columnMagnitude(meta: Pick<ParquetMeta, 'rowGroups'>, column: string): number | undefined {
+  let max: number | undefined
+  for (const rg of meta.rowGroups) {
+    const st = rg.stats.get(column)
+    for (const v of [st?.min, st?.max]) {
+      if (typeof v !== 'number' && typeof v !== 'bigint') return undefined
+      max = Math.max(max ?? 0, Math.abs(Number(v)))
+    }
+  }
+  return max
 }
 
 /** Parquet's physical type collapsed to the coarse reading every table
@@ -151,7 +195,8 @@ export function useParquetMeta(store: Store, path: string): { meta: ParquetMeta 
           })
           cum += numRows
         })
-        setMeta({ schema, totalRows: Number(md.num_rows), byteSize: file.byteLength, rowGroups })
+        const indexColumns = pandasIndexColumns(md.key_value_metadata).filter(n => schema.some(c => c.name === n))
+        setMeta({ schema, totalRows: Number(md.num_rows), byteSize: file.byteLength, rowGroups, indexColumns })
       } catch (e) {
         if (!cancelled) setError(String(e))
       }

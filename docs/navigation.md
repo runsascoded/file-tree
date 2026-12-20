@@ -37,7 +37,7 @@ import { useUrlPersistedState } from '@rdub/file-tree/url-state'
 />
 ```
 
-The shipped helper binds: `?q=…` (dir filter), `?page=N` (parquet), `?json-q=…` + `?jq=…` (JSON viewer). Defaults are omitted from the URL.
+The shipped helper binds: `?q=…` (dir filter), `?page=N` (tables; 1-based, as the pager shows it), `?json-q=…` + `?jq=…` (JSON viewer). Defaults are omitted from the URL.
 
 `@rdub/file-tree/url-state` is the only path in the lib that imports `use-prms` — consumers who don't import it tree-shake the dep out. Bring-your-own (nuqs, your own `URLSearchParams` hook, etc.) by passing a function matching the `PersistedState` signature:
 
