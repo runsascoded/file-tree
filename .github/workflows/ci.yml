@@ -43,7 +43,9 @@ jobs:
   # hermetic half is what catches renderer/listing regressions — e.g. a
   # new fixture silently invalidating the root entry-count assertions.
   e2e:
-    runs-on: ubuntu-latest
+    # Pinned: Playwright 1.59 can't install chromium on `ubuntu-latest`
+    # (26.04). Unpin along with a Playwright upgrade that supports it.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
