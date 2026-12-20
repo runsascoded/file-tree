@@ -15,6 +15,7 @@ function repeatsAbove(ctx) {
   const above = ctx.at(-1);
   return above !== void 0 && Object.is(ctx.value, above[ctx.column.name]);
 }
+var PREVIEW_ROWS = 20;
 var MIDDLE_TAIL = 12;
 var ELLIPSIS_END = () => "end";
 function normalizeEllipsis(e) {
@@ -112,6 +113,7 @@ export {
   ELIDE_DEFAULTS,
   MIDDLE_TAIL,
   NUMERIC_ALIGN,
+  PREVIEW_ROWS,
   TD_STYLE,
   TH_STYLE,
   applyElide,

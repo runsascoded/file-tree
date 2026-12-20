@@ -1,5 +1,5 @@
 // src/renderers/parquet.tsx
-import { useEffect as useEffect4, useMemo as useMemo5, useState as useState6, useRef as useRef5 } from "react";
+import { useEffect as useEffect4, useMemo as useMemo6, useState as useState7, useRef as useRef5 } from "react";
 
 // src/renderers/parquetData.ts
 import { useEffect, useRef, useState } from "react";
@@ -31,6 +31,9 @@ async function asyncBufferFromStore(store, path) {
     const head = await store.get(path, { offset: 0, length: 1 });
     byteLength = head.totalSize ?? head.bytes.byteLength;
   }
+  return bufferOfSize(store, path, byteLength);
+}
+function bufferOfSize(store, path, byteLength) {
   return {
     byteLength,
     async slice(start, end) {
@@ -49,6 +52,33 @@ async function asyncBufferFromStore(store, path) {
 // src/renderers/parquetData.ts
 var NUMERIC_TYPES = /* @__PURE__ */ new Set(["INT32", "INT64", "INT96", "FLOAT", "DOUBLE"]);
 var RG_CACHE_SIZE = 4;
+function pandasIndexColumns(keyValueMetadata) {
+  const text = keyValueMetadata?.find((kv) => kv.key === "pandas")?.value;
+  if (!text) return [];
+  let md;
+  try {
+    md = JSON.parse(text);
+  } catch {
+    return [];
+  }
+  const cols = md?.index_columns;
+  return Array.isArray(cols) ? cols.filter((c) => typeof c === "string") : [];
+}
+function indexFirst(meta) {
+  const index = meta.indexColumns.map((n) => meta.schema.find((c) => c.name === n));
+  return [...index, ...meta.schema.filter((c) => !meta.indexColumns.includes(c.name))];
+}
+function columnMagnitude(meta, column) {
+  let max;
+  for (const rg of meta.rowGroups) {
+    const st = rg.stats.get(column);
+    for (const v of [st?.min, st?.max]) {
+      if (typeof v !== "number" && typeof v !== "bigint") return void 0;
+      max = Math.max(max ?? 0, Math.abs(Number(v)));
+    }
+  }
+  return max;
+}
 function coarseKind(physicalType) {
   if (NUMERIC_TYPES.has(physicalType)) return "number";
   if (physicalType === "BOOLEAN") return "boolean";
@@ -114,7 +144,8 @@ function useParquetMeta(store, path) {
           });
           cum += numRows;
         });
-        setMeta({ schema, totalRows: Number(md.num_rows), byteSize: file.byteLength, rowGroups });
+        const indexColumns = pandasIndexColumns(md.key_value_metadata).filter((n) => schema.some((c) => c.name === n));
+        setMeta({ schema, totalRows: Number(md.num_rows), byteSize: file.byteLength, rowGroups, indexColumns });
       } catch (e) {
         if (!cancelled) setError(String(e));
       }
@@ -378,21 +409,33 @@ function unitFromValues(col, values) {
   return unit === null ? null : { unit, source: "inferred" };
 }
 function precisionOf(values, unit) {
-  let subSecond = false;
-  let withinMinute = false;
+  let sec = false;
+  let time = false;
+  let day = false;
+  let month = false;
+  let first = null;
+  let distinct = false;
   let seen = 0;
   for (const v of values) {
-    if (seen >= SAMPLE_LIMIT) break;
+    if (time && seen >= SAMPLE_LIMIT) break;
     const ms = toMillis(v, unit);
     if (ms === null) continue;
     seen++;
-    if (!Number.isInteger(ms) || ms % 1e3 !== 0) {
-      subSecond = true;
-      break;
-    }
-    if (ms % 6e4 !== 0) withinMinute = true;
+    if (!Number.isInteger(ms) || ms % 1e3 !== 0) return "ms";
+    if (ms % 6e4 !== 0) sec = true;
+    if (ms % MS_PER_DAY !== 0) time = true;
+    if (time) continue;
+    if (first === null) first = ms;
+    else if (ms !== first) distinct = true;
+    if (day) continue;
+    const d = new Date(ms);
+    if (d.getUTCDate() !== 1) day = true;
+    else if (d.getUTCMonth() !== 0) month = true;
   }
-  return subSecond ? "ms" : withinMinute ? "sec" : "min";
+  if (sec) return "sec";
+  if (time || seen === 0) return "min";
+  if (day || !distinct) return "day";
+  return month ? "month" : "year";
 }
 function inferTemporalFormat(col, values, { infer = true } = {}) {
   let us = unitFromTypes(col);
@@ -414,16 +457,20 @@ function formatTemporal(v, fmt) {
   const d = new Date(ms);
   if (Number.isNaN(d.getTime())) return null;
   const iso = d.toISOString();
-  const day = iso.slice(0, 10);
+  const day = iso.slice(0, iso.indexOf("T"));
   switch (fmt.precision) {
+    case "year":
+      return day.slice(0, -6);
+    case "month":
+      return day.slice(0, -3);
     case "day":
       return day;
     case "min":
-      return `${day} ${iso.slice(11, 16)}Z`;
+      return `${day} ${iso.slice(-13, -8)}Z`;
     case "sec":
-      return `${day} ${iso.slice(11, 19)}Z`;
+      return `${day} ${iso.slice(-13, -5)}Z`;
     case "ms":
-      return `${day} ${iso.slice(11, 23)}Z`;
+      return `${day} ${iso.slice(-13, -1)}Z`;
   }
 }
 function inferColumnFormats(cols, rows, opts = {}) {
@@ -592,8 +639,93 @@ function usePageNotify(onPage, ctxRef, deps) {
   }, deps);
 }
 
+// src/renderers/columnPin.ts
+import { useCallback as useCallback2, useLayoutEffect, useMemo as useMemo2, useState as useState4 } from "react";
+var MIN_SCROLL_SHARE = 1 / 4;
+var HEAD_BACKGROUND = "linear-gradient(rgba(127,127,127,0.15), rgba(127,127,127,0.15)), Canvas";
+var RULE = "rgba(127,127,127,0.55)";
+function pinnedColumns(columns, pin) {
+  if (pin === void 0) return [];
+  return typeof pin === "number" ? columns.slice(0, Math.max(0, pin)) : columns.filter((c) => pin.includes(c));
+}
+function pinLayout(columns, pinned, boxWidth) {
+  const left = /* @__PURE__ */ new Map();
+  let width = 0;
+  let unpinned = 0;
+  let slack = 0;
+  for (const c of columns) {
+    if (pinned.has(c.name)) {
+      left.set(c.name, width);
+      width += c.width;
+      slack = unpinned;
+    } else {
+      unpinned += c.width;
+    }
+  }
+  if (left.size === 0 || width > boxWidth * (1 - MIN_SCROLL_SHARE)) return null;
+  return { left, slack };
+}
+var sameLayout = (a, b) => a === b || a !== null && b !== null && a.slack === b.slack && a.left.size === b.left.size && [...a.left].every(([c, x]) => b.left.get(c) === x);
+var layer = (bg) => /gradient\(|url\(/.test(bg) ? bg : `linear-gradient(${bg}, ${bg})`;
+function useColumnPins({ columns, pin, ruleAfter, headBackground = HEAD_BACKGROUND }) {
+  const [box, boxRef] = useState4(null);
+  const [layout, setLayout] = useState4(null);
+  const key = JSON.stringify([columns, pinnedColumns(columns, pin)]);
+  useLayoutEffect(() => {
+    const [names, pinned] = JSON.parse(key);
+    if (!box || pinned.length === 0) {
+      setLayout(null);
+      return;
+    }
+    const set = new Set(pinned);
+    const ths = [...box.querySelectorAll(":scope > table > thead > tr > th")];
+    let slack = 0;
+    const markScrolled = () => box.style.setProperty("--ft-pin-rule", box.scrollLeft > slack ? "2px" : "");
+    const update = () => {
+      const next = pinLayout(
+        names.map((name, i) => ({ name, width: ths[i]?.getBoundingClientRect().width ?? 0 })),
+        set,
+        box.clientWidth
+      );
+      slack = next?.slack ?? 0;
+      setLayout((prev) => sameLayout(prev, next) ? prev : next);
+      markScrolled();
+    };
+    update();
+    box.addEventListener("scroll", markScrolled, { passive: true });
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
+    ro?.observe(box);
+    for (const th of ths) ro?.observe(th);
+    return () => {
+      box.removeEventListener("scroll", markScrolled);
+      ro?.disconnect();
+    };
+  }, [box, key]);
+  const last = layout ? [...layout.left.keys()].pop() : void 0;
+  const style = useCallback2((col, part, base) => {
+    const left = layout?.left.get(col);
+    const rule = col === ruleAfter;
+    if (left === void 0 && !rule) return base;
+    const { background, backgroundColor, ...rest } = base;
+    const own = background ?? backgroundColor;
+    const width = col === last ? `var(--ft-pin-rule, ${rule ? "1px" : "0px"})` : rule ? "1px" : "0px";
+    const layers = [
+      `linear-gradient(to left, ${RULE} ${width}, transparent ${width})`,
+      "linear-gradient(var(--ft-tint, transparent), var(--ft-tint, transparent))",
+      ...own === void 0 ? [] : [layer(String(own))],
+      ...left === void 0 ? [] : [part === "head" ? headBackground : "var(--ft-run-bg, Canvas)"]
+    ];
+    return {
+      ...rest,
+      background: layers.join(", "),
+      ...left === void 0 ? {} : { position: "sticky", left, zIndex: 1 }
+    };
+  }, [layout, last, ruleAfter, headBackground]);
+  return useMemo2(() => ({ boxRef, style }), [style]);
+}
+
 // src/renderers/columnResize.tsx
-import { useCallback as useCallback2, useEffect as useEffect3, useMemo as useMemo2, useRef as useRef3, useState as useState4 } from "react";
+import { useCallback as useCallback3, useEffect as useEffect3, useMemo as useMemo3, useRef as useRef3, useState as useState5 } from "react";
 import { jsx as jsx2 } from "react/jsx-runtime";
 var MIN_WIDTH = 40;
 var FIT_SLACK = 2;
@@ -640,7 +772,7 @@ function writeLS(key, value) {
   }
 }
 function useLocalStorageString(key, initial) {
-  const [value, setValue] = useState4(() => readLS(key) ?? initial);
+  const [value, setValue] = useState5(() => readLS(key) ?? initial);
   useEffect3(() => {
     setValue(readLS(key) ?? initial);
   }, [key, initial]);
@@ -652,7 +784,7 @@ function useLocalStorageString(key, initial) {
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
   }, [key, initial]);
-  const set = useCallback2((v) => {
+  const set = useCallback3((v) => {
     writeLS(key, v);
     setValue(v);
   }, [key]);
@@ -661,21 +793,21 @@ function useLocalStorageString(key, initial) {
 function useColumnWidths({ on, scope, columns, path, usePersistedState }) {
   const use = usePersistedState ?? defaultUseState;
   const [urlRaw, setUrlRaw] = use("cw", "");
-  const lsKey = useMemo2(() => `ft-colw:${scopeKey(scope, columns, path)}`, [scope, columns, path]);
+  const lsKey = useMemo3(() => `ft-colw:${scopeKey(scope, columns, path)}`, [scope, columns, path]);
   const [lsRaw, setLsRaw] = useLocalStorageString(lsKey, "");
   const onPath = scope === "path";
   const raw = onPath ? urlRaw : lsRaw;
   const setRaw = onPath ? setUrlRaw : setLsRaw;
-  const persisted = useMemo2(() => parseWidths(raw), [raw]);
+  const persisted = useMemo3(() => parseWidths(raw), [raw]);
   const persistedRef = useRef3(persisted);
   persistedRef.current = persisted;
-  const [drag, setDrag] = useState4(null);
-  const commit = useCallback2((col, w) => {
+  const [drag, setDrag] = useState5(null);
+  const commit = useCallback3((col, w) => {
     const m = new Map(persistedRef.current);
     m.set(col, Math.max(MIN_WIDTH, w));
     setRaw(serializeWidths(m));
   }, [setRaw]);
-  const startResize = useCallback2((col, e) => {
+  const startResize = useCallback3((col, e) => {
     if (!on) return;
     const th = e.target.closest("th");
     if (!th) return;
@@ -707,7 +839,7 @@ function useColumnWidths({ on, scope, columns, path, usePersistedState }) {
     document.addEventListener("pointermove", move);
     document.addEventListener("pointerup", up);
   }, [on, commit]);
-  const autoFit = useCallback2((col, e) => {
+  const autoFit = useCallback3((col, e) => {
     if (!on) return;
     e.preventDefault();
     e.stopPropagation();
@@ -722,15 +854,15 @@ function useColumnWidths({ on, scope, columns, path, usePersistedState }) {
     }
     commit(col, Math.ceil(max) + FIT_SLACK);
   }, [on, commit]);
-  const styleFor = useCallback2((col) => {
+  const styleFor = useCallback3((col) => {
     if (!on) return NO_STYLE;
     const w = drag && drag.col === col ? drag.w : persisted.get(col);
     return w == null ? NO_STYLE : { width: w, minWidth: w, maxWidth: w };
   }, [on, drag, persisted]);
-  return useMemo2(() => ({ styleFor, startResize, autoFit }), [styleFor, startResize, autoFit]);
+  return useMemo3(() => ({ styleFor, startResize, autoFit }), [styleFor, startResize, autoFit]);
 }
 function ColumnResizeHandle({ col, widths }) {
-  const [hot, setHot] = useState4(false);
+  const [hot, setHot] = useState5(false);
   return /* @__PURE__ */ jsx2(
     "span",
     {
@@ -758,15 +890,41 @@ function ColumnResizeHandle({ col, widths }) {
   );
 }
 
+// src/renderers/digits.ts
+var GROUP_DIGITS_MIN = 1e4;
+var LABEL = /(^|[\s_.-])(id|year|zip|fips|code|ymd?|yyyymm(dd)?)$/i;
+var CAMEL_LABEL = /[a-z0-9](I[dD]|Year|Zip|Fips|Code)$/;
+function columnGroupsDigits(name, maxAbs) {
+  return maxAbs >= GROUP_DIGITS_MIN && !LABEL.test(name) && !CAMEL_LABEL.test(name);
+}
+function maxMagnitude(values) {
+  let max = 0;
+  for (const v of values) {
+    if (typeof v !== "number" && typeof v !== "bigint") continue;
+    const a = Math.abs(Number(v));
+    if (a > max) max = a;
+  }
+  return max;
+}
+var INTEGER = new Intl.NumberFormat(void 0, { maximumFractionDigits: 0 });
+var POINT = new Intl.NumberFormat().formatToParts(1.5).find((p) => p.type === "decimal")?.value ?? ".";
+function groupDigits(v) {
+  if (typeof v === "bigint") return INTEGER.format(v);
+  const m = /^(-?)(\d+)(?:\.(\d+))?$/.exec(String(v));
+  if (!m) return String(v);
+  const [, sign, int, frac] = m;
+  return `${sign}${INTEGER.format(BigInt(int))}${frac ? POINT + frac : ""}`;
+}
+
 // src/renderers/tableSort.ts
-import { useCallback as useCallback3, useMemo as useMemo3 } from "react";
+import { useCallback as useCallback4, useMemo as useMemo4 } from "react";
 var DEFAULT_FULL_LOAD_MAX_BYTES = 5 * 1024 * 1024;
 function useSort(usePersistedState) {
   const use = usePersistedState ?? defaultUseState;
   const [raw, setRaw] = use("sort", "");
   const column = raw ? raw.replace(/^-/, "") : null;
   const dir = raw.startsWith("-") ? "desc" : "asc";
-  const toggle = useCallback3((name) => {
+  const toggle = useCallback4((name) => {
     setRaw(raw === name ? `-${name}` : raw === `-${name}` ? "" : name);
   }, [raw, setRaw]);
   return { column, dir, toggle };
@@ -783,7 +941,7 @@ function compareValues(a, b) {
   return String(a).localeCompare(String(b));
 }
 function useSortedRows(rows, sort, comparators, columns) {
-  return useMemo3(() => {
+  return useMemo4(() => {
     if (!rows || !sort.column) return rows;
     const col = columns?.find((c) => c.name === sort.column);
     const cmp2 = (col && comparators?.(col)) ?? compareValues;
@@ -814,6 +972,7 @@ function repeatsAbove(ctx) {
   const above = ctx.at(-1);
   return above !== void 0 && Object.is(ctx.value, above[ctx.column.name]);
 }
+var PREVIEW_ROWS = 20;
 var MIDDLE_TAIL = 12;
 var ELLIPSIS_END = () => "end";
 function normalizeEllipsis(e) {
@@ -912,10 +1071,10 @@ function resolveColStyles(columns, path, opts, isNumeric, el = ELIDE_DEFAULTS) {
 import { createPortal } from "react-dom";
 import {
   useId,
-  useLayoutEffect,
-  useMemo as useMemo4,
+  useLayoutEffect as useLayoutEffect2,
+  useMemo as useMemo5,
   useRef as useRef4,
-  useState as useState5
+  useState as useState6
 } from "react";
 
 // src/renderers/elideNode.tsx
@@ -1156,10 +1315,10 @@ function dittoMark(value) {
   const title = cellTitle(value);
   return /* @__PURE__ */ jsx4("span", { "aria-label": "ditto", ...title != null ? { title } : {}, style: { opacity: 0.3, display: "block", textAlign: "center" }, children: "\u3003" });
 }
-var RULE = "1px solid currentColor";
+var RULE2 = "1px solid currentColor";
 function runLine(value, end, head = "tick") {
   const title = cellTitle(value);
-  const rule = !end ? { top: "-0.2em", bottom: "-0.2em", borderLeft: RULE } : head === "tick" ? { top: "-0.2em", height: "calc(0.2em + 0.5lh)", width: "0.6em", borderLeft: RULE, borderBottom: RULE } : { top: "-0.2em", height: "calc(0.2em + 0.4lh)", borderLeft: RULE };
+  const rule = !end ? { top: "-0.2em", bottom: "-0.2em", borderLeft: RULE2 } : head === "tick" ? { top: "-0.2em", height: "calc(0.2em + 0.5lh)", width: "0.6em", borderLeft: RULE2, borderBottom: RULE2 } : { top: "-0.2em", height: "calc(0.2em + 0.4lh)", borderLeft: RULE2 };
   return /* @__PURE__ */ jsxs3(
     "span",
     {
@@ -1271,8 +1430,8 @@ function runRenderer(mode, opts = {}) {
           top,
           bottom,
           opacity: 0.35,
-          borderLeft: RULE,
-          ...mode === "line" ? { width: "0.6em", borderBottom: RULE } : {}
+          borderLeft: RULE2,
+          ...mode === "line" ? { width: "0.6em", borderBottom: RULE2 } : {}
         } }, "rule")
       );
       if (mode === "arrow") {
@@ -1299,8 +1458,8 @@ function runRenderer(mode, opts = {}) {
 // src/renderers/tableBody.tsx
 import { Fragment as Fragment2, jsx as jsx5, jsxs as jsxs4 } from "react/jsx-runtime";
 function useHeadHeight(tbody, on) {
-  const [h, setH] = useState5(0);
-  useLayoutEffect(() => {
+  const [h, setH] = useState6(0);
+  useLayoutEffect2(() => {
     const head = tbody.current?.parentElement?.querySelector(":scope > thead");
     if (!on || !head) return;
     const update = () => setH(head.getBoundingClientRect().height);
@@ -1338,6 +1497,7 @@ function TableRows({
   path,
   colStyles,
   widthStyle,
+  cellStyle,
   el,
   ditto,
   paths,
@@ -1354,7 +1514,7 @@ function TableRows({
 }) {
   const use = usePersistedState ?? defaultUseState;
   const [foldRaw, setFoldRaw] = use("fold", "");
-  const folded = useMemo4(() => parseFolds(foldRaw), [foldRaw]);
+  const folded = useMemo5(() => parseFolds(foldRaw), [foldRaw]);
   const toggleFold = (key) => {
     const h = groupHash(key);
     const next = new Set(folded);
@@ -1362,7 +1522,7 @@ function TableRows({
     else next.add(h);
     setFoldRaw([...next].join(""));
   };
-  const layout = useMemo4(
+  const layout = useMemo5(
     () => tableLayout(rows, columns, { ditto, paths, ...groups ? { groups } : {}, folded }),
     [rows, columns, ditto, paths, groups, folded]
   );
@@ -1371,7 +1531,7 @@ function TableRows({
   const anyMerged = [...layout.specs.values()].some((s) => s.mode !== "none");
   const anyGroups = layout.items.some((it) => it.kind === "group");
   const headH = useHeadHeight(tbody, anyMerged || anyGroups);
-  const renderers = useMemo4(() => new Map([...layout.specs].map(([c, s]) => [
+  const renderers = useMemo5(() => new Map([...layout.specs].map(([c, s]) => [
     c,
     s.mode === "none" ? void 0 : s.render ?? runRenderer(s.mode, { float: s.float, every: s.every })
   ])), [layout.specs]);
@@ -1407,7 +1567,7 @@ function TableRows({
   }
   const id = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const hoverStyle = useRef4(null);
-  useLayoutEffect(() => {
+  useLayoutEffect2(() => {
     if (typeof document === "undefined") return;
     const st = document.createElement("style");
     document.head.appendChild(st);
@@ -1420,7 +1580,7 @@ function TableRows({
   const setHover = (d) => {
     tbody.current?.style.setProperty("--ft-hover", String(d ?? -1e4));
     if (hoverStyle.current) {
-      hoverStyle.current.textContent = d === null ? "" : `tbody[data-ft="${id}"] > tr[data-d="${d}"] > td:not([rowspan]) { background: ${ROW_HOVER}; }`;
+      hoverStyle.current.textContent = d === null ? "" : `tbody[data-ft="${id}"] > tr[data-d="${d}"] > td:not([rowspan]) { background: ${ROW_HOVER}; --ft-tint: ${ROW_HOVER}; }`;
     }
   };
   const onMouseMove = (e) => {
@@ -1434,10 +1594,10 @@ function TableRows({
     }
     setHover(d);
   };
-  const [crumbs, setCrumbs] = useState5([]);
-  const [crumbHost, setCrumbHost] = useState5(null);
+  const [crumbs, setCrumbs] = useState6([]);
+  const [crumbHost, setCrumbHost] = useState6(null);
   const crumbCol = layout.items.find((it) => it.kind === "group")?.group.column;
-  useLayoutEffect(() => {
+  useLayoutEffect2(() => {
     const tb = tbody.current;
     const table = tb?.parentElement;
     const ci = crumbCol === void 0 ? -1 : columns.findIndex((c) => c.name === crumbCol);
@@ -1488,10 +1648,13 @@ function TableRows({
     if (sc === window) window.scrollBy(0, delta);
     else sc.scrollTop += delta;
   };
-  const width = (c) => widthStyle?.(c) ?? {};
   const coveredTo = /* @__PURE__ */ new Map();
   const covered = (c, d) => (coveredTo.get(c) ?? -1) >= d;
-  const cellBase = (c) => ({ ...colStyles.get(c.name)?.cell ?? TD_STYLE, ...width(c.name) });
+  const bases = new Map(columns.map((c) => {
+    const base = { ...colStyles.get(c.name)?.cell ?? TD_STYLE, ...widthStyle?.(c.name) };
+    return [c.name, cellStyle?.(c.name, base) ?? base];
+  }));
+  const cellBase = (c) => bases.get(c.name);
   const indentStyle = (c, depth) => depth ? { paddingLeft: `calc(${cellBase(c).paddingLeft ?? "0.6em"} + ${depth * INDENT_EM}em)` } : {};
   const groupLabel = (g, collapsed, size, onToggle) => /* @__PURE__ */ jsxs4(Fragment2, { children: [
     /* @__PURE__ */ jsx5("button", { type: "button", "aria-expanded": !collapsed, "aria-label": collapsed ? "expand" : "collapse", onClick: onToggle ?? (() => toggleFold(g.key)), style: FOLD_BTN, children: collapsed ? "\u25B8" : "\u25BE" }),
@@ -1579,7 +1742,7 @@ function TableRows({
         rowSpan: span,
         "data-run": m.runRows.length,
         className: colStyles.get(c.name)?.cellClass,
-        style: { ...style, overflow: "visible", verticalAlign: "top", position: "relative" },
+        style: { position: "relative", ...style, overflow: "visible", verticalAlign: "top" },
         ...props,
         children: [
           /* @__PURE__ */ jsx5("span", { "aria-hidden": true, style: {
@@ -1678,6 +1841,9 @@ function PathNote({ note, onSort }) {
   }, style: { ...style, cursor: "pointer" }, children: "sort for tree" }) : /* @__PURE__ */ jsx5("span", { title: note, style, children: "tree needs sort" });
 }
 
+// src/react/viewerHeight.ts
+var viewerHeight = (otherwise) => `var(--ft-viewer-height, ${otherwise})`;
+
 // src/renderers/parquet.tsx
 import { Fragment as Fragment3, jsx as jsx6, jsxs as jsxs5 } from "react/jsx-runtime";
 var ROWS_PER_PAGE = 100;
@@ -1686,63 +1852,82 @@ function makeParquetViewer(opts = {}) {
     return /* @__PURE__ */ jsx6(ParquetViewer, { ...props, ...opts });
   };
 }
-function ParquetViewer({ store, path, usePersistedState, renderCell, renderHeader, cellProps, headerProps, inferTimestamps = true, alignNumeric = true, columnPicker = false, hiddenColumns, fullLoadMaxBytes = DEFAULT_FULL_LOAD_MAX_BYTES, sortComparators, pageSize = ROWS_PER_PAGE, ditto, paths, groups, foldConstantColumns = false, compressors, onPage, onCellHover, elide, resizableColumns = false }) {
+function ParquetViewer({ store, path, usePersistedState, embedded, renderCell, renderHeader, cellProps, headerProps, inferTimestamps = true, alignNumeric = true, columnPicker = false, hiddenColumns, fullLoadMaxBytes = DEFAULT_FULL_LOAD_MAX_BYTES, sortComparators, pageSize: fullPageSize = ROWS_PER_PAGE, ditto, paths, groups, foldConstantColumns = false, compressors, onPage, onCellHover, elide, resizableColumns = false, pinColumns, groupDigits: groupDigits2 = true }) {
+  const pageSize = embedded ? Math.min(PREVIEW_ROWS, fullPageSize) : fullPageSize;
   const { meta, error: metaError } = useParquetMeta(store, path);
   const use = usePersistedState ?? defaultUseState;
-  const [page, setPage] = use("page", 0);
-  const [rgPage, setRgPage] = useState6(0);
+  const [pageNum, setPageNum] = use("page", 1);
+  const page = pageNum - 1;
+  const setPage = (p) => setPageNum(p + 1);
+  const [rgPage, setRgPage] = useState7(0);
   useEffect4(() => {
     setRgPage(0);
   }, [page]);
   const smallTable = meta !== null && meta.byteSize <= fullLoadMaxBytes;
-  const { rows: rgRows, error: rgError } = useRowGroup(store, path, meta, page, void 0, compressors);
-  const { rows: allRows, error: allError } = useAllRows(store, path, meta, smallTable, compressors);
   const sort = useSort(usePersistedState);
   const [filter, setFilter] = useFilter(usePersistedState);
-  const { visible, ...vis } = useColumnVisibility(meta?.schema ?? [], usePersistedState, hiddenColumns);
+  const predicate = smallTable ? null : parsePredicate(filter);
+  const prunedGroups = useMemo6(
+    () => predicate && meta ? pruneRowGroups(meta.rowGroups, predicate) : null,
+    [predicate?.column, predicate?.op, predicate?.value, meta]
+  );
+  const activeGroups = prunedGroups ?? meta?.rowGroups ?? [];
+  const rgIndex = Math.min(Math.max(page, 0), activeGroups.length - 1);
+  const { rows: rgRows, error: rgError } = useRowGroup(store, path, smallTable ? null : meta, activeGroups[rgIndex]?.index ?? 0, void 0, compressors);
+  const { rows: allRows, error: allError } = useAllRows(store, path, meta, smallTable, compressors);
+  const columns = useMemo6(() => meta ? indexFirst(meta) : [], [meta]);
+  const { visible, ...vis } = useColumnVisibility(columns, usePersistedState, hiddenColumns);
   const error = metaError ?? (smallTable ? allError : rgError);
-  useEffect4(() => {
-    if (meta && (page < 0 || page >= meta.rowGroups.length)) setPage(0);
-  }, [meta, page, setPage]);
   const sortedAll = useSortedRows(smallTable ? allRows : null, sort, sortComparators, meta?.schema);
-  const filteredAll = useMemo5(
+  const filteredAll = useMemo6(
     () => filterRows(sortedAll, filter, visible),
     [sortedAll, filter, visible]
   );
   const rows = smallTable ? filteredAll : rgRows;
-  const predicate = smallTable ? null : parsePredicate(filter);
-  const prunedGroups = useMemo5(
-    () => predicate && meta ? pruneRowGroups(meta.rowGroups, predicate) : null,
-    [predicate?.column, predicate?.op, predicate?.value, meta]
+  const pageCount = smallTable ? rows ? Math.max(1, Math.ceil(rows.length / pageSize)) : null : meta?.rowGroups.length ?? null;
+  useEffect4(() => {
+    if (pageCount !== null && pageNum !== 1 && (pageNum < 1 || pageNum > pageCount)) setPageNum(1);
+  }, [pageCount, pageNum, setPageNum]);
+  const decoded = smallTable ? allRows : rgRows;
+  const temporal = useMemo6(
+    () => inferColumnFormats(columns, decoded, { infer: inferTimestamps }),
+    [columns, decoded, inferTimestamps]
   );
-  const temporal = useMemo5(
-    () => meta ? inferColumnFormats(meta.schema, rows, { infer: inferTimestamps }) : /* @__PURE__ */ new Map(),
-    [meta, rows, inferTimestamps]
+  const grouped = useMemo6(
+    () => new Set(!meta || !groupDigits2 ? [] : columns.filter(
+      (c) => isQuantity(c) && !temporal.has(c.name) && columnGroupsDigits(c.name, columnMagnitude(meta, c.name) ?? maxMagnitude((decoded ?? []).map((r) => r[c.name])))
+    ).map((c) => c.name)),
+    [meta, columns, temporal, decoded, groupDigits2]
   );
-  const el = useMemo5(() => resolveElide(elide), [elide]);
-  const folded = useMemo5(
+  const el = useMemo6(() => resolveElide(elide), [elide]);
+  const folded = useMemo6(
     () => foldConstantColumns && meta ? constantColumns(meta) : /* @__PURE__ */ new Map(),
     [foldConstantColumns, meta]
   );
   const cw = useColumnWidths({
     on: !!resizableColumns,
     scope: typeof resizableColumns === "object" ? resizableColumns.scope ?? "path" : "path",
-    columns: meta?.schema ?? [],
+    columns,
     path,
     usePersistedState
   });
-  const colStyles = useMemo5(
+  const shown = visible.filter((n) => !folded.has(n));
+  const index = (meta?.indexColumns ?? []).filter((n) => shown.includes(n));
+  const pins = useColumnPins({ columns: shown, pin: pinColumns ?? index, ruleAfter: index[index.length - 1] });
+  const indexKey = index.join("\0");
+  const runs = useMemo6(() => ditto ?? sparseIndex(indexKey ? indexKey.split("\0") : []), [ditto, indexKey]);
+  const colStyles = useMemo6(
     // Numeric alignment keys off the *rendered* meaning, not the
     // physical type: a column read as temporal prints as text, so
     // right-aligning it would just detach it from its header.
     () => resolveColStyles(
-      meta?.schema ?? [],
+      columns,
       path,
       { cellProps, headerProps },
       (c) => alignNumeric && !temporal.has(c.name) && c.physicalType !== void 0 && NUMERIC_TYPES.has(c.physicalType),
       el
     ),
-    [meta, temporal, alignNumeric, cellProps, headerProps, path, el]
+    [columns, temporal, alignNumeric, cellProps, headerProps, path, el]
   );
   const pageCtxRef = useRef5({ rows: [], columns: [], path, pageStart: 0, totalRows: 0 });
   usePageNotify(onPage, pageCtxRef, [rows, rgPage, page, path, visible.join(",")]);
@@ -1751,9 +1936,9 @@ function ParquetViewer({ store, path, usePersistedState, renderCell, renderHeade
     error
   ] });
   if (!meta) return /* @__PURE__ */ jsx6("div", { style: { opacity: 0.6 }, children: "reading parquet metadata\u2026" });
-  const { schema: rawSchema, totalRows, byteSize, rowGroups } = meta;
-  const allColumns = rawSchema.map((c) => temporal.has(c.name) ? { ...c, kind: "temporal" } : c);
-  const schema = allColumns.filter((c) => visible.includes(c.name) && !folded.has(c.name));
+  const { totalRows, byteSize, rowGroups } = meta;
+  const allColumns = columns.map((c) => temporal.has(c.name) ? { ...c, kind: "temporal" } : c);
+  const schema = allColumns.filter((c) => shown.includes(c.name));
   const FilterBar = () => /* @__PURE__ */ jsxs5("p", { style: { opacity: 0.8, fontSize: "0.9em", margin: "0 0 0.5em", display: "flex", alignItems: "center", gap: "0.6em", flexWrap: "wrap" }, children: [
     /* @__PURE__ */ jsx6(
       FilterInput,
@@ -1787,7 +1972,6 @@ function ParquetViewer({ store, path, usePersistedState, renderCell, renderHeade
   if (rowGroups.length === 0) {
     return /* @__PURE__ */ jsx6("div", { style: { opacity: 0.7 }, children: "parquet file has no row groups" });
   }
-  const activeGroups = prunedGroups ?? rowGroups;
   if (activeGroups.length === 0) {
     return /* @__PURE__ */ jsxs5(Fragment3, { children: [
       /* @__PURE__ */ jsx6(FilterBar, {}),
@@ -1798,29 +1982,29 @@ function ParquetViewer({ store, path, usePersistedState, renderCell, renderHeade
       ] })
     ] });
   }
-  const rgIndex = Math.min(Math.max(page, 0), activeGroups.length - 1);
-  const rg = activeGroups[rgIndex];
-  const rowBase = smallTable ? 0 : rg.rowStart;
+  const rowBase = smallTable ? 0 : activeGroups[rgIndex].rowStart;
   const rgPageCount = rows ? Math.max(1, Math.ceil(rows.length / pageSize)) : 0;
-  const clampedRgPage = Math.min(Math.max(rgPage, 0), Math.max(0, rgPageCount - 1));
+  const clampedRgPage = Math.min(Math.max(smallTable ? page : rgPage, 0), Math.max(0, rgPageCount - 1));
+  const setRowPage = smallTable ? setPage : setRgPage;
   const pageRowStart = rowBase + clampedRgPage * pageSize;
   const pageRowEnd = rows ? rowBase + Math.min((clampedRgPage + 1) * pageSize, rows.length) : pageRowStart;
+  const rg = smallTable ? rowGroups.find((g) => pageRowStart < g.rowEnd) ?? rowGroups[0] : activeGroups[rgIndex];
   const visibleRows = rows ? rows.slice(clampedRgPage * pageSize, (clampedRgPage + 1) * pageSize) : null;
   pageCtxRef.current = { rows: visibleRows ?? [], columns: schema, path, pageStart: pageRowStart, totalRows };
   const pathNotes = paths ? pathModes(visibleRows ?? [], schema, paths).notes : void 0;
   const goPrevPage = () => {
-    if (clampedRgPage > 0) setRgPage(clampedRgPage - 1);
+    if (clampedRgPage > 0) setRowPage(clampedRgPage - 1);
     else if (!smallTable && rgIndex > 0) setPage(rgIndex - 1);
   };
   const goNextPage = () => {
-    if (clampedRgPage < rgPageCount - 1) setRgPage(clampedRgPage + 1);
+    if (clampedRgPage < rgPageCount - 1) setRowPage(clampedRgPage + 1);
     else if (!smallTable && rgIndex < activeGroups.length - 1) setPage(rgIndex + 1);
   };
   const canGoPrev = clampedRgPage > 0 || !smallTable && rgIndex > 0;
   const canGoNext = rows !== null && clampedRgPage < rgPageCount - 1 || !smallTable && rgIndex < activeGroups.length - 1;
   return /* @__PURE__ */ jsxs5(Fragment3, { children: [
-    /* @__PURE__ */ jsxs5("p", { style: { opacity: 0.7, fontSize: "0.95em", display: "flex", alignItems: "center", gap: "0.6em", flexWrap: "wrap", position: "relative", zIndex: 2 }, children: [
-      /* @__PURE__ */ jsxs5("span", { children: [
+    /* @__PURE__ */ jsxs5("p", { style: { fontSize: "0.95em", display: "flex", alignItems: "center", gap: "0.6em", flexWrap: "wrap", position: "relative", zIndex: 2 }, children: [
+      /* @__PURE__ */ jsxs5("span", { style: { opacity: 0.7 }, children: [
         /* @__PURE__ */ jsx6("b", { children: totalRows.toLocaleString() }),
         " rows \xB7 ",
         /* @__PURE__ */ jsx6("b", { children: allColumns.length }),
@@ -1843,7 +2027,10 @@ function ParquetViewer({ store, path, usePersistedState, renderCell, renderHeade
       /* @__PURE__ */ jsx6("summary", { style: { cursor: "pointer", fontSize: "0.9em", opacity: 0.8 }, children: "schema" }),
       /* @__PURE__ */ jsx6("table", { style: { borderCollapse: "collapse", marginTop: "0.3em", fontSize: "0.85em" }, children: /* @__PURE__ */ jsx6("tbody", { children: allColumns.map((c) => /* @__PURE__ */ jsxs5("tr", { children: [
         /* @__PURE__ */ jsx6("td", { style: { padding: "0.1em 0.6em 0.1em 0", fontFamily: "ui-monospace, monospace" }, children: c.name }),
-        /* @__PURE__ */ jsx6("td", { style: { padding: "0.1em 0", opacity: 0.7 }, children: typeLabel(c, temporal.get(c.name)) })
+        /* @__PURE__ */ jsxs5("td", { style: { padding: "0.1em 0", opacity: 0.7 }, children: [
+          typeLabel(c, temporal.get(c.name)),
+          meta.indexColumns.includes(c.name) ? " \xB7 index" : ""
+        ] })
       ] }, c.name)) }) })
     ] }),
     rowGroups.length > 1 && /* @__PURE__ */ jsxs5("details", { style: { marginBottom: "0.5em" }, children: [
@@ -1859,8 +2046,8 @@ function ParquetViewer({ store, path, usePersistedState, renderCell, renderHeade
           /* @__PURE__ */ jsx6("th", { style: { padding: "0.1em 0.6em", fontWeight: 400, textAlign: "right" }, children: "compressed" }),
           /* @__PURE__ */ jsx6("th", { style: { padding: "0.1em 0.6em", fontWeight: 400, textAlign: "right" }, children: "uncompressed" })
         ] }) }),
-        /* @__PURE__ */ jsx6("tbody", { children: rowGroups.map((g) => /* @__PURE__ */ jsxs5("tr", { style: { background: g.index === rgIndex ? "rgba(127,127,127,0.12)" : void 0, cursor: "pointer" }, onClick: () => setPage(g.index), children: [
-          /* @__PURE__ */ jsx6("td", { style: { padding: "0.1em 0.6em 0.1em 0", fontFamily: "ui-monospace, monospace" }, children: g.index }),
+        /* @__PURE__ */ jsx6("tbody", { children: activeGroups.map((g, i) => /* @__PURE__ */ jsxs5("tr", { style: { background: g === rg ? "rgba(127,127,127,0.12)" : void 0, cursor: "pointer" }, onClick: () => setPage(smallTable ? Math.floor(g.rowStart / pageSize) : i), children: [
+          /* @__PURE__ */ jsx6("td", { style: { padding: "0.1em 0.6em 0.1em 0", fontFamily: "ui-monospace, monospace" }, children: g.index + 1 }),
           /* @__PURE__ */ jsx6("td", { style: { padding: "0.1em 0.6em", textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: g.numRows.toLocaleString() }),
           /* @__PURE__ */ jsx6("td", { style: { padding: "0.1em 0.6em", textAlign: "right", fontVariantNumeric: "tabular-nums", opacity: 0.8 }, children: g.compressedBytes != null ? fmtSize(g.compressedBytes) : "\u2014" }),
           /* @__PURE__ */ jsx6("td", { style: { padding: "0.1em 0.6em", textAlign: "right", fontVariantNumeric: "tabular-nums", opacity: 0.6 }, children: fmtSize(g.uncompressedBytes) })
@@ -1868,7 +2055,7 @@ function ParquetViewer({ store, path, usePersistedState, renderCell, renderHeade
       ] })
     ] }),
     /* @__PURE__ */ jsx6(FilterBar, {}),
-    /* @__PURE__ */ jsx6(Pager, { rg, rgCount: activeGroups.length, setPage, totalRows }),
+    !smallTable && /* @__PURE__ */ jsx6(Pager, { rg, page: rgIndex, pages: activeGroups.length, rgCount: rowGroups.length, setPage, totalRows }),
     /* @__PURE__ */ jsx6(
       RowPager,
       {
@@ -1885,11 +2072,11 @@ function ParquetViewer({ store, path, usePersistedState, renderCell, renderHeade
         rows
       }
     ),
-    /* @__PURE__ */ jsx6("div", { style: { overflowX: "auto", maxHeight: "70vh", overflowY: "auto", border: "1px solid rgba(127,127,127,0.3)", borderRadius: 4 }, children: /* @__PURE__ */ jsxs5("table", { style: { borderCollapse: "collapse", fontSize: "0.82em", fontFamily: "ui-monospace, monospace" }, children: [
-      /* @__PURE__ */ jsx6("thead", { children: /* @__PURE__ */ jsx6("tr", { style: { position: "sticky", top: 0, zIndex: 1, background: "linear-gradient(rgba(127,127,127,0.15), rgba(127,127,127,0.15)), Canvas" }, children: schema.map((c) => {
+    /* @__PURE__ */ jsx6("div", { ref: pins.boxRef, style: { overflowX: "auto", maxHeight: viewerHeight("70vh"), overflowY: "auto", isolation: "isolate", border: "1px solid rgba(127,127,127,0.3)", borderRadius: 4 }, children: /* @__PURE__ */ jsxs5("table", { style: { borderCollapse: "collapse", fontSize: "0.82em", fontFamily: "ui-monospace, monospace" }, children: [
+      /* @__PURE__ */ jsx6("thead", { children: /* @__PURE__ */ jsx6("tr", { style: { position: "sticky", top: 0, zIndex: 2, background: HEAD_BACKGROUND }, children: schema.map((c) => {
         const st = colStyles.get(c.name);
         const stats = rg.stats.get(c.name);
-        const title = statsTitle(stats, temporal.get(c.name));
+        const title = statsTitle(stats, temporal.get(c.name), grouped.has(c.name));
         const label = title ? /* @__PURE__ */ jsx6("span", { title, children: c.name }) : c.name;
         const defaultNode = smallTable ? /* @__PURE__ */ jsxs5(
           "span",
@@ -1898,13 +2085,13 @@ function ParquetViewer({ store, path, usePersistedState, renderCell, renderHeade
             tabIndex: 0,
             onClick: () => {
               sort.toggle(c.name);
-              setRgPage(0);
+              setRowPage(0);
             },
             onKeyDown: (e) => {
               if (e.key === "Enter" || e.key === " ") {
                 e.preventDefault();
                 sort.toggle(c.name);
-                setRgPage(0);
+                setRowPage(0);
               }
             },
             title: `Sort by ${c.name}`,
@@ -1915,11 +2102,11 @@ function ParquetViewer({ store, path, usePersistedState, renderCell, renderHeade
             ]
           }
         ) : label;
-        return /* @__PURE__ */ jsxs5("th", { style: { ...st?.header ?? TH_STYLE, ...resizableColumns ? { position: "relative" } : {}, ...cw.styleFor(c.name) }, className: st?.headerClass, children: [
+        return /* @__PURE__ */ jsxs5("th", { style: pins.style(c.name, "head", { ...st?.header ?? TH_STYLE, ...resizableColumns ? { position: "relative" } : {}, ...cw.styleFor(c.name) }), className: st?.headerClass, children: [
           renderHeader ? renderHeader({ column: c, ...stats ? { stats } : {}, path, defaultNode }) : defaultNode,
           /* @__PURE__ */ jsx6(PathNote, { note: pathNotes?.get(c.name), onSort: smallTable ? () => {
             sort.toggle(c.name);
-            setRgPage(0);
+            setRowPage(0);
           } : void 0 }),
           resizableColumns && /* @__PURE__ */ jsx6(ColumnResizeHandle, { col: c.name, widths: cw })
         ] }, c.name);
@@ -1932,21 +2119,22 @@ function ParquetViewer({ store, path, usePersistedState, renderCell, renderHeade
           path,
           colStyles,
           widthStyle: cw.styleFor,
+          cellStyle: (c, base) => pins.style(c, "cell", base),
           el,
-          ...ditto ? { ditto } : {},
+          ...runs ? { ditto: runs } : {},
           ...paths ? { paths } : {},
           ...groups ? { groups } : {},
           ...usePersistedState ? { usePersistedState } : {},
           ...renderCell ? { renderCell } : {},
-          defaultNode: (value, c) => fmtCell(value, temporal.get(c.name)),
-          raw: (value, c) => cellRaw(value, temporal.get(c.name)),
+          defaultNode: (value, c) => fmtCell(value, temporal.get(c.name), grouped.has(c.name)),
+          raw: (value, c) => cellRaw(value, temporal.get(c.name), grouped.has(c.name)),
           rowIndex: (i) => pageRowStart + i,
           rowKey: (i) => clampedRgPage * pageSize + i,
           rowStyle: ROW_STYLE,
           ...onCellHover ? { onCellHover } : {},
           children: visibleRows === null && /* @__PURE__ */ jsx6("tr", { children: /* @__PURE__ */ jsxs5("td", { colSpan: schema.length, style: { padding: "0.5em", opacity: 0.6 }, children: [
             "loading row group ",
-            rgIndex,
+            rg.index + 1,
             "\u2026"
           ] }) })
         }
@@ -1962,9 +2150,11 @@ function RowPager({ canGoPrev, canGoNext, goPrev, goNext, rowStart, rowEnd, tota
     /* @__PURE__ */ jsx6("button", { disabled: !canGoPrev, onClick: goPrev, children: "\u2039" }),
     /* @__PURE__ */ jsxs5("span", { style: { fontVariantNumeric: "tabular-nums" }, children: [
       "rows ",
-      /* @__PURE__ */ jsx6("b", { children: rowStart.toLocaleString() }),
-      "\u2013",
-      /* @__PURE__ */ jsx6("b", { children: rowEnd.toLocaleString() }),
+      rowEnd > rowStart ? /* @__PURE__ */ jsxs5(Fragment3, { children: [
+        /* @__PURE__ */ jsx6("b", { children: (rowStart + 1).toLocaleString() }),
+        "\u2013",
+        /* @__PURE__ */ jsx6("b", { children: rowEnd.toLocaleString() })
+      ] }) : /* @__PURE__ */ jsx6("b", { children: "0" }),
       " / ",
       totalRows.toLocaleString(),
       pageCount > 1 && /* @__PURE__ */ jsxs5("span", { style: { opacity: 0.6 }, children: [
@@ -1978,19 +2168,19 @@ function RowPager({ canGoPrev, canGoNext, goPrev, goNext, rowStart, rowEnd, tota
     /* @__PURE__ */ jsx6("button", { disabled: !canGoNext, onClick: goNext, children: "\u203A" })
   ] });
 }
-function Pager({ rg, rgCount, setPage, totalRows }) {
-  if (rgCount <= 1) return null;
+function Pager({ rg, page, pages, rgCount, setPage, totalRows }) {
+  if (pages <= 1) return null;
   const sizeLabel = rg.compressedBytes != null ? fmtSize(rg.compressedBytes) : fmtSize(rg.uncompressedBytes);
   return /* @__PURE__ */ jsxs5("div", { style: { display: "flex", alignItems: "center", gap: "0.5em", margin: "0.4em 0", fontSize: "0.9em" }, children: [
-    /* @__PURE__ */ jsx6("button", { disabled: rg.index === 0, onClick: () => setPage(0), children: "\xAB" }),
-    /* @__PURE__ */ jsx6("button", { disabled: rg.index === 0, onClick: () => setPage(rg.index - 1), children: "\u2039" }),
+    /* @__PURE__ */ jsx6("button", { disabled: page === 0, onClick: () => setPage(0), children: "\xAB" }),
+    /* @__PURE__ */ jsx6("button", { disabled: page === 0, onClick: () => setPage(page - 1), children: "\u2039" }),
     /* @__PURE__ */ jsxs5("span", { style: { opacity: 0.8 }, children: [
       "row group ",
       /* @__PURE__ */ jsx6("b", { children: rg.index + 1 }),
       " / ",
       rgCount,
       " \xB7 rows ",
-      rg.rowStart.toLocaleString(),
+      (rg.rowStart + 1).toLocaleString(),
       "\u2013",
       rg.rowEnd.toLocaleString(),
       " / ",
@@ -1998,9 +2188,19 @@ function Pager({ rg, rgCount, setPage, totalRows }) {
       " \xB7 ",
       sizeLabel
     ] }),
-    /* @__PURE__ */ jsx6("button", { disabled: rg.index === rgCount - 1, onClick: () => setPage(rg.index + 1), children: "\u203A" }),
-    /* @__PURE__ */ jsx6("button", { disabled: rg.index === rgCount - 1, onClick: () => setPage(rgCount - 1), children: "\xBB" })
+    /* @__PURE__ */ jsx6("button", { disabled: page === pages - 1, onClick: () => setPage(page + 1), children: "\u203A" }),
+    /* @__PURE__ */ jsx6("button", { disabled: page === pages - 1, onClick: () => setPage(pages - 1), children: "\xBB" })
   ] });
+}
+function isQuantity(c) {
+  return (c.logicalType === "DECIMAL" || c.physicalType !== void 0 && NUMERIC_TYPES.has(c.physicalType)) && !c.logicalType?.startsWith("TIME") && !c.convertedType?.startsWith("TIME");
+}
+function sparseIndex(index) {
+  if (index.length < 2) return void 0;
+  return Object.fromEntries(index.slice(0, -1).map((c, i) => {
+    const levels = index.slice(0, i + 1);
+    return [c, { mode: "mark", key: (_, row) => levels.map((l) => rawText(row[l])).join("\0") }];
+  }));
 }
 function rawText(v) {
   if (typeof v === "bigint") return v.toString();
@@ -2008,25 +2208,29 @@ function rawText(v) {
   if (typeof v === "object") return JSON.stringify(v);
   return String(v);
 }
-function fmtCell(v, temporal) {
+function fmtCell(v, temporal, grouped) {
   if (v === null || v === void 0) return /* @__PURE__ */ jsx6("span", { style: { opacity: 0.3 }, children: "\xB7" });
   if (temporal) {
     const s = formatTemporal(v, temporal);
     if (s !== null) return /* @__PURE__ */ jsx6("span", { style: { fontVariantNumeric: "tabular-nums" }, children: s });
   }
+  if (grouped && (typeof v === "number" || typeof v === "bigint")) return groupDigits(v);
   return rawText(v);
 }
-function cellRaw(v, temporal) {
-  if (temporal && v !== null && v !== void 0 && formatTemporal(v, temporal) !== null) return rawText(v);
+function cellRaw(v, temporal, grouped) {
+  if (v === null || v === void 0) return void 0;
+  const raw = rawText(v);
+  if (temporal && formatTemporal(v, temporal) !== null) return raw;
+  if (grouped && (typeof v === "number" || typeof v === "bigint") && groupDigits(v) !== raw) return raw;
   return void 0;
 }
-function statValue2(v, temporal) {
+function statValue2(v, temporal, grouped) {
   if (v === null || v === void 0) return null;
   if (temporal) {
     const s = formatTemporal(v, temporal);
     if (s !== null) return s;
   }
-  if (typeof v === "bigint" || typeof v === "number") return String(v);
+  if (typeof v === "bigint" || typeof v === "number") return grouped ? groupDigits(v) : String(v);
   if (typeof v === "string") return v.length > 40 ? `${v.slice(0, 40)}\u2026` : v;
   if (v instanceof Date) return v.toISOString();
   if (v instanceof Uint8Array) {
@@ -2039,11 +2243,11 @@ function statValue2(v, temporal) {
   }
   return null;
 }
-function statsTitle(stats, temporal) {
+function statsTitle(stats, temporal, grouped) {
   if (!stats) return void 0;
   const parts = [];
-  const min = statValue2(stats.min, temporal);
-  const max = statValue2(stats.max, temporal);
+  const min = statValue2(stats.min, temporal, grouped);
+  const max = statValue2(stats.max, temporal, grouped);
   if (min !== null && max !== null) parts.push(min === max ? `= ${min}` : `${min} \u2026 ${max}`);
   else if (min !== null) parts.push(`\u2265 ${min}`);
   else if (max !== null) parts.push(`\u2264 ${max}`);

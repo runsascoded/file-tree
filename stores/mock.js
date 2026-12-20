@@ -17,7 +17,7 @@ function toFile(v, defaultLM) {
 }
 function MockStore(input, opts = {}) {
   const pageSize = opts.pageSize ?? DEFAULT_PAGE_SIZE;
-  const defaultLM = opts.defaultLastModified ?? DEFAULT_LM;
+  const defaultLM = opts.defaultLastModified === null ? void 0 : opts.defaultLastModified ?? DEFAULT_LM;
   const files = new Map(
     Object.entries(input).map(([k, v]) => [k, toFile(v, defaultLM)])
   );

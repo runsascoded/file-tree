@@ -24,8 +24,9 @@ interface MockStoreOptions {
     /** Page size for `list`. Default 100 — small enough to exercise
      *  cursor logic in the conformance harness. */
     pageSize?: number;
-    /** Default `lastModified` for files that don't specify one. */
-    defaultLastModified?: string;
+    /** `lastModified` for files that don't specify one: `2026-01-01` unless
+     *  set, `null` for none (like a store that has no mtimes to report). */
+    defaultLastModified?: string | null;
     /** Label for the breadcrumb root (`Store.describe`). */
     describe?: string;
 }

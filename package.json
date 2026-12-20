@@ -1,6 +1,6 @@
 {
   "name": "@rdub/file-tree",
-  "version": "0.0.1-dist.f578127",
+  "version": "0.0.1-dist.2588dfb",
   "description": "Storage-agnostic file/directory tree browser. React UI + Store abstraction (R2, HTTP, …).",
   "type": "module",
   "exports": {
@@ -149,6 +149,11 @@
       "import": "./renderers/parquetData.js",
       "require": "./renderers/parquetData.cjs"
     },
+    "./renderers/parquetRows": {
+      "types": "./renderers/parquetRows.d.ts",
+      "import": "./renderers/parquetRows.js",
+      "require": "./renderers/parquetRows.cjs"
+    },
     "./renderers/markdown": {
       "types": "./renderers/markdown.d.ts",
       "import": "./renderers/markdown.js",
@@ -173,6 +178,11 @@
       "types": "./renderers/notebook.d.ts",
       "import": "./renderers/notebook.js",
       "require": "./renderers/notebook.cjs"
+    },
+    "./renderers/pdf": {
+      "types": "./renderers/pdf.d.ts",
+      "import": "./renderers/pdf.js",
+      "require": "./renderers/pdf.cjs"
     },
     "./renderers/code": {
       "types": "./renderers/code.d.ts",
@@ -281,6 +291,7 @@
     "highlight.js": "^11",
     "hyparquet": "^1",
     "jq-web": "^0.6",
+    "pdfjs-dist": "^6",
     "react": "^18 || ^19",
     "react-dom": "^18 || ^19",
     "react-markdown": "^7 || ^8 || ^9 || ^10",
@@ -292,6 +303,12 @@
     "yaml": "^2"
   },
   "peerDependenciesMeta": {
+    "use-kbd": {
+      "optional": true
+    },
+    "yaml": {
+      "optional": true
+    },
     "react": {
       "optional": true
     },
@@ -299,6 +316,33 @@
       "optional": true
     },
     "react-router-dom": {
+      "optional": true
+    },
+    "highlight.js": {
+      "optional": true
+    },
+    "hyparquet": {
+      "optional": true
+    },
+    "jq-web": {
+      "optional": true
+    },
+    "pdfjs-dist": {
+      "optional": true
+    },
+    "react-markdown": {
+      "optional": true
+    },
+    "remark-gfm": {
+      "optional": true
+    },
+    "use-prms": {
+      "optional": true
+    },
+    "wa-sqlite": {
+      "optional": true
+    },
+    "@rdub/treemap": {
       "optional": true
     }
   },

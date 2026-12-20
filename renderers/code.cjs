@@ -50,6 +50,11 @@ var import_sql = __toESM(require("highlight.js/lib/languages/sql"), 1);
 var import_typescript = __toESM(require("highlight.js/lib/languages/typescript"), 1);
 var import_xml = __toESM(require("highlight.js/lib/languages/xml"), 1);
 var import_yaml = __toESM(require("highlight.js/lib/languages/yaml"), 1);
+
+// src/react/viewerHeight.ts
+var viewerHeight = (otherwise) => `var(--ft-viewer-height, ${otherwise})`;
+
+// src/renderers/code.tsx
 var import_github_dark = require("highlight.js/styles/github-dark.css");
 var import_jsx_runtime = require("react/jsx-runtime");
 import_core.default.registerLanguage("bash", import_bash.default);
@@ -78,7 +83,7 @@ function renderCode(source, lang) {
     padding: "0.6em 0.8em",
     borderRadius: 4,
     overflow: "auto",
-    maxHeight: "80vh",
+    maxHeight: viewerHeight("80vh"),
     fontSize: "0.85em",
     fontFamily: "ui-monospace, monospace",
     margin: 0

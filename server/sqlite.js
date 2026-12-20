@@ -22,6 +22,9 @@ async function asyncBufferFromStore(store, path) {
     const head = await store.get(path, { offset: 0, length: 1 });
     byteLength = head.totalSize ?? head.bytes.byteLength;
   }
+  return bufferOfSize(store, path, byteLength);
+}
+function bufferOfSize(store, path, byteLength) {
   return {
     byteLength,
     async slice(start, end) {

@@ -43,6 +43,9 @@ var import_react2 = require("react");
 var import_react = require("react");
 var defaultUseState = (_key, defaultValue) => (0, import_react.useState)(defaultValue);
 
+// src/react/viewerHeight.ts
+var viewerHeight = (otherwise) => `var(--ft-viewer-height, ${otherwise})`;
+
 // src/renderers/json.tsx
 var import_jsx_runtime = require("react/jsx-runtime");
 var COLORS = {
@@ -234,7 +237,7 @@ function JsonViewer({ source, usePersistedState, renderValue, renderKey, initial
       "jq error: ",
       jqError
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "rdub-file-tree-json-tree", style: { overflowX: "auto", maxHeight: "80vh" }, children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "rdub-file-tree-json-tree", style: { overflowX: "auto", maxHeight: viewerHeight("80vh") }, children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
       Node,
       {
         value,
@@ -278,7 +281,7 @@ function RawPre({ children }) {
     padding: "0.6em 0.8em",
     borderRadius: 4,
     overflow: "auto",
-    maxHeight: "80vh",
+    maxHeight: viewerHeight("80vh"),
     fontSize: "0.85em",
     fontFamily: FONT,
     whiteSpace: "pre-wrap"

@@ -11,6 +11,9 @@ interface Entry {
     size?: number;
     /** ISO-8601 string. Absent if the store doesn't track it. */
     lastModified?: string;
+    /** Rows in the table this file holds, when the store knows without
+     *  opening it (from a manifest, say). Listings with any show a column. */
+    rows?: number;
     isDir: boolean;
 }
 interface ListResult {

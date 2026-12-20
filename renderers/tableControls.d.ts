@@ -1,8 +1,9 @@
 import * as react_jsx_runtime from 'react/jsx-runtime';
+import { CSSProperties } from 'react';
 import { P as PersistedState } from '../persistedState-CB_wfbcb.js';
-import { a as TableColumn } from '../columnResize-1aLrril6.js';
-import 'react';
+import { a as TableColumn } from '../table-CUZOvsfH.js';
 
+declare const BTN: CSSProperties;
 interface ColumnVisibility {
     /** Names to render, in schema order. */
     visible: readonly string[];
@@ -80,4 +81,4 @@ declare function usePageNotify<T>(onPage: ((ctx: T) => void) | undefined, ctxRef
     current: T;
 }, deps: readonly unknown[]): void;
 
-export { ColumnPicker, type ColumnVisibility, FilterInput, filterRows, useColumnVisibility, useFilter, usePageNotify, useStableCallback };
+export { BTN, ColumnPicker, type ColumnVisibility, FilterInput, filterRows, useColumnVisibility, useFilter, usePageNotify, useStableCallback };

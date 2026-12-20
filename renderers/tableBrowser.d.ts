@@ -1,7 +1,7 @@
 import * as react_jsx_runtime from 'react/jsx-runtime';
-import { ReactNode, CSSProperties } from 'react';
+import { ReactNode } from 'react';
 import { P as PersistedState } from '../persistedState-CB_wfbcb.js';
-import { T as TableViewerOptions } from '../columnResize-1aLrril6.js';
+import { T as TableViewerOptions } from '../table-CUZOvsfH.js';
 import { TableCatalog, TableObject } from './tableSource.js';
 
 /** Rows per page.
@@ -10,9 +10,10 @@ import { TableCatalog, TableObject } from './tableSource.js';
  *  different in kind: another hundred rows is a longer `LIMIT` against
  *  pages the engine is already holding, not another range request. */
 declare const DEFAULT_PAGE_SIZE = 100;
-declare const BTN: CSSProperties;
 interface TableBrowserOptions extends Omit<TableViewerOptions, 'fullLoadMaxBytes' | 'sortComparators'> {
     pageSize?: number;
+    /** See `ViewerProps.embedded`. */
+    embedded?: boolean;
     /** Extra chrome for the summary line — a read counter, a latency
      *  readout, whatever the wiring can say that this component can't. */
     status?: ReactNode;
@@ -23,7 +24,7 @@ interface TableBrowserOptions extends Omit<TableViewerOptions, 'fullLoadMaxBytes
  *  between NULL and the empty string is meaningful, and a blank cell
  *  reads as neither. */
 declare function defaultTableCell(value: unknown): ReactNode;
-declare function TableBrowser({ catalog, objects, path, usePersistedState, pageSize, status, renderCell, renderHeader, cellProps, headerProps, columnPicker, hiddenColumns, ditto, paths, groups, onPage, onCellHover, elide, resizableColumns, }: {
+declare function TableBrowser({ catalog, objects, path, usePersistedState, pageSize: fullPageSize, embedded, status, renderCell, renderHeader, cellProps, headerProps, columnPicker, hiddenColumns, ditto, paths, groups, onPage, onCellHover, elide, resizableColumns, pinColumns, groupDigits, }: {
     catalog: TableCatalog;
     /** Already fetched by the wiring, which had to open the file anyway. */
     objects: readonly TableObject[];
@@ -31,4 +32,4 @@ declare function TableBrowser({ catalog, objects, path, usePersistedState, pageS
     usePersistedState?: PersistedState;
 } & TableBrowserOptions): react_jsx_runtime.JSX.Element;
 
-export { BTN, DEFAULT_PAGE_SIZE, TableBrowser, type TableBrowserOptions, TableBrowser as default, defaultTableCell };
+export { DEFAULT_PAGE_SIZE, TableBrowser, type TableBrowserOptions, TableBrowser as default, defaultTableCell };

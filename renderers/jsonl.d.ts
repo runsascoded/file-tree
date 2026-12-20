@@ -1,10 +1,11 @@
 import * as react_jsx_runtime from 'react/jsx-runtime';
-import { Store } from '../index.js';
-import { P as PersistedState } from '../persistedState-CB_wfbcb.js';
+import { V as ViewerProps } from '../viewers-mZBaVGOU.js';
 import { RowsTableOptions } from './rowsTable.js';
-import './tableBrowser.js';
 import 'react';
-import '../columnResize-1aLrril6.js';
+import '../index.js';
+import '../persistedState-CB_wfbcb.js';
+import './tableBrowser.js';
+import '../table-CUZOvsfH.js';
 import './tableSource.js';
 import './memoryTableSource.js';
 
@@ -34,15 +35,7 @@ interface JsonlViewerOptions extends Omit<RowsTableOptions, 'columns'> {
 }
 /** Options bound up front, like `makeCsvViewer`. Module scope: this
  *  mints a component type. */
-declare function makeJsonlViewer(opts?: JsonlViewerOptions): (props: {
-    store: Store;
-    path: string;
-    usePersistedState?: PersistedState;
-}) => react_jsx_runtime.JSX.Element;
-declare function JsonlViewer({ store, path, usePersistedState, maxBytes, maxRows, elide, ...table }: {
-    store: Store;
-    path: string;
-    usePersistedState?: PersistedState;
-} & JsonlViewerOptions): react_jsx_runtime.JSX.Element;
+declare function makeJsonlViewer(opts?: JsonlViewerOptions): (props: ViewerProps) => react_jsx_runtime.JSX.Element;
+declare function JsonlViewer({ store, path, usePersistedState, maxBytes, maxRows, elide, ...table }: ViewerProps & JsonlViewerOptions): react_jsx_runtime.JSX.Element;
 
 export { JSONL_MAX_BYTES, JSONL_MAX_ROWS, type JsonlParse, JsonlViewer, type JsonlViewerOptions, JsonlViewer as default, makeJsonlViewer, parseJsonl };

@@ -5,6 +5,9 @@ import { useCallback, useEffect, useMemo, useRef, useState as useState2 } from "
 import { useState } from "react";
 var defaultUseState = (_key, defaultValue) => useState(defaultValue);
 
+// src/react/viewerHeight.ts
+var viewerHeight = (otherwise) => `var(--ft-viewer-height, ${otherwise})`;
+
 // src/renderers/json.tsx
 import { Fragment, jsx, jsxs } from "react/jsx-runtime";
 var COLORS = {
@@ -196,7 +199,7 @@ function JsonViewer({ source, usePersistedState, renderValue, renderKey, initial
       "jq error: ",
       jqError
     ] }),
-    /* @__PURE__ */ jsx("div", { className: "rdub-file-tree-json-tree", style: { overflowX: "auto", maxHeight: "80vh" }, children: /* @__PURE__ */ jsx(
+    /* @__PURE__ */ jsx("div", { className: "rdub-file-tree-json-tree", style: { overflowX: "auto", maxHeight: viewerHeight("80vh") }, children: /* @__PURE__ */ jsx(
       Node,
       {
         value,
@@ -240,7 +243,7 @@ function RawPre({ children }) {
     padding: "0.6em 0.8em",
     borderRadius: 4,
     overflow: "auto",
-    maxHeight: "80vh",
+    maxHeight: viewerHeight("80vh"),
     fontSize: "0.85em",
     fontFamily: FONT,
     whiteSpace: "pre-wrap"

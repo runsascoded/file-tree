@@ -20,6 +20,7 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 // src/renderers/tableControls.tsx
 var tableControls_exports = {};
 __export(tableControls_exports, {
+  BTN: () => BTN,
   ColumnPicker: () => ColumnPicker,
   FilterInput: () => FilterInput,
   filterRows: () => filterRows,
@@ -186,6 +187,7 @@ function usePageNotify(onPage, ctxRef, deps) {
 }
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
+  BTN,
   ColumnPicker,
   FilterInput,
   filterRows,

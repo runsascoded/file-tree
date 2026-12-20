@@ -37,7 +37,7 @@ __export(csv_exports, {
   useCsvPage: () => useCsvPage
 });
 module.exports = __toCommonJS(csv_exports);
-var import_react7 = require("react");
+var import_react9 = require("react");
 
 // src/react/fmt.ts
 function fmtSize(n) {
@@ -393,6 +393,7 @@ function repeatsAbove(ctx) {
   const above = ctx.at(-1);
   return above !== void 0 && Object.is(ctx.value, above[ctx.column.name]);
 }
+var PREVIEW_ROWS = 20;
 var MIDDLE_TAIL = 12;
 var ELLIPSIS_END = () => "end";
 function normalizeEllipsis(e) {
@@ -911,6 +912,7 @@ function TableRows({
   path,
   colStyles,
   widthStyle,
+  cellStyle,
   el,
   ditto,
   paths,
@@ -993,7 +995,7 @@ function TableRows({
   const setHover = (d) => {
     tbody.current?.style.setProperty("--ft-hover", String(d ?? -1e4));
     if (hoverStyle.current) {
-      hoverStyle.current.textContent = d === null ? "" : `tbody[data-ft="${id}"] > tr[data-d="${d}"] > td:not([rowspan]) { background: ${ROW_HOVER}; }`;
+      hoverStyle.current.textContent = d === null ? "" : `tbody[data-ft="${id}"] > tr[data-d="${d}"] > td:not([rowspan]) { background: ${ROW_HOVER}; --ft-tint: ${ROW_HOVER}; }`;
     }
   };
   const onMouseMove = (e) => {
@@ -1061,10 +1063,13 @@ function TableRows({
     if (sc === window) window.scrollBy(0, delta);
     else sc.scrollTop += delta;
   };
-  const width = (c) => widthStyle?.(c) ?? {};
   const coveredTo = /* @__PURE__ */ new Map();
   const covered = (c, d) => (coveredTo.get(c) ?? -1) >= d;
-  const cellBase = (c) => ({ ...colStyles.get(c.name)?.cell ?? TD_STYLE, ...width(c.name) });
+  const bases = new Map(columns.map((c) => {
+    const base = { ...colStyles.get(c.name)?.cell ?? TD_STYLE, ...widthStyle?.(c.name) };
+    return [c.name, cellStyle?.(c.name, base) ?? base];
+  }));
+  const cellBase = (c) => bases.get(c.name);
   const indentStyle = (c, depth) => depth ? { paddingLeft: `calc(${cellBase(c).paddingLeft ?? "0.6em"} + ${depth * INDENT_EM}em)` } : {};
   const groupLabel = (g, collapsed, size, onToggle) => /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(import_jsx_runtime4.Fragment, { children: [
     /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("button", { type: "button", "aria-expanded": !collapsed, "aria-label": collapsed ? "expand" : "collapse", onClick: onToggle ?? (() => toggleFold(g.key)), style: FOLD_BTN, children: collapsed ? "\u25B8" : "\u25BE" }),
@@ -1152,7 +1157,7 @@ function TableRows({
         rowSpan: span,
         "data-run": m.runRows.length,
         className: colStyles.get(c.name)?.cellClass,
-        style: { ...style, overflow: "visible", verticalAlign: "top", position: "relative" },
+        style: { position: "relative", ...style, overflow: "visible", verticalAlign: "top" },
         ...props,
         children: [
           /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { "aria-hidden": true, style: {
@@ -1251,8 +1256,93 @@ function PathNote({ note, onSort }) {
   }, style: { ...style, cursor: "pointer" }, children: "sort for tree" }) : /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { title: note, style, children: "tree needs sort" });
 }
 
-// src/renderers/columnResize.tsx
+// src/renderers/columnPin.ts
 var import_react6 = require("react");
+var MIN_SCROLL_SHARE = 1 / 4;
+var HEAD_BACKGROUND = "linear-gradient(rgba(127,127,127,0.15), rgba(127,127,127,0.15)), Canvas";
+var RULE2 = "rgba(127,127,127,0.55)";
+function pinnedColumns(columns, pin) {
+  if (pin === void 0) return [];
+  return typeof pin === "number" ? columns.slice(0, Math.max(0, pin)) : columns.filter((c) => pin.includes(c));
+}
+function pinLayout(columns, pinned, boxWidth) {
+  const left = /* @__PURE__ */ new Map();
+  let width = 0;
+  let unpinned = 0;
+  let slack = 0;
+  for (const c of columns) {
+    if (pinned.has(c.name)) {
+      left.set(c.name, width);
+      width += c.width;
+      slack = unpinned;
+    } else {
+      unpinned += c.width;
+    }
+  }
+  if (left.size === 0 || width > boxWidth * (1 - MIN_SCROLL_SHARE)) return null;
+  return { left, slack };
+}
+var sameLayout = (a, b) => a === b || a !== null && b !== null && a.slack === b.slack && a.left.size === b.left.size && [...a.left].every(([c, x]) => b.left.get(c) === x);
+var layer = (bg) => /gradient\(|url\(/.test(bg) ? bg : `linear-gradient(${bg}, ${bg})`;
+function useColumnPins({ columns, pin, ruleAfter, headBackground = HEAD_BACKGROUND }) {
+  const [box, boxRef] = (0, import_react6.useState)(null);
+  const [layout, setLayout] = (0, import_react6.useState)(null);
+  const key = JSON.stringify([columns, pinnedColumns(columns, pin)]);
+  (0, import_react6.useLayoutEffect)(() => {
+    const [names, pinned] = JSON.parse(key);
+    if (!box || pinned.length === 0) {
+      setLayout(null);
+      return;
+    }
+    const set = new Set(pinned);
+    const ths = [...box.querySelectorAll(":scope > table > thead > tr > th")];
+    let slack = 0;
+    const markScrolled = () => box.style.setProperty("--ft-pin-rule", box.scrollLeft > slack ? "2px" : "");
+    const update = () => {
+      const next = pinLayout(
+        names.map((name, i) => ({ name, width: ths[i]?.getBoundingClientRect().width ?? 0 })),
+        set,
+        box.clientWidth
+      );
+      slack = next?.slack ?? 0;
+      setLayout((prev) => sameLayout(prev, next) ? prev : next);
+      markScrolled();
+    };
+    update();
+    box.addEventListener("scroll", markScrolled, { passive: true });
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
+    ro?.observe(box);
+    for (const th of ths) ro?.observe(th);
+    return () => {
+      box.removeEventListener("scroll", markScrolled);
+      ro?.disconnect();
+    };
+  }, [box, key]);
+  const last = layout ? [...layout.left.keys()].pop() : void 0;
+  const style = (0, import_react6.useCallback)((col, part, base) => {
+    const left = layout?.left.get(col);
+    const rule = col === ruleAfter;
+    if (left === void 0 && !rule) return base;
+    const { background, backgroundColor, ...rest } = base;
+    const own = background ?? backgroundColor;
+    const width = col === last ? `var(--ft-pin-rule, ${rule ? "1px" : "0px"})` : rule ? "1px" : "0px";
+    const layers = [
+      `linear-gradient(to left, ${RULE2} ${width}, transparent ${width})`,
+      "linear-gradient(var(--ft-tint, transparent), var(--ft-tint, transparent))",
+      ...own === void 0 ? [] : [layer(String(own))],
+      ...left === void 0 ? [] : [part === "head" ? headBackground : "var(--ft-run-bg, Canvas)"]
+    ];
+    return {
+      ...rest,
+      background: layers.join(", "),
+      ...left === void 0 ? {} : { position: "sticky", left, zIndex: 1 }
+    };
+  }, [layout, last, ruleAfter, headBackground]);
+  return (0, import_react6.useMemo)(() => ({ boxRef, style }), [style]);
+}
+
+// src/renderers/columnResize.tsx
+var import_react7 = require("react");
 var import_jsx_runtime5 = require("react/jsx-runtime");
 var MIN_WIDTH = 40;
 var FIT_SLACK = 2;
@@ -1299,11 +1389,11 @@ function writeLS(key, value) {
   }
 }
 function useLocalStorageString(key, initial) {
-  const [value, setValue] = (0, import_react6.useState)(() => readLS(key) ?? initial);
-  (0, import_react6.useEffect)(() => {
+  const [value, setValue] = (0, import_react7.useState)(() => readLS(key) ?? initial);
+  (0, import_react7.useEffect)(() => {
     setValue(readLS(key) ?? initial);
   }, [key, initial]);
-  (0, import_react6.useEffect)(() => {
+  (0, import_react7.useEffect)(() => {
     if (typeof window === "undefined") return;
     const onStorage = (e) => {
       if (e.key === key) setValue(e.newValue ?? initial);
@@ -1311,7 +1401,7 @@ function useLocalStorageString(key, initial) {
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
   }, [key, initial]);
-  const set = (0, import_react6.useCallback)((v) => {
+  const set = (0, import_react7.useCallback)((v) => {
     writeLS(key, v);
     setValue(v);
   }, [key]);
@@ -1320,21 +1410,21 @@ function useLocalStorageString(key, initial) {
 function useColumnWidths({ on, scope, columns, path, usePersistedState }) {
   const use = usePersistedState ?? defaultUseState;
   const [urlRaw, setUrlRaw] = use("cw", "");
-  const lsKey = (0, import_react6.useMemo)(() => `ft-colw:${scopeKey(scope, columns, path)}`, [scope, columns, path]);
+  const lsKey = (0, import_react7.useMemo)(() => `ft-colw:${scopeKey(scope, columns, path)}`, [scope, columns, path]);
   const [lsRaw, setLsRaw] = useLocalStorageString(lsKey, "");
   const onPath = scope === "path";
   const raw = onPath ? urlRaw : lsRaw;
   const setRaw = onPath ? setUrlRaw : setLsRaw;
-  const persisted = (0, import_react6.useMemo)(() => parseWidths(raw), [raw]);
-  const persistedRef = (0, import_react6.useRef)(persisted);
+  const persisted = (0, import_react7.useMemo)(() => parseWidths(raw), [raw]);
+  const persistedRef = (0, import_react7.useRef)(persisted);
   persistedRef.current = persisted;
-  const [drag, setDrag] = (0, import_react6.useState)(null);
-  const commit = (0, import_react6.useCallback)((col, w) => {
+  const [drag, setDrag] = (0, import_react7.useState)(null);
+  const commit = (0, import_react7.useCallback)((col, w) => {
     const m = new Map(persistedRef.current);
     m.set(col, Math.max(MIN_WIDTH, w));
     setRaw(serializeWidths(m));
   }, [setRaw]);
-  const startResize = (0, import_react6.useCallback)((col, e) => {
+  const startResize = (0, import_react7.useCallback)((col, e) => {
     if (!on) return;
     const th = e.target.closest("th");
     if (!th) return;
@@ -1366,7 +1456,7 @@ function useColumnWidths({ on, scope, columns, path, usePersistedState }) {
     document.addEventListener("pointermove", move);
     document.addEventListener("pointerup", up);
   }, [on, commit]);
-  const autoFit = (0, import_react6.useCallback)((col, e) => {
+  const autoFit = (0, import_react7.useCallback)((col, e) => {
     if (!on) return;
     e.preventDefault();
     e.stopPropagation();
@@ -1381,15 +1471,15 @@ function useColumnWidths({ on, scope, columns, path, usePersistedState }) {
     }
     commit(col, Math.ceil(max) + FIT_SLACK);
   }, [on, commit]);
-  const styleFor = (0, import_react6.useCallback)((col) => {
+  const styleFor = (0, import_react7.useCallback)((col) => {
     if (!on) return NO_STYLE;
     const w = drag && drag.col === col ? drag.w : persisted.get(col);
     return w == null ? NO_STYLE : { width: w, minWidth: w, maxWidth: w };
   }, [on, drag, persisted]);
-  return (0, import_react6.useMemo)(() => ({ styleFor, startResize, autoFit }), [styleFor, startResize, autoFit]);
+  return (0, import_react7.useMemo)(() => ({ styleFor, startResize, autoFit }), [styleFor, startResize, autoFit]);
 }
 function ColumnResizeHandle({ col, widths }) {
-  const [hot, setHot] = (0, import_react6.useState)(false);
+  const [hot, setHot] = (0, import_react7.useState)(false);
   return /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
     "span",
     {
@@ -1417,40 +1507,146 @@ function ColumnResizeHandle({ col, widths }) {
   );
 }
 
-// src/renderers/csv.tsx
+// src/react/TextViewer.tsx
+var import_react8 = require("react");
+
+// src/react/viewerHeight.ts
+var viewerHeight = (otherwise) => `var(--ft-viewer-height, ${otherwise})`;
+
+// src/react/TextViewer.tsx
 var import_jsx_runtime6 = require("react/jsx-runtime");
+var HEAD_BYTES = 64 * 1024;
+function TextViewer({ store, path, markdownRenderer, jsonRenderer, codeRenderer, codeLang, usePersistedState }) {
+  const [text, setText] = (0, import_react8.useState)(null);
+  const [totalSize, setTotalSize] = (0, import_react8.useState)(void 0);
+  const [error, setError] = (0, import_react8.useState)(null);
+  const [loadingMore, setLoadingMore] = (0, import_react8.useState)(false);
+  const fetchFull = !!markdownRenderer || !!jsonRenderer || !!codeRenderer;
+  (0, import_react8.useEffect)(() => {
+    let cancelled = false;
+    setText(null);
+    setError(null);
+    setTotalSize(void 0);
+    const range = !fetchFull && store.capabilities?.range ? { offset: 0, length: HEAD_BYTES } : void 0;
+    store.get(path, range).then((r) => {
+      if (cancelled) return;
+      setText(new TextDecoder().decode(r.bytes));
+      setTotalSize(r.totalSize);
+    }).catch((e) => {
+      if (cancelled) return;
+      setError(String(e));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [store, path, fetchFull]);
+  async function loadAll() {
+    if (totalSize == null) return;
+    setLoadingMore(true);
+    try {
+      const r = await store.get(path);
+      setText(new TextDecoder().decode(r.bytes));
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setLoadingMore(false);
+    }
+  }
+  if (error) return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { style: { color: "salmon" }, children: [
+    "error: ",
+    error
+  ] });
+  if (text == null) return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { style: { opacity: 0.6 }, children: [
+    "loading ",
+    path,
+    "\u2026"
+  ] });
+  const truncated = totalSize != null && text.length < totalSize;
+  return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(import_jsx_runtime6.Fragment, { children: [
+    markdownRenderer ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "rdub-file-tree-markdown", "data-path": path, children: markdownRenderer(text) }) : jsonRenderer ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "rdub-file-tree-json", "data-path": path, children: jsonRenderer(text, usePersistedState) }) : codeRenderer ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "rdub-file-tree-code", "data-path": path, "data-lang": codeLang, children: codeRenderer(text, codeLang ?? "") }) : /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("pre", { style: {
+      background: "rgba(127,127,127,0.08)",
+      padding: "0.6em 0.8em",
+      borderRadius: 4,
+      overflow: "auto",
+      maxHeight: viewerHeight("80vh"),
+      fontSize: "0.85em",
+      fontFamily: "ui-monospace, monospace",
+      whiteSpace: "pre-wrap"
+    }, children: text }),
+    truncated && /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { style: { marginTop: "0.5em", fontSize: "0.85em", opacity: 0.7 }, children: [
+      "showing first ",
+      fmtSize(text.length),
+      " of ",
+      fmtSize(totalSize),
+      " ",
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("button", { onClick: loadAll, disabled: loadingMore, children: loadingMore ? "loading\u2026" : "load all" })
+    ] })
+  ] });
+}
+
+// src/renderers/tableOrText.tsx
+var import_jsx_runtime7 = require("react/jsx-runtime");
+function useTableOrText(usePersistedState) {
+  const use = usePersistedState ?? defaultUseState;
+  const [view, setView] = use("view", "table");
+  return [view === "text" ? "text" : "table", setView];
+}
+function TableOrText({ label, mode, setMode }) {
+  return /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("span", { role: "group", "aria-label": label, style: { display: "inline-flex", gap: "0.25em" }, children: ["table", "text"].map((m) => /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
+    "button",
+    {
+      type: "button",
+      "aria-pressed": mode === m,
+      onClick: () => setMode(m),
+      style: { ...BTN, ...mode === m ? { background: "rgba(74,158,255,0.25)" } : {} },
+      children: m === "table" ? "Table" : "Text"
+    },
+    m
+  )) });
+}
+
+// src/renderers/csv.tsx
+var import_jsx_runtime8 = require("react/jsx-runtime");
 var csvCell = (value) => value;
 function makeCsvViewer(opts = {}) {
   return function BoundCsvViewer(props) {
-    return /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(CsvViewer, { ...props, ...opts });
+    return /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(CsvViewer, { ...props, ...opts });
   };
 }
-function CsvViewer({ store, path, delimiter, usePersistedState, renderCell, renderHeader, cellProps, headerProps, columnPicker = false, hiddenColumns, fullLoadMaxBytes = DEFAULT_FULL_LOAD_MAX_BYTES, sortComparators, ditto, paths, groups, onPage, onCellHover, elide, resizableColumns = false }) {
+function CsvViewer(props) {
+  const { store, path, usePersistedState } = props;
+  const [mode, setMode] = useTableOrText(usePersistedState);
+  return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(import_jsx_runtime8.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("div", { style: { margin: "0 0 0.5em" }, children: /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(TableOrText, { label: "CSV view", mode, setMode }) }),
+    mode === "table" ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(CsvTable, { ...props }) : /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(TextViewer, { store, path })
+  ] });
+}
+function CsvTable({ store, path, delimiter, usePersistedState, embedded, renderCell, renderHeader, cellProps, headerProps, columnPicker = false, hiddenColumns, fullLoadMaxBytes = DEFAULT_FULL_LOAD_MAX_BYTES, sortComparators, ditto, paths, groups, onPage, onCellHover, elide, resizableColumns = false, pinColumns }) {
   const { header, total, error: headerError } = useCsvHeader(store, path, delimiter);
-  const [page, setPage] = (0, import_react7.useState)(0);
+  const [page, setPage] = (0, import_react9.useState)(0);
   const smallTable = total !== null && total <= fullLoadMaxBytes;
   const { rows: pageRows, error: pageError } = useCsvPage(store, path, delimiter, page, smallTable ? null : total);
   const { rows: allRaw, error: allError } = useAllCsvRows(store, path, delimiter, smallTable);
   const sort = useSort(usePersistedState);
   const [filter, setFilter] = useFilter(usePersistedState);
   const error = headerError ?? (smallTable ? allError : pageError);
-  const allColumns = (0, import_react7.useMemo)(() => (header ?? []).map((name) => ({ name })), [header]);
+  const allColumns = (0, import_react9.useMemo)(() => (header ?? []).map((name) => ({ name })), [header]);
   const { visible, ...vis } = useColumnVisibility(allColumns, usePersistedState, hiddenColumns);
-  const columns = (0, import_react7.useMemo)(() => allColumns.filter((c) => visible.includes(c.name)), [allColumns, visible]);
-  const keyed = (0, import_react7.useMemo)(
+  const columns = (0, import_react9.useMemo)(() => allColumns.filter((c) => visible.includes(c.name)), [allColumns, visible]);
+  const keyed = (0, import_react9.useMemo)(
     () => allRaw?.map((r) => Object.fromEntries(allColumns.map((c, i) => [c.name, r[i] ?? ""]))) ?? null,
     [allRaw, allColumns]
   );
   const sortedKeyed = useSortedRows(keyed, sort, sortComparators, allColumns);
-  const filteredKeyed = (0, import_react7.useMemo)(
+  const filteredKeyed = (0, import_react9.useMemo)(
     () => filterRows(sortedKeyed, filter, visible),
     [sortedKeyed, filter, visible]
   );
-  const allSorted = (0, import_react7.useMemo)(
+  const allSorted = (0, import_react9.useMemo)(
     () => filteredKeyed?.map((o) => allColumns.map((c) => String(o[c.name] ?? ""))) ?? null,
     [filteredKeyed, allColumns]
   );
-  const el = (0, import_react7.useMemo)(() => resolveElide(elide), [elide]);
+  const el = (0, import_react9.useMemo)(() => resolveElide(elide), [elide]);
   const cw = useColumnWidths({
     on: !!resizableColumns,
     scope: typeof resizableColumns === "object" ? resizableColumns.scope ?? "path" : "path",
@@ -1458,85 +1654,104 @@ function CsvViewer({ store, path, delimiter, usePersistedState, renderCell, rend
     path,
     usePersistedState
   });
-  const colStyles = (0, import_react7.useMemo)(
+  const colStyles = (0, import_react9.useMemo)(
     () => resolveColStyles(columns, path, { cellProps, headerProps }, () => false, el),
     [columns, path, cellProps, headerProps, el]
   );
-  const rows = smallTable ? allSorted : pageRows;
-  const rowObjs = (0, import_react7.useMemo)(
+  const pins = useColumnPins({ columns: visible, pin: pinColumns, headBackground: "Canvas" });
+  const previewPages = smallTable && embedded && allSorted ? Math.max(1, Math.ceil(allSorted.length / PREVIEW_ROWS)) : null;
+  const previewPage = previewPages === null ? 0 : Math.min(page, previewPages - 1);
+  const pageStart = previewPage * PREVIEW_ROWS;
+  const rows = (0, import_react9.useMemo)(
+    () => !smallTable ? pageRows : previewPages === null ? allSorted : allSorted.slice(pageStart, pageStart + PREVIEW_ROWS),
+    [smallTable, pageRows, allSorted, previewPages, pageStart]
+  );
+  const rowCount = allSorted?.length ?? null;
+  const rowObjs = (0, import_react9.useMemo)(
     () => (rows ?? []).map((r) => Object.fromEntries(allColumns.map((c, i) => [c.name, r[i] ?? ""]))),
     [rows, allColumns]
   );
-  const pageCtxRef = (0, import_react7.useRef)({ rows: [], columns: [], path, pageStart: 0, totalRows: null });
-  usePageNotify(onPage, pageCtxRef, [pageRows, allSorted, columns.length, path, smallTable]);
-  if (error) return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { style: { color: "salmon" }, children: [
+  const pageCtxRef = (0, import_react9.useRef)({ rows: [], columns: [], path, pageStart: 0, totalRows: null });
+  usePageNotify(onPage, pageCtxRef, [pageRows, allSorted, columns.length, path, smallTable, pageStart]);
+  if (error) return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { style: { color: "salmon" }, children: [
     "error: ",
     error
   ] });
-  if (total === null || header === null) return /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { style: { opacity: 0.6 }, children: "reading CSV header\u2026" });
-  const pages = smallTable ? 1 : Math.max(1, Math.ceil(total / PAGE_BYTES));
+  if (total === null || header === null) return /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("div", { style: { opacity: 0.6 }, children: "reading CSV header\u2026" });
+  const pages = smallTable ? previewPages ?? 1 : Math.max(1, Math.ceil(total / PAGE_BYTES));
+  const shownPage = smallTable ? previewPage : page;
   pageCtxRef.current = {
     rows: rowObjs,
     columns,
     path,
-    pageStart: 0,
-    totalRows: smallTable ? rows?.length ?? null : null
+    pageStart,
+    totalRows: smallTable ? rowCount : null
   };
   const pathNotes = paths ? pathModes(rowObjs, columns, paths).notes : void 0;
   const offsetStart = page * PAGE_BYTES;
   const offsetEnd = Math.min(total, offsetStart + PAGE_BYTES);
-  return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(import_jsx_runtime6.Fragment, { children: [
-    /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("p", { style: { opacity: 0.7, fontSize: "0.95em", margin: "0 0 0.6em", position: "relative", zIndex: 2 }, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("b", { children: allColumns.length }),
-      " columns",
-      smallTable && rows ? /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(import_jsx_runtime6.Fragment, { children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(import_jsx_runtime8.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("p", { style: { fontSize: "0.95em", margin: "0 0 0.6em", position: "relative", zIndex: 2 }, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("span", { style: { opacity: 0.7 }, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("b", { children: allColumns.length }),
+        " columns",
+        smallTable && rowCount !== null ? /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(import_jsx_runtime8.Fragment, { children: [
+          " \xB7 ",
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("b", { children: rowCount.toLocaleString() }),
+          " rows"
+        ] }) : null,
+        " ",
+        "\xB7 ",
+        fmtSize(total)
+      ] }),
+      columnPicker && /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(import_jsx_runtime8.Fragment, { children: [
         " \xB7 ",
-        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("b", { children: rows.length.toLocaleString() }),
-        " rows"
-      ] }) : null,
-      " ",
-      "\xB7 ",
-      fmtSize(total),
-      columnPicker && /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(import_jsx_runtime6.Fragment, { children: [
-        " \xB7 ",
-        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(ColumnPicker, { columns: allColumns, vis: { visible, ...vis } })
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(ColumnPicker, { columns: allColumns, vis: { visible, ...vis } })
       ] })
     ] }),
-    smallTable && /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("p", { style: { opacity: 0.8, fontSize: "0.9em", margin: "0 0 0.5em" }, children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+    smallTable && /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("p", { style: { opacity: 0.8, fontSize: "0.9em", margin: "0 0 0.5em" }, children: /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
       FilterInput,
       {
         value: filter,
         onChange: setFilter,
         placeholder: "filter rows",
-        ...sortedKeyed ? { count: { shown: rows?.length ?? 0, total: sortedKeyed.length } } : {}
+        ...sortedKeyed ? { count: { shown: rowCount ?? 0, total: sortedKeyed.length } } : {}
       }
     ) }),
-    !smallTable && /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("p", { style: { opacity: 0.6, fontSize: "0.85em", margin: "0 0 0.4em" }, children: [
+    !smallTable && /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("p", { style: { opacity: 0.6, fontSize: "0.85em", margin: "0 0 0.4em" }, children: [
       fmtSize(total),
       " \u2014 streaming byte ranges; sorting needs the whole file."
     ] }),
-    pages > 1 && /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { style: { display: "flex", alignItems: "center", gap: "0.5em", margin: "0.4em 0", fontSize: "0.9em", flexWrap: "wrap" }, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("button", { disabled: page === 0, onClick: () => setPage(0), children: "\xAB" }),
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("button", { disabled: page === 0, onClick: () => setPage(page - 1), children: "\u2039" }),
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("span", { style: { opacity: 0.8 }, children: [
+    pages > 1 && /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { style: { display: "flex", alignItems: "center", gap: "0.5em", margin: "0.4em 0", fontSize: "0.9em", flexWrap: "wrap" }, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { disabled: shownPage === 0, onClick: () => setPage(0), children: "\xAB" }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { disabled: shownPage === 0, onClick: () => setPage(shownPage - 1), children: "\u2039" }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("span", { style: { opacity: 0.8 }, children: [
         "page ",
-        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("b", { children: page + 1 }),
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("b", { children: shownPage + 1 }),
         " / ",
         pages.toLocaleString(),
-        " \xB7 bytes ",
-        offsetStart.toLocaleString(),
-        "\u2013",
-        offsetEnd.toLocaleString(),
-        " / ",
-        total.toLocaleString()
+        " \xB7 ",
+        smallTable ? /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(import_jsx_runtime8.Fragment, { children: [
+          "rows ",
+          (pageStart + 1).toLocaleString(),
+          "\u2013",
+          (pageStart + (rows?.length ?? 0)).toLocaleString()
+        ] }) : /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(import_jsx_runtime8.Fragment, { children: [
+          "bytes ",
+          offsetStart.toLocaleString(),
+          "\u2013",
+          offsetEnd.toLocaleString(),
+          " / ",
+          total.toLocaleString()
+        ] })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("button", { disabled: page === pages - 1, onClick: () => setPage(page + 1), children: "\u203A" }),
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("button", { disabled: page === pages - 1, onClick: () => setPage(pages - 1), children: "\xBB" })
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { disabled: shownPage === pages - 1, onClick: () => setPage(shownPage + 1), children: "\u203A" }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { disabled: shownPage === pages - 1, onClick: () => setPage(pages - 1), children: "\xBB" })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { style: { overflowX: "auto", maxHeight: "70vh", overflowY: "auto", border: "1px solid rgba(127,127,127,0.3)", borderRadius: 4 }, children: /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("table", { style: { borderCollapse: "collapse", fontSize: "0.82em", fontFamily: "ui-monospace, monospace" }, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("thead", { children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("tr", { style: { position: "sticky", top: 0, zIndex: 1, background: "Canvas" }, children: columns.map((c) => {
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("div", { ref: pins.boxRef, style: { overflowX: "auto", maxHeight: viewerHeight("70vh"), overflowY: "auto", isolation: "isolate", border: "1px solid rgba(127,127,127,0.3)", borderRadius: 4 }, children: /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("table", { style: { borderCollapse: "collapse", fontSize: "0.82em", fontFamily: "ui-monospace, monospace" }, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("thead", { children: /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("tr", { style: { position: "sticky", top: 0, zIndex: 2, background: "Canvas" }, children: columns.map((c) => {
         const st = colStyles.get(c.name);
-        const defaultNode = smallTable ? /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(
+        const defaultNode = smallTable ? /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(
           "span",
           {
             role: "button",
@@ -1552,17 +1767,17 @@ function CsvViewer({ store, path, delimiter, usePersistedState, renderCell, rend
             style: { cursor: "pointer", userSelect: "none" },
             children: [
               c.name,
-              /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { style: { opacity: sort.column === c.name ? 0.8 : 0.3, marginLeft: "0.3em", fontSize: "0.85em" }, children: sortGlyph(c.name, sort) })
+              /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { style: { opacity: sort.column === c.name ? 0.8 : 0.3, marginLeft: "0.3em", fontSize: "0.85em" }, children: sortGlyph(c.name, sort) })
             ]
           }
         ) : c.name;
-        return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("th", { style: { ...st?.header ?? TH_STYLE, whiteSpace: "nowrap", ...resizableColumns ? { position: "relative" } : {}, ...cw.styleFor(c.name) }, className: st?.headerClass, children: [
+        return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("th", { style: pins.style(c.name, "head", { ...st?.header ?? TH_STYLE, whiteSpace: "nowrap", ...resizableColumns ? { position: "relative" } : {}, ...cw.styleFor(c.name) }), className: st?.headerClass, children: [
           renderHeader ? renderHeader({ column: c, path, defaultNode }) : defaultNode,
-          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(PathNote, { note: pathNotes?.get(c.name), onSort: smallTable ? () => sort.toggle(c.name) : void 0 }),
-          resizableColumns && /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(ColumnResizeHandle, { col: c.name, widths: cw })
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(PathNote, { note: pathNotes?.get(c.name), onSort: smallTable ? () => sort.toggle(c.name) : void 0 }),
+          resizableColumns && /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(ColumnResizeHandle, { col: c.name, widths: cw })
         ] }, c.name);
       }) }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
         TableRows,
         {
           rows: rowObjs,
@@ -1570,6 +1785,7 @@ function CsvViewer({ store, path, delimiter, usePersistedState, renderCell, rend
           path,
           colStyles,
           widthStyle: cw.styleFor,
+          cellStyle: (c, base) => pins.style(c, "cell", base),
           el,
           ...ditto ? { ditto } : {},
           ...paths ? { paths } : {},
@@ -1577,10 +1793,10 @@ function CsvViewer({ store, path, delimiter, usePersistedState, renderCell, rend
           ...usePersistedState ? { usePersistedState } : {},
           ...renderCell ? { renderCell } : {},
           defaultNode: csvCell,
-          rowIndex: (i) => i,
+          rowIndex: (i) => pageStart + i,
           rowStyle: ROW_STYLE,
           ...onCellHover ? { onCellHover } : {},
-          children: rows === null && /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("tr", { children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("td", { colSpan: columns.length, style: { padding: "0.5em", opacity: 0.6 }, children: "loading\u2026" }) })
+          children: rows === null && /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("tr", { children: /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("td", { colSpan: columns.length, style: { padding: "0.5em", opacity: 0.6 }, children: "loading\u2026" }) })
         }
       )
     ] }) })

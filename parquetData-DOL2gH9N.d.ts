@@ -1,7 +1,7 @@
 import { Compressors } from 'hyparquet';
 import { Store } from './index.js';
 import './renderers/parquetCompressors.js';
-import { a as TableColumn } from './columnResize-1aLrril6.js';
+import { a as TableColumn } from './table-CUZOvsfH.js';
 
 /** Temporal inference + formatting for tabular cells.
  *
@@ -34,7 +34,7 @@ type TemporalUnit = 'DAYS' | 'SECONDS' | 'MILLIS' | 'MICROS' | 'NANOS';
 /** How much of the time to print. Chosen from the sampled values'
  *  alignment, so a column of midnight-aligned days doesn't render as a
  *  wall of zeros. */
-type TemporalPrecision = 'day' | 'min' | 'sec' | 'ms';
+type TemporalPrecision = 'year' | 'month' | 'day' | 'min' | 'sec' | 'ms';
 /** Which signal produced the interpretation — `inferred` is the
  *  heuristic (b+c) and is worth surfacing in UI, since it's a guess. */
 type TemporalSource = 'logical' | 'converted' | 'inferred';
@@ -71,8 +71,9 @@ declare function inferTemporalFormat(col: TemporalColumn, values: Iterable<unkno
     infer?: boolean;
 }): TemporalFormat | null;
 /** Render a cell as a UTC instant, or `null` if it isn't one.
- *  Always UTC with an explicit `Z`: these are analytical files, and
- *  coercing to local time invents a timezone the data doesn't carry. */
+ *  Always UTC, with an explicit `Z` on a time: these are analytical
+ *  files, and coercing to local time invents a timezone the data doesn't
+ *  carry. */
 declare function formatTemporal(v: unknown, fmt: TemporalFormat): string | null;
 /** Per-column formats for a page of rows, keyed by column name.
  *  Columns with no temporal reading are absent from the map. */
@@ -126,7 +127,28 @@ interface ParquetMeta {
     totalRows: number;
     byteSize: number;
     rowGroups: RowGroupInfo[];
+    /** The pandas index the file was written from, outermost level first;
+     *  empty for a file pandas didn't write, or a plain `RangeIndex`. See
+     *  {@link pandasIndexColumns}. */
+    indexColumns: string[];
 }
+/** The index columns recorded in a parquet file's `pandas` key-value
+ *  metadata, outermost level first. pandas writes them as ordinary columns
+ *  after the data; this is what `pd.read_parquet` reads to restore them.
+ *
+ *  A `RangeIndex` is recorded as a dict with no column behind it, so only
+ *  string entries count. */
+declare function pandasIndexColumns(keyValueMetadata: readonly {
+    key: string;
+    value?: string;
+}[] | undefined): string[];
+/** The file's columns in reading order: the pandas index first, as
+ *  `pd.read_parquet` has it, then the rest as written. (`schema` stays in
+ *  file order, which is what column indices elsewhere in the footer mean.) */
+declare function indexFirst(meta: Pick<ParquetMeta, 'schema' | 'indexColumns'>): ParquetColumn[];
+/** Largest magnitude in a column over the whole file, or `undefined` unless
+ *  every row group's statistics bound it. */
+declare function columnMagnitude(meta: Pick<ParquetMeta, 'rowGroups'>, column: string): number | undefined;
 /** Parquet's physical type collapsed to the coarse reading every table
  *  viewer speaks. Temporal isn't decidable here — a `TIMESTAMP` is an
  *  `INT64` until inference runs over the values — so callers finalise
@@ -216,4 +238,4 @@ declare function isSortedBy(meta: ParquetMeta, column: string): boolean;
  *  (`BYTE_ARRAY` → string), so a text column folds by its readable value. */
 declare function constantColumns(meta: ParquetMeta): Map<string, unknown>;
 
-export { NUMERIC_TYPES as N, type ParquetColumn as P, RG_CACHE_SIZE as R, type SortingColumn as S, type TemporalColumn as T, type ParquetColumnStats as a, type ParquetMeta as b, type RowGroupInfo as c, type TemporalFormat as d, type TemporalPrecision as e, type TemporalSource as f, type TemporalUnit as g, coarseKind as h, formatTemporal as i, inferColumnFormats as j, inferTemporalFormat as k, useParquetMeta as l, useRowGroup as m, type Predicate as n, constantColumns as o, isSortedBy as p, parsePredicate as q, readParquetRows as r, pruneRowGroups as s, toMillis as t, useAllRows as u, rowGroupMatches as v };
+export { NUMERIC_TYPES as N, type ParquetColumn as P, RG_CACHE_SIZE as R, type SortingColumn as S, type TemporalColumn as T, type ParquetColumnStats as a, type ParquetMeta as b, type RowGroupInfo as c, type TemporalFormat as d, type TemporalPrecision as e, type TemporalSource as f, type TemporalUnit as g, coarseKind as h, formatTemporal as i, inferColumnFormats as j, inferTemporalFormat as k, useParquetMeta as l, useRowGroup as m, type Predicate as n, columnMagnitude as o, constantColumns as p, indexFirst as q, readParquetRows as r, isSortedBy as s, toMillis as t, useAllRows as u, pandasIndexColumns as v, parsePredicate as w, pruneRowGroups as x, rowGroupMatches as y };

@@ -155,6 +155,7 @@ function usePageNotify(onPage, ctxRef, deps) {
   }, deps);
 }
 export {
+  BTN,
   ColumnPicker,
   FilterInput,
   filterRows,

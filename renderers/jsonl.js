@@ -1,5 +1,5 @@
 // src/renderers/jsonl.tsx
-import { useEffect as useEffect4, useMemo as useMemo7, useState as useState6 } from "react";
+import { useEffect as useEffect4, useMemo as useMemo8, useState as useState7 } from "react";
 
 // src/react/fmt.ts
 function fmtSize(n) {
@@ -11,14 +11,14 @@ function fmtSize(n) {
 }
 
 // src/renderers/rowsTable.tsx
-import { useMemo as useMemo6 } from "react";
+import { useMemo as useMemo7 } from "react";
 
 // src/renderers/tableBrowser.tsx
 import {
   useEffect as useEffect3,
-  useMemo as useMemo5,
+  useMemo as useMemo6,
   useRef as useRef4,
-  useState as useState5
+  useState as useState6
 } from "react";
 
 // src/react/persistedState.ts
@@ -29,6 +29,7 @@ var defaultUseState = (_key, defaultValue) => useState(defaultValue);
 function tableCellCtx(ctx) {
   return Object.defineProperty(ctx, "prevRow", { get: () => ctx.at(-1), enumerable: true });
 }
+var PREVIEW_ROWS = 20;
 var MIDDLE_TAIL = 12;
 var ELLIPSIS_END = () => "end";
 function normalizeEllipsis(e) {
@@ -668,6 +669,7 @@ function TableRows({
   path,
   colStyles,
   widthStyle,
+  cellStyle,
   el,
   ditto,
   paths,
@@ -750,7 +752,7 @@ function TableRows({
   const setHover = (d) => {
     tbody.current?.style.setProperty("--ft-hover", String(d ?? -1e4));
     if (hoverStyle.current) {
-      hoverStyle.current.textContent = d === null ? "" : `tbody[data-ft="${id}"] > tr[data-d="${d}"] > td:not([rowspan]) { background: ${ROW_HOVER}; }`;
+      hoverStyle.current.textContent = d === null ? "" : `tbody[data-ft="${id}"] > tr[data-d="${d}"] > td:not([rowspan]) { background: ${ROW_HOVER}; --ft-tint: ${ROW_HOVER}; }`;
     }
   };
   const onMouseMove = (e) => {
@@ -818,10 +820,13 @@ function TableRows({
     if (sc === window) window.scrollBy(0, delta);
     else sc.scrollTop += delta;
   };
-  const width = (c) => widthStyle?.(c) ?? {};
   const coveredTo = /* @__PURE__ */ new Map();
   const covered = (c, d) => (coveredTo.get(c) ?? -1) >= d;
-  const cellBase = (c) => ({ ...colStyles.get(c.name)?.cell ?? TD_STYLE, ...width(c.name) });
+  const bases = new Map(columns.map((c) => {
+    const base = { ...colStyles.get(c.name)?.cell ?? TD_STYLE, ...widthStyle?.(c.name) };
+    return [c.name, cellStyle?.(c.name, base) ?? base];
+  }));
+  const cellBase = (c) => bases.get(c.name);
   const indentStyle = (c, depth) => depth ? { paddingLeft: `calc(${cellBase(c).paddingLeft ?? "0.6em"} + ${depth * INDENT_EM}em)` } : {};
   const groupLabel = (g, collapsed, size, onToggle) => /* @__PURE__ */ jsxs4(Fragment2, { children: [
     /* @__PURE__ */ jsx4("button", { type: "button", "aria-expanded": !collapsed, "aria-label": collapsed ? "expand" : "collapse", onClick: onToggle ?? (() => toggleFold(g.key)), style: FOLD_BTN, children: collapsed ? "\u25B8" : "\u25BE" }),
@@ -909,7 +914,7 @@ function TableRows({
         rowSpan: span,
         "data-run": m.runRows.length,
         className: colStyles.get(c.name)?.cellClass,
-        style: { ...style, overflow: "visible", verticalAlign: "top", position: "relative" },
+        style: { position: "relative", ...style, overflow: "visible", verticalAlign: "top" },
         ...props,
         children: [
           /* @__PURE__ */ jsx4("span", { "aria-hidden": true, style: {
@@ -1008,8 +1013,93 @@ function PathNote({ note, onSort }) {
   }, style: { ...style, cursor: "pointer" }, children: "sort for tree" }) : /* @__PURE__ */ jsx4("span", { title: note, style, children: "tree needs sort" });
 }
 
+// src/renderers/columnPin.ts
+import { useCallback as useCallback3, useLayoutEffect as useLayoutEffect2, useMemo as useMemo4, useState as useState4 } from "react";
+var MIN_SCROLL_SHARE = 1 / 4;
+var HEAD_BACKGROUND = "linear-gradient(rgba(127,127,127,0.15), rgba(127,127,127,0.15)), Canvas";
+var RULE2 = "rgba(127,127,127,0.55)";
+function pinnedColumns(columns, pin) {
+  if (pin === void 0) return [];
+  return typeof pin === "number" ? columns.slice(0, Math.max(0, pin)) : columns.filter((c) => pin.includes(c));
+}
+function pinLayout(columns, pinned, boxWidth) {
+  const left = /* @__PURE__ */ new Map();
+  let width = 0;
+  let unpinned = 0;
+  let slack = 0;
+  for (const c of columns) {
+    if (pinned.has(c.name)) {
+      left.set(c.name, width);
+      width += c.width;
+      slack = unpinned;
+    } else {
+      unpinned += c.width;
+    }
+  }
+  if (left.size === 0 || width > boxWidth * (1 - MIN_SCROLL_SHARE)) return null;
+  return { left, slack };
+}
+var sameLayout = (a, b) => a === b || a !== null && b !== null && a.slack === b.slack && a.left.size === b.left.size && [...a.left].every(([c, x]) => b.left.get(c) === x);
+var layer = (bg) => /gradient\(|url\(/.test(bg) ? bg : `linear-gradient(${bg}, ${bg})`;
+function useColumnPins({ columns, pin, ruleAfter, headBackground = HEAD_BACKGROUND }) {
+  const [box, boxRef] = useState4(null);
+  const [layout, setLayout] = useState4(null);
+  const key = JSON.stringify([columns, pinnedColumns(columns, pin)]);
+  useLayoutEffect2(() => {
+    const [names, pinned] = JSON.parse(key);
+    if (!box || pinned.length === 0) {
+      setLayout(null);
+      return;
+    }
+    const set = new Set(pinned);
+    const ths = [...box.querySelectorAll(":scope > table > thead > tr > th")];
+    let slack = 0;
+    const markScrolled = () => box.style.setProperty("--ft-pin-rule", box.scrollLeft > slack ? "2px" : "");
+    const update = () => {
+      const next = pinLayout(
+        names.map((name, i) => ({ name, width: ths[i]?.getBoundingClientRect().width ?? 0 })),
+        set,
+        box.clientWidth
+      );
+      slack = next?.slack ?? 0;
+      setLayout((prev) => sameLayout(prev, next) ? prev : next);
+      markScrolled();
+    };
+    update();
+    box.addEventListener("scroll", markScrolled, { passive: true });
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
+    ro?.observe(box);
+    for (const th of ths) ro?.observe(th);
+    return () => {
+      box.removeEventListener("scroll", markScrolled);
+      ro?.disconnect();
+    };
+  }, [box, key]);
+  const last = layout ? [...layout.left.keys()].pop() : void 0;
+  const style = useCallback3((col, part, base) => {
+    const left = layout?.left.get(col);
+    const rule = col === ruleAfter;
+    if (left === void 0 && !rule) return base;
+    const { background, backgroundColor, ...rest } = base;
+    const own = background ?? backgroundColor;
+    const width = col === last ? `var(--ft-pin-rule, ${rule ? "1px" : "0px"})` : rule ? "1px" : "0px";
+    const layers = [
+      `linear-gradient(to left, ${RULE2} ${width}, transparent ${width})`,
+      "linear-gradient(var(--ft-tint, transparent), var(--ft-tint, transparent))",
+      ...own === void 0 ? [] : [layer(String(own))],
+      ...left === void 0 ? [] : [part === "head" ? headBackground : "var(--ft-run-bg, Canvas)"]
+    ];
+    return {
+      ...rest,
+      background: layers.join(", "),
+      ...left === void 0 ? {} : { position: "sticky", left, zIndex: 1 }
+    };
+  }, [layout, last, ruleAfter, headBackground]);
+  return useMemo4(() => ({ boxRef, style }), [style]);
+}
+
 // src/renderers/columnResize.tsx
-import { useCallback as useCallback3, useEffect as useEffect2, useMemo as useMemo4, useRef as useRef3, useState as useState4 } from "react";
+import { useCallback as useCallback4, useEffect as useEffect2, useMemo as useMemo5, useRef as useRef3, useState as useState5 } from "react";
 import { jsx as jsx5 } from "react/jsx-runtime";
 var MIN_WIDTH = 40;
 var FIT_SLACK = 2;
@@ -1056,7 +1146,7 @@ function writeLS(key, value) {
   }
 }
 function useLocalStorageString(key, initial) {
-  const [value, setValue] = useState4(() => readLS(key) ?? initial);
+  const [value, setValue] = useState5(() => readLS(key) ?? initial);
   useEffect2(() => {
     setValue(readLS(key) ?? initial);
   }, [key, initial]);
@@ -1068,7 +1158,7 @@ function useLocalStorageString(key, initial) {
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
   }, [key, initial]);
-  const set = useCallback3((v) => {
+  const set = useCallback4((v) => {
     writeLS(key, v);
     setValue(v);
   }, [key]);
@@ -1077,21 +1167,21 @@ function useLocalStorageString(key, initial) {
 function useColumnWidths({ on, scope, columns, path, usePersistedState }) {
   const use = usePersistedState ?? defaultUseState;
   const [urlRaw, setUrlRaw] = use("cw", "");
-  const lsKey = useMemo4(() => `ft-colw:${scopeKey(scope, columns, path)}`, [scope, columns, path]);
+  const lsKey = useMemo5(() => `ft-colw:${scopeKey(scope, columns, path)}`, [scope, columns, path]);
   const [lsRaw, setLsRaw] = useLocalStorageString(lsKey, "");
   const onPath = scope === "path";
   const raw = onPath ? urlRaw : lsRaw;
   const setRaw = onPath ? setUrlRaw : setLsRaw;
-  const persisted = useMemo4(() => parseWidths(raw), [raw]);
+  const persisted = useMemo5(() => parseWidths(raw), [raw]);
   const persistedRef = useRef3(persisted);
   persistedRef.current = persisted;
-  const [drag, setDrag] = useState4(null);
-  const commit = useCallback3((col, w) => {
+  const [drag, setDrag] = useState5(null);
+  const commit = useCallback4((col, w) => {
     const m = new Map(persistedRef.current);
     m.set(col, Math.max(MIN_WIDTH, w));
     setRaw(serializeWidths(m));
   }, [setRaw]);
-  const startResize = useCallback3((col, e) => {
+  const startResize = useCallback4((col, e) => {
     if (!on) return;
     const th = e.target.closest("th");
     if (!th) return;
@@ -1123,7 +1213,7 @@ function useColumnWidths({ on, scope, columns, path, usePersistedState }) {
     document.addEventListener("pointermove", move);
     document.addEventListener("pointerup", up);
   }, [on, commit]);
-  const autoFit = useCallback3((col, e) => {
+  const autoFit = useCallback4((col, e) => {
     if (!on) return;
     e.preventDefault();
     e.stopPropagation();
@@ -1138,15 +1228,15 @@ function useColumnWidths({ on, scope, columns, path, usePersistedState }) {
     }
     commit(col, Math.ceil(max) + FIT_SLACK);
   }, [on, commit]);
-  const styleFor = useCallback3((col) => {
+  const styleFor = useCallback4((col) => {
     if (!on) return NO_STYLE;
     const w = drag && drag.col === col ? drag.w : persisted.get(col);
     return w == null ? NO_STYLE : { width: w, minWidth: w, maxWidth: w };
   }, [on, drag, persisted]);
-  return useMemo4(() => ({ styleFor, startResize, autoFit }), [styleFor, startResize, autoFit]);
+  return useMemo5(() => ({ styleFor, startResize, autoFit }), [styleFor, startResize, autoFit]);
 }
 function ColumnResizeHandle({ col, widths }) {
-  const [hot, setHot] = useState4(false);
+  const [hot, setHot] = useState5(false);
   return /* @__PURE__ */ jsx5(
     "span",
     {
@@ -1174,20 +1264,38 @@ function ColumnResizeHandle({ col, widths }) {
   );
 }
 
+// src/renderers/digits.ts
+var GROUP_DIGITS_MIN = 1e4;
+var LABEL = /(^|[\s_.-])(id|year|zip|fips|code|ymd?|yyyymm(dd)?)$/i;
+var CAMEL_LABEL = /[a-z0-9](I[dD]|Year|Zip|Fips|Code)$/;
+function columnGroupsDigits(name, maxAbs) {
+  return maxAbs >= GROUP_DIGITS_MIN && !LABEL.test(name) && !CAMEL_LABEL.test(name);
+}
+function maxMagnitude(values) {
+  let max = 0;
+  for (const v of values) {
+    if (typeof v !== "number" && typeof v !== "bigint") continue;
+    const a = Math.abs(Number(v));
+    if (a > max) max = a;
+  }
+  return max;
+}
+var INTEGER = new Intl.NumberFormat(void 0, { maximumFractionDigits: 0 });
+var POINT = new Intl.NumberFormat().formatToParts(1.5).find((p) => p.type === "decimal")?.value ?? ".";
+function groupDigits(v) {
+  if (typeof v === "bigint") return INTEGER.format(v);
+  const m = /^(-?)(\d+)(?:\.(\d+))?$/.exec(String(v));
+  if (!m) return String(v);
+  const [, sign, int, frac] = m;
+  return `${sign}${INTEGER.format(BigInt(int))}${frac ? POINT + frac : ""}`;
+}
+
+// src/react/viewerHeight.ts
+var viewerHeight = (otherwise) => `var(--ft-viewer-height, ${otherwise})`;
+
 // src/renderers/tableBrowser.tsx
 import { jsx as jsx6, jsxs as jsxs5 } from "react/jsx-runtime";
 var DEFAULT_PAGE_SIZE = 100;
-var BTN2 = {
-  font: "inherit",
-  fontSize: "0.85em",
-  lineHeight: 1.4,
-  cursor: "pointer",
-  padding: "0.15em 0.5em",
-  borderRadius: 3,
-  color: "inherit",
-  border: "1px solid rgba(127,127,127,0.4)",
-  background: "transparent"
-};
 var NUMERIC_KINDS = /* @__PURE__ */ new Set(["number"]);
 var plural = (n, noun) => `${n.toLocaleString()} ${noun}${n === 1 ? "" : "s"}`;
 function defaultTableCell(value) {
@@ -1204,7 +1312,8 @@ function TableBrowser({
   objects,
   path,
   usePersistedState,
-  pageSize = DEFAULT_PAGE_SIZE,
+  pageSize: fullPageSize = DEFAULT_PAGE_SIZE,
+  embedded,
   status,
   renderCell,
   renderHeader,
@@ -1218,21 +1327,26 @@ function TableBrowser({
   onPage,
   onCellHover,
   elide,
-  resizableColumns = false
+  resizableColumns = false,
+  pinColumns,
+  groupDigits: groupDigits2 = true
 }) {
   const use = usePersistedState ?? defaultUseState;
+  const pageSize = embedded ? Math.min(PREVIEW_ROWS, fullPageSize) : fullPageSize;
   const [table, setTable] = use("table", "");
-  const [page, setPage] = use("page", 0);
+  const [pageNum, setPageNum] = use("page", 1);
+  const page = Math.max(0, pageNum - 1);
+  const setPage = (p) => setPageNum(p + 1);
   const [filter, setFilter] = useFilter(usePersistedState);
   const sort = useSort(usePersistedState);
-  const [result, setResult] = useState5(null);
-  const [error, setError] = useState5(null);
-  const [loading, setLoading] = useState5(false);
-  const active = useMemo5(
+  const [result, setResult] = useState6(null);
+  const [error, setError] = useState6(null);
+  const [loading, setLoading] = useState6(false);
+  const active = useMemo6(
     () => objects.find((o) => o.name === table) ?? objects[0] ?? null,
     [objects, table]
   );
-  const source = useMemo5(
+  const source = useMemo6(
     () => active ? catalog.source(active.name) : null,
     [catalog, active]
   );
@@ -1265,16 +1379,16 @@ function TableBrowser({
   const queryKey = `${active?.name ?? ""}\0${filter}\0${sort.column ?? ""}${sort.dir}`;
   const lastQueryKey = useRef4(null);
   useEffect3(() => {
-    if (lastQueryKey.current !== null && lastQueryKey.current !== queryKey) setPage(0);
+    if (lastQueryKey.current !== null && lastQueryKey.current !== queryKey) setPageNum(1);
     lastQueryKey.current = queryKey;
-  }, [queryKey, setPage]);
+  }, [queryKey, setPageNum]);
   const rows = result?.rows ?? [];
   const total = result?.total ?? null;
   const pageStart = result?.offset ?? 0;
   const unfilteredTotals = useRef4(/* @__PURE__ */ new Map());
   if (active && !filter.trim() && total !== null) unfilteredTotals.current.set(active.name, total);
   const unfilteredTotal = active ? unfilteredTotals.current.get(active.name) : void 0;
-  const el = useMemo5(() => resolveElide(elide), [elide]);
+  const el = useMemo6(() => resolveElide(elide), [elide]);
   const cw = useColumnWidths({
     on: !!resizableColumns,
     scope: typeof resizableColumns === "object" ? resizableColumns.scope ?? "path" : "path",
@@ -1282,10 +1396,18 @@ function TableBrowser({
     path,
     usePersistedState
   });
-  const colStyles = useMemo5(
+  const colStyles = useMemo6(
     () => resolveColStyles(columns, path, { cellProps, headerProps }, (c) => NUMERIC_KINDS.has(c.kind), el),
     [columns, path, cellProps, headerProps, el]
   );
+  const pins = useColumnPins({ columns: visible, pin: pinColumns });
+  const grouped = useMemo6(
+    () => new Set(!result || !groupDigits2 ? [] : result.columns.filter(
+      (c) => NUMERIC_KINDS.has(c.kind) && columnGroupsDigits(c.name, maxMagnitude(result.rows.map((r) => r[c.name])))
+    ).map((c) => c.name)),
+    [result, groupDigits2]
+  );
+  const digits = (value, c) => grouped.has(c.name) && (typeof value === "number" || typeof value === "bigint") ? groupDigits(value) : void 0;
   const pageCtxRef = useRef4({ rows: [], columns: [], path, pageStart: 0, totalRows: null });
   pageCtxRef.current = {
     rows,
@@ -1301,7 +1423,6 @@ function TableBrowser({
   const pathNotes = paths ? pathModes(rows, shown, paths).notes : void 0;
   return /* @__PURE__ */ jsxs5("div", { children: [
     /* @__PURE__ */ jsxs5("p", { style: {
-      opacity: 0.85,
       fontSize: "0.95em",
       display: "flex",
       alignItems: "center",
@@ -1316,7 +1437,7 @@ function TableBrowser({
           value: active?.name ?? "",
           onChange: (e) => setTable(e.target.value),
           "aria-label": "Table",
-          style: { ...BTN2, cursor: "pointer" },
+          style: { ...BTN, cursor: "pointer" },
           children: objects.map((o) => /* @__PURE__ */ jsxs5("option", { value: o.name, children: [
             o.name,
             o.type === "view" ? " (view)" : ""
@@ -1341,13 +1462,8 @@ function TableBrowser({
       status
     ] }),
     error && /* @__PURE__ */ jsx6("p", { style: { color: "crimson", fontSize: "0.9em" }, children: error.message }),
-    /* @__PURE__ */ jsx6("div", { style: { overflowX: "auto", maxHeight: "70vh", overflowY: "auto" }, children: /* @__PURE__ */ jsxs5("table", { style: { borderCollapse: "collapse", fontSize: "0.82em", fontFamily: "ui-monospace, monospace" }, children: [
-      /* @__PURE__ */ jsx6("thead", { children: /* @__PURE__ */ jsx6("tr", { style: {
-        position: "sticky",
-        top: 0,
-        zIndex: 1,
-        background: "linear-gradient(rgba(127,127,127,0.15), rgba(127,127,127,0.15)), Canvas"
-      }, children: shown.map((c) => {
+    /* @__PURE__ */ jsx6("div", { ref: pins.boxRef, style: { overflowX: "auto", maxHeight: viewerHeight("70vh"), overflowY: "auto", isolation: "isolate" }, children: /* @__PURE__ */ jsxs5("table", { style: { borderCollapse: "collapse", fontSize: "0.82em", fontFamily: "ui-monospace, monospace" }, children: [
+      /* @__PURE__ */ jsx6("thead", { children: /* @__PURE__ */ jsx6("tr", { style: { position: "sticky", top: 0, zIndex: 2, background: HEAD_BACKGROUND }, children: shown.map((c) => {
         const styles = colStyles.get(c.name);
         const label = can?.sort ? /* @__PURE__ */ jsxs5(
           "span",
@@ -1365,7 +1481,7 @@ function TableBrowser({
         return /* @__PURE__ */ jsxs5(
           "th",
           {
-            style: { ...styles?.header ?? TH_STYLE, ...resizableColumns ? { position: "relative" } : {}, ...cw.styleFor(c.name) },
+            style: pins.style(c.name, "head", { ...styles?.header ?? TH_STYLE, ...resizableColumns ? { position: "relative" } : {}, ...cw.styleFor(c.name) }),
             ...styles?.headerClass ? { className: styles.headerClass } : {},
             children: [
               renderHeader ? renderHeader({ column: c, path, defaultNode: label }) : label,
@@ -1384,13 +1500,18 @@ function TableBrowser({
           path,
           colStyles,
           widthStyle: cw.styleFor,
+          cellStyle: (c, base) => pins.style(c, "cell", base),
           el,
           ...ditto ? { ditto } : {},
           ...paths ? { paths } : {},
           ...groups ? { groups } : {},
           ...usePersistedState ? { usePersistedState } : {},
           ...renderCell ? { renderCell } : {},
-          defaultNode: defaultTableCell,
+          defaultNode: (value, c) => digits(value, c) ?? defaultTableCell(value),
+          raw: (value, c) => {
+            const s = digits(value, c);
+            return s !== void 0 && s !== String(value) ? String(value) : void 0;
+          },
           rowIndex: (i) => pageStart + i,
           rowKey: (i) => pageStart + i,
           rowStyle: ROW_STYLE,
@@ -1400,13 +1521,13 @@ function TableBrowser({
       )
     ] }) }),
     /* @__PURE__ */ jsxs5("p", { style: { display: "flex", alignItems: "center", gap: "0.5em", marginTop: "0.6em" }, children: [
-      /* @__PURE__ */ jsx6("button", { type: "button", style: BTN2, disabled: page === 0, onClick: () => setPage(page - 1), children: "\u2039 prev" }),
+      /* @__PURE__ */ jsx6("button", { type: "button", style: BTN, disabled: page === 0, onClick: () => setPage(page - 1), children: "\u2039 prev" }),
       /* @__PURE__ */ jsx6("span", { style: { opacity: 0.7, fontSize: "0.85em" }, children: can?.randomAccess === false ? `rows ${(pageStart + 1).toLocaleString()}\u2013${(pageStart + rows.length).toLocaleString()}` : `page ${(page + 1).toLocaleString()}${lastPage !== null ? ` / ${(lastPage + 1).toLocaleString()}` : ""}` }),
       /* @__PURE__ */ jsx6(
         "button",
         {
           type: "button",
-          style: BTN2,
+          style: BTN,
           disabled: lastPage !== null ? page >= lastPage : rows.length < pageSize,
           onClick: () => setPage(page + 1),
           children: "next \u203A"
@@ -1480,7 +1601,7 @@ function RowsTable({
   usePersistedState,
   ...browser
 }) {
-  const catalog = useMemo6(
+  const catalog = useMemo7(
     () => singleTableCatalog("rows", memoryTableSource(rows, {
       ...columns ? { columns } : {},
       ...sortComparators ? { sortComparators } : {}
@@ -1499,8 +1620,29 @@ function RowsTable({
   );
 }
 
+// src/renderers/tableOrText.tsx
+import { jsx as jsx8 } from "react/jsx-runtime";
+function useTableOrText(usePersistedState) {
+  const use = usePersistedState ?? defaultUseState;
+  const [view, setView] = use("view", "table");
+  return [view === "text" ? "text" : "table", setView];
+}
+function TableOrText({ label, mode, setMode }) {
+  return /* @__PURE__ */ jsx8("span", { role: "group", "aria-label": label, style: { display: "inline-flex", gap: "0.25em" }, children: ["table", "text"].map((m) => /* @__PURE__ */ jsx8(
+    "button",
+    {
+      type: "button",
+      "aria-pressed": mode === m,
+      onClick: () => setMode(m),
+      style: { ...BTN, ...mode === m ? { background: "rgba(74,158,255,0.25)" } : {} },
+      children: m === "table" ? "Table" : "Text"
+    },
+    m
+  )) });
+}
+
 // src/renderers/jsonl.tsx
-import { jsx as jsx8, jsxs as jsxs6 } from "react/jsx-runtime";
+import { jsx as jsx9, jsxs as jsxs6 } from "react/jsx-runtime";
 var JSONL_MAX_BYTES = 16 * 1024 * 1024;
 var JSONL_MAX_ROWS = 1e4;
 var TEXT_SHOW_BYTES = 1024 * 1024;
@@ -1538,13 +1680,13 @@ async function load(store, path, maxBytes) {
 }
 function makeJsonlViewer(opts = {}) {
   return function BoundJsonlViewer(props) {
-    return /* @__PURE__ */ jsx8(JsonlViewer, { ...props, ...opts });
+    return /* @__PURE__ */ jsx9(JsonlViewer, { ...props, ...opts });
   };
 }
 function JsonlViewer({ store, path, usePersistedState, maxBytes = JSONL_MAX_BYTES, maxRows = JSONL_MAX_ROWS, elide = true, ...table }) {
-  const [loaded, setLoaded] = useState6(null);
-  const [error, setError] = useState6(null);
-  const [mode, setMode] = useState6("table");
+  const [loaded, setLoaded] = useState7(null);
+  const [error, setError] = useState7(null);
+  const [mode, setMode] = useTableOrText(usePersistedState);
   useEffect4(() => {
     let cancelled = false;
     setLoaded(null);
@@ -1558,7 +1700,7 @@ function JsonlViewer({ store, path, usePersistedState, maxBytes = JSONL_MAX_BYTE
       cancelled = true;
     };
   }, [store, path, maxBytes]);
-  const parsed = useMemo7(() => loaded ? parseJsonl(loaded.text, { maxRows }) : null, [loaded, maxRows]);
+  const parsed = useMemo8(() => loaded ? parseJsonl(loaded.text, { maxRows }) : null, [loaded, maxRows]);
   if (error) return /* @__PURE__ */ jsxs6("div", { style: { color: "salmon" }, children: [
     "error: ",
     error
@@ -1578,25 +1720,15 @@ function JsonlViewer({ store, path, usePersistedState, maxBytes = JSONL_MAX_BYTE
   const shownText = loaded.text.length > TEXT_SHOW_BYTES ? loaded.text.slice(0, TEXT_SHOW_BYTES) : loaded.text;
   return /* @__PURE__ */ jsxs6("div", { className: "rdub-file-tree-jsonl", "data-path": path, children: [
     /* @__PURE__ */ jsxs6("div", { style: { display: "flex", alignItems: "center", gap: "0.5em", margin: "0 0 0.5em", flexWrap: "wrap" }, children: [
-      /* @__PURE__ */ jsx8("span", { role: "group", "aria-label": "JSONL view", style: { display: "inline-flex", gap: "0.25em" }, children: ["table", "text"].map((m) => /* @__PURE__ */ jsx8(
-        "button",
-        {
-          type: "button",
-          "aria-pressed": mode === m,
-          onClick: () => setMode(m),
-          style: { ...BTN2, ...mode === m ? { background: "rgba(74,158,255,0.25)" } : {} },
-          children: m === "table" ? "Table" : "Text"
-        },
-        m
-      )) }),
-      notes.length > 0 && /* @__PURE__ */ jsx8("span", { "data-testid": "jsonl-notes", style: { fontSize: "0.85em", opacity: 0.75 }, children: notes.join(" \xB7 ") })
+      /* @__PURE__ */ jsx9(TableOrText, { label: "JSONL view", mode, setMode }),
+      notes.length > 0 && /* @__PURE__ */ jsx9("span", { "data-testid": "jsonl-notes", style: { fontSize: "0.85em", opacity: 0.75 }, children: notes.join(" \xB7 ") })
     ] }),
-    mode === "table" ? /* @__PURE__ */ jsx8(RowsTable, { rows: parsed.rows, path, elide, ...usePersistedState ? { usePersistedState } : {}, ...table }) : /* @__PURE__ */ jsxs6("pre", { style: {
+    mode === "table" ? /* @__PURE__ */ jsx9(RowsTable, { rows: parsed.rows, path, elide, ...usePersistedState ? { usePersistedState } : {}, ...table }) : /* @__PURE__ */ jsxs6("pre", { style: {
       background: "rgba(127,127,127,0.08)",
       padding: "0.6em 0.8em",
       borderRadius: 4,
       overflow: "auto",
-      maxHeight: "80vh",
+      maxHeight: viewerHeight("80vh"),
       fontSize: "0.85em",
       fontFamily: "ui-monospace, monospace",
       margin: 0

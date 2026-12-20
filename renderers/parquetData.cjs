@@ -23,9 +23,12 @@ __export(parquetData_exports, {
   NUMERIC_TYPES: () => NUMERIC_TYPES,
   RG_CACHE_SIZE: () => RG_CACHE_SIZE,
   coarseKind: () => coarseKind,
+  columnMagnitude: () => columnMagnitude,
   constantColumns: () => constantColumns,
   defaultCompressors: () => defaultCompressors,
+  indexFirst: () => indexFirst,
   isSortedBy: () => isSortedBy,
+  pandasIndexColumns: () => pandasIndexColumns,
   parsePredicate: () => parsePredicate,
   pruneRowGroups: () => pruneRowGroups,
   readParquetRows: () => readParquetRows,
@@ -65,6 +68,9 @@ async function asyncBufferFromStore(store, path) {
     const head = await store.get(path, { offset: 0, length: 1 });
     byteLength = head.totalSize ?? head.bytes.byteLength;
   }
+  return bufferOfSize(store, path, byteLength);
+}
+function bufferOfSize(store, path, byteLength) {
   return {
     byteLength,
     async slice(start, end) {
@@ -83,6 +89,33 @@ async function asyncBufferFromStore(store, path) {
 // src/renderers/parquetData.ts
 var NUMERIC_TYPES = /* @__PURE__ */ new Set(["INT32", "INT64", "INT96", "FLOAT", "DOUBLE"]);
 var RG_CACHE_SIZE = 4;
+function pandasIndexColumns(keyValueMetadata) {
+  const text = keyValueMetadata?.find((kv) => kv.key === "pandas")?.value;
+  if (!text) return [];
+  let md;
+  try {
+    md = JSON.parse(text);
+  } catch {
+    return [];
+  }
+  const cols = md?.index_columns;
+  return Array.isArray(cols) ? cols.filter((c) => typeof c === "string") : [];
+}
+function indexFirst(meta) {
+  const index = meta.indexColumns.map((n) => meta.schema.find((c) => c.name === n));
+  return [...index, ...meta.schema.filter((c) => !meta.indexColumns.includes(c.name))];
+}
+function columnMagnitude(meta, column) {
+  let max;
+  for (const rg of meta.rowGroups) {
+    const st = rg.stats.get(column);
+    for (const v of [st?.min, st?.max]) {
+      if (typeof v !== "number" && typeof v !== "bigint") return void 0;
+      max = Math.max(max ?? 0, Math.abs(Number(v)));
+    }
+  }
+  return max;
+}
 function coarseKind(physicalType) {
   if (NUMERIC_TYPES.has(physicalType)) return "number";
   if (physicalType === "BOOLEAN") return "boolean";
@@ -148,7 +181,8 @@ function useParquetMeta(store, path) {
           });
           cum += numRows;
         });
-        setMeta({ schema, totalRows: Number(md.num_rows), byteSize: file.byteLength, rowGroups });
+        const indexColumns = pandasIndexColumns(md.key_value_metadata).filter((n) => schema.some((c) => c.name === n));
+        setMeta({ schema, totalRows: Number(md.num_rows), byteSize: file.byteLength, rowGroups, indexColumns });
       } catch (e) {
         if (!cancelled) setError(String(e));
       }
@@ -325,9 +359,12 @@ function constantColumns(meta) {
   NUMERIC_TYPES,
   RG_CACHE_SIZE,
   coarseKind,
+  columnMagnitude,
   constantColumns,
   defaultCompressors,
+  indexFirst,
   isSortedBy,
+  pandasIndexColumns,
   parsePredicate,
   pruneRowGroups,
   readParquetRows,

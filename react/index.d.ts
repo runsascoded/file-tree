@@ -6,8 +6,11 @@ import { Entry, Store, ZipEntriesResult, GetResult } from '../index.js';
 import { TreeSource } from '../renderers/treeSource.js';
 export { ChildrenRequest, DiffLevel, DiffRequest, ScanJob, ScanRequest, Snapshot, SnapshotNotFoundError, TreeDiffNode, TreeLevel, TreeNode, TreeSourceCapabilities, TreeTooLargeError, diffLevels, diffNode, diffStatus } from '../renderers/treeSource.js';
 import { P as PersistedState } from '../persistedState-CB_wfbcb.js';
+import { R as RowCounter } from '../rowCounts-DkOX1LWE.js';
 import { a as Parsed, C as Codec } from '../parsePath-D2tUNIiO.js';
 export { A as AUDIO, b as CODECS, c as CODE_LANG, I as IMAGE, J as JSONL, P as ParsePathOptions, T as TEXTY, d as TEXT_NAMES, V as VIDEO, e as basename, f as extOf, k as keyToSplat, p as parseFileKey, g as parsePath, t as tarCodec } from '../parsePath-D2tUNIiO.js';
+import { V as ViewerProps, a as ViewerEntry } from '../viewers-mZBaVGOU.js';
+export { R as RegistryViewer, b as ViewerMatchCtx, f as findViewer } from '../viewers-mZBaVGOU.js';
 export { WalkTreeSourceOptions, walkTreeSource } from '../renderers/walkTreeSource.js';
 export { DiskTreeTreeSourceOptions, diskTreeTreeSource } from '../renderers/diskTreeTreeSource.js';
 export { HttpTreeSourceOptions, httpTreeSource } from '../renderers/httpTreeSource.js';
@@ -45,10 +48,15 @@ declare function Breadcrumb({ crumbs, separator, rightSlot, renderCrumb }: {
     renderCrumb?: CrumbRenderer;
 }): react_jsx_runtime.JSX.Element | null;
 
-/** Columns rendered by the default `<DirListing>` table. */
-type CellColumn = 'name' | 'size' | 'modified';
+/** Where a README goes, relative to its listing. */
+type ReadmePosition = 'above' | 'below';
+
+/** Columns rendered by the default `<DirListing>` table. `rows` shows only
+ *  when some entry has a count, or might get one from `countRows`. */
+type CellColumn = 'name' | 'rows' | 'size' | 'modified';
 interface CellCtx {
-    /** The listing entry this row is for. */
+    /** The listing entry this row is for. In the `rows` column, a count read
+     *  by `countRows` is filled in as `entry.rows`. */
     entry: Entry;
     column: CellColumn;
     /** Store-relative prefix of the directory being listed. */
@@ -91,8 +99,21 @@ interface DirListingProps {
     usePersistedState?: PersistedState;
     /** When set + a README is in the listing (`README.md`, `.markdown`,
      *  `.rst`, `.txt` or bare `README`, case-insensitive), it's fetched and
-     *  rendered below the table: markdown via this fn, the rest as text. */
+     *  rendered with the table: markdown via this fn, the rest as text. */
     markdownRenderer?: MarkdownRenderer;
+    /** Where the README goes: after the table, or before it, for directories
+     *  whose README says what the files are. Default `'below'`. */
+    readmePosition?: ReadmePosition;
+    /** Fill the `rows` column for files whose store doesn't give
+     *  `Entry.rows`, by looking into each (see `RowCounter`). Off by default:
+     *  it's a request or two per file scrolled to. */
+    countRows?: RowCounter;
+    /** Which files can be expanded in place, to a preview below their row:
+     *  all, or those this returns `true` for. Needs `renderPreview`. Which are
+     *  open persists as `?open=`, given `usePersistedState`. */
+    expandable?: boolean | ((entry: Entry) => boolean);
+    /** An expanded row's contents. `<FileTree>` renders the file's own viewer. */
+    renderPreview?: (entry: Entry) => ReactNode;
     /** Optional per-cell render hook (see `CellRenderer`). */
     renderCell?: CellRenderer;
     /** When set, directory rows show their *recursive* size (instead of
@@ -116,53 +137,7 @@ interface DirListingProps {
      *  none. A hover (`highlightedPath`) takes visual priority. Optional. */
     selectedPath?: string | null;
 }
-declare function DirListing({ store, prefix, routeBase, rootPrefix, q: qExternal, setQ: setQExternal, filterPlaceholder, usePersistedState, markdownRenderer, renderCell, treeSource, onHoverPath, highlightedPath, selectedPath }: DirListingProps): react_jsx_runtime.JSX.Element;
-
-/** What a viewer is handed. Every viewer takes these; anything else it
- *  needs comes from its entry's `options`. */
-interface ViewerProps {
-    store: Store;
-    path: string;
-    usePersistedState?: PersistedState;
-}
-/** What `match` gets to decide on. Deliberately a predicate rather than
- *  an extension list: plenty of real dispatch isn't extension-shaped —
- *  `manifest.jsonl` wanting a different viewer than other `.jsonl`,
- *  `part-*.parquet` under a directory that should render as one logical
- *  table, or a key with no extension at all. */
-interface ViewerMatchCtx {
-    /** Store key of the file. */
-    path: string;
-    /** Lower-cased extension, or `''` when there isn't one. */
-    ext: string;
-}
-interface ViewerEntry<O = Record<string, unknown>> {
-    /** Stable identity for the lazy component this entry resolves to.
-     *
-     *  Required, and it must be stable across renders: `React.lazy`
-     *  mints a component *type*, and a new type each render remounts the
-     *  viewer (dropping whatever it had cached). Keying the cache on a
-     *  string rather than the entry object means an inline `viewers={[…]}`
-     *  array still behaves — which is the mistake everyone makes once. */
-    id: string;
-    /** First match wins, so array order is the consumer's priority. */
-    match: (ctx: ViewerMatchCtx) => boolean;
-    /** Dynamic import of the viewer's module. Nothing is fetched until a
-     *  matching path is opened. */
-    load: () => Promise<{
-        default: ComponentType<ViewerProps & O>;
-    }>;
-    /** Forwarded to the viewer as props. */
-    options?: O;
-}
-declare function findViewer(viewers: readonly ViewerEntry<never>[] | undefined, path: string): ViewerEntry<never> | undefined;
-declare function RegistryViewer({ entry, store, path, usePersistedState, fallback }: {
-    entry: ViewerEntry<never>;
-    store: Store;
-    path: string;
-    usePersistedState?: PersistedState;
-    fallback?: ReactNode;
-}): react_jsx_runtime.JSX.Element;
+declare function DirListing({ store, prefix, routeBase, rootPrefix, q: qExternal, setQ: setQExternal, filterPlaceholder, usePersistedState, markdownRenderer, readmePosition, countRows, expandable, renderPreview, renderCell, treeSource, onHoverPath, highlightedPath, selectedPath }: DirListingProps): react_jsx_runtime.JSX.Element;
 
 /** Optional renderer that converts a markdown source string into a
  *  React node. Pluggable so the lib doesn't bundle a markdown library;
@@ -189,10 +164,7 @@ type MarkdownRenderer = (source: string, ctx?: MarkdownCtx) => ReactNode;
  *  wants to persist (e.g. `?page=N`). Renderers that don't care
  *  ignore the prop; likewise the `parquetOptions` spread onto every
  *  renderer, which a custom one is free to ignore. */
-interface ParquetRendererProps {
-    store: Store;
-    path: string;
-    usePersistedState?: PersistedState;
+interface ParquetRendererProps extends ViewerProps {
 }
 type ParquetRenderer = ComponentType<ParquetRendererProps>;
 /** Optional component that renders a `TreeSource` as a treemap.
@@ -265,8 +237,21 @@ interface FileTreeProps<R extends ParquetRenderer = ParquetRenderer> {
     /** Optional markdown renderer (see `MarkdownRenderer`). When set, `.md`
      *  files render as rich markdown (instead of plaintext `<pre>`) and a
      *  directory's or archive's README (`README.md`, `.rst`, `.txt`, bare
-     *  `README`, …; see `pickReadme`) is rendered below its listing. */
+     *  `README`, …; see `pickReadme`) is rendered with its listing. */
     markdownRenderer?: MarkdownRenderer;
+    /** Put that README `'below'` the listing (the default) or `'above'` it,
+     *  for trees whose READMEs say what the files are. */
+    readmePosition?: ReadmePosition;
+    /** Show how many rows each table file holds, in listings, for stores that
+     *  don't give `Entry.rows` themselves: `parquetRows` from
+     *  `@rdub/file-tree/renderers/parquetRows` reads parquet footers. Off by
+     *  default, since it's a request or two per file scrolled to. */
+    countRows?: RowCounter;
+    /** Let files expand in place, to a short preview below their listing row
+     *  (the same viewer their own page has): all files, or those this returns
+     *  `true` for. Which are open persists as `?open=`; a preview's own page,
+     *  sort and filter don't, since several can be open at once. */
+    expandable?: boolean | ((entry: Entry) => boolean);
     /** Optional parquet renderer (see `ParquetRenderer`). When set,
      *  `.parquet`/`.pqt` paths render via this component (typically a
      *  hyparquet-backed table). */
@@ -320,38 +305,24 @@ interface FileTreeProps<R extends ParquetRenderer = ParquetRenderer> {
     /** Optional CSV/TSV renderer. When set, `.csv` and `.tsv` paths
      *  render via this component (typically a range-paginated sticky-
      *  header table) instead of plaintext `<pre>`. */
-    csvRenderer?: ComponentType<{
-        store: Store;
-        path: string;
+    csvRenderer?: ComponentType<ViewerProps & {
         delimiter: string;
-        usePersistedState?: PersistedState;
     }>;
     /** Optional JSONL renderer. When set, `.jsonl` / `.ndjson` paths
      *  (including `.jsonl.gz` and members of a tarball) render via this
      *  component (typically one record per table row, as `JsonlViewer`
      *  from `@rdub/file-tree/renderers/jsonl`) instead of plaintext. */
-    jsonlRenderer?: ComponentType<{
-        store: Store;
-        path: string;
-        usePersistedState?: PersistedState;
-    }>;
+    jsonlRenderer?: ComponentType<ViewerProps>;
     /** Optional notebook renderer. When set, `.ipynb` paths render via
      *  this component (typically a cell-by-cell view with rendered
      *  markdown cells + code outputs). */
-    notebookRenderer?: ComponentType<{
-        store: Store;
-        path: string;
-        usePersistedState?: PersistedState;
-    }>;
+    notebookRenderer?: ComponentType<ViewerProps>;
     /** Optional PDF renderer. When set, `.pdf` paths render via this
-     *  component (e.g. a pdf.js viewer with text selection / search)
-     *  instead of the built-in `<PdfViewer>`, which embeds the file in a
-     *  native `<iframe>` — the browser's own PDF chrome, no peer needed. */
-    pdfRenderer?: ComponentType<{
-        store: Store;
-        path: string;
-        usePersistedState?: PersistedState;
-    }>;
+     *  component (e.g. `PdfJsViewer` from `renderers/pdf`, which works on
+     *  phones and links to pages) instead of the built-in `<PdfViewer>`,
+     *  which embeds the file in a native `<iframe>` — the browser's own PDF
+     *  chrome, no peer needed, desktop only. */
+    pdfRenderer?: ComponentType<ViewerProps>;
     /** Optional code-highlighting renderer. When set, TEXTY paths whose
      *  extension maps to a language in `CODE_LANG` (e.g. `.ts`, `.py`,
      *  `.go`) render via this fn (`(source, lang) => ReactNode`) instead
@@ -392,7 +363,7 @@ interface ViewerActionCtx {
     /** Set only when `kind` is `'zipEntry'` / `'tarEntry'`: the member name inside the archive. */
     entry?: string;
 }
-declare function FileTree<R extends ParquetRenderer = ParquetRenderer>({ store, routeBase, rootPrefix, extraTexty, title, titleHref, home, className, style, markdownRenderer, parquetRenderer, parquetOptions, viewers, jsonRenderer, jsonlRenderer, csvRenderer, notebookRenderer, pdfRenderer, codeRenderer, viewerActions, renderCell, renderCrumb, filterPlaceholder, usePersistedState, treeSource, treemapRenderer }: FileTreeProps<R>): react_jsx_runtime.JSX.Element;
+declare function FileTree<R extends ParquetRenderer = ParquetRenderer>({ store, routeBase, rootPrefix, extraTexty, title, titleHref, home, className, style, markdownRenderer, readmePosition, countRows, expandable, parquetRenderer, parquetOptions, viewers, jsonRenderer, jsonlRenderer, csvRenderer, notebookRenderer, pdfRenderer, codeRenderer, viewerActions, renderCell, renderCrumb, filterPlaceholder, usePersistedState, treeSource, treemapRenderer }: FileTreeProps<R>): react_jsx_runtime.JSX.Element;
 
 /** Adapter from `Store` to hyparquet's `AsyncBuffer` shape
  *  (`{ byteLength: number; slice(start, end?): Promise<ArrayBuffer> }`).
@@ -445,10 +416,12 @@ interface ZipEntryListProps {
     routeBase: string;
     /** Root prefix, mirroring `<FileTree rootPrefix>`. */
     rootPrefix?: string;
-    /** When set, the archive's README (if any) renders below the listing. */
+    /** When set, the archive's README (if any) renders with the listing. */
     markdownRenderer?: MarkdownRenderer;
+    /** Where that README goes. Default `'below'`. */
+    readmePosition?: ReadmePosition;
 }
-declare function ZipEntryList({ store, path, routeBase, rootPrefix, markdownRenderer }: ZipEntryListProps): react_jsx_runtime.JSX.Element;
+declare function ZipEntryList({ store, path, routeBase, rootPrefix, markdownRenderer, readmePosition }: ZipEntryListProps): react_jsx_runtime.JSX.Element;
 
 interface ZipEntryPreviewProps {
     store: Store;
@@ -489,10 +462,12 @@ interface TarEntryListProps {
     codec?: Codec;
     routeBase: string;
     rootPrefix?: string;
-    /** When set, the archive's README (if any) renders below the listing. */
+    /** When set, the archive's README (if any) renders with the listing. */
     markdownRenderer?: MarkdownRenderer;
+    /** Where that README goes. Default `'below'`. */
+    readmePosition?: ReadmePosition;
 }
-declare function TarEntryList({ store, path, codec, routeBase, rootPrefix, markdownRenderer }: TarEntryListProps): react_jsx_runtime.JSX.Element;
+declare function TarEntryList({ store, path, codec, routeBase, rootPrefix, markdownRenderer, readmePosition }: TarEntryListProps): react_jsx_runtime.JSX.Element;
 
 /** Which file to render as a listing's README, GitHub-style: any basename
  *  `README` (case-insensitive) with a markdown or plain-text extension, or
@@ -642,4 +617,4 @@ declare function fmtSize(n: number | undefined): string;
  *  if the value contains `*` or `?`, treats it as an anchored glob. */
 declare function makeMatcher(q: string): (s: string) => boolean;
 
-export { type AsyncBuffer, BinaryView, Breadcrumb, type CellColumn, type CellCtx, type CellRenderer, Codec, CompressedView, type Crumb, type CrumbCtx, type CrumbRenderer, type Decompressed, DirListing, type DirListingProps, FileTree, type FileTreeProps, HEXDUMP_BYTES, MAX_COMPRESSED_BYTES, MAX_DECOMPRESSED_BYTES, MarkdownCtx, type MarkdownRenderer, type MediaKind, MediaViewer, type MediaViewerProps, type ParquetRenderer, Parsed, PdfViewer, type PdfViewerProps, PersistedState, type ReadmeFormat, RegistryViewer, type TarArchive, type TarEntry, TarEntryList, type TarEntryListProps, type TarEntryType, TarMember, TextViewer, type TextViewerProps, TreeSource, type TreemapRenderer, type TreemapRendererProps, type ViewerActionCtx, type ViewerEntry, type ViewerMatchCtx, type ViewerProps, ZipEntryList, type ZipEntryListProps, ZipEntryPreview, type ZipEntryPreviewProps, asyncBufferFromStore, bytesStore, decompress, findViewer, fmtSize, hexdump, looksLikeText, makeMatcher, parseTar, pickArchiveReadme, pickReadme, readTar, readZipEntries, readZipEntry, readmeFormat, tarEntryBytes };
+export { type AsyncBuffer, BinaryView, Breadcrumb, type CellColumn, type CellCtx, type CellRenderer, Codec, CompressedView, type Crumb, type CrumbCtx, type CrumbRenderer, type Decompressed, DirListing, type DirListingProps, FileTree, type FileTreeProps, HEXDUMP_BYTES, MAX_COMPRESSED_BYTES, MAX_DECOMPRESSED_BYTES, MarkdownCtx, type MarkdownRenderer, type MediaKind, MediaViewer, type MediaViewerProps, type ParquetRenderer, Parsed, PdfViewer, type PdfViewerProps, PersistedState, type ReadmeFormat, type ReadmePosition, RowCounter, type TarArchive, type TarEntry, TarEntryList, type TarEntryListProps, type TarEntryType, TarMember, TextViewer, type TextViewerProps, TreeSource, type TreemapRenderer, type TreemapRendererProps, type ViewerActionCtx, ViewerEntry, ViewerProps, ZipEntryList, type ZipEntryListProps, ZipEntryPreview, type ZipEntryPreviewProps, asyncBufferFromStore, bytesStore, decompress, fmtSize, hexdump, looksLikeText, makeMatcher, parseTar, pickArchiveReadme, pickReadme, readTar, readZipEntries, readZipEntry, readmeFormat, tarEntryBytes };

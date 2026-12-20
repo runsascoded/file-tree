@@ -1,5 +1,5 @@
 // src/react/FileTree.tsx
-import { cloneElement, isValidElement, useEffect as useEffect11, useMemo as useMemo7, useState as useState12 } from "react";
+import { cloneElement, isValidElement, useEffect as useEffect12, useMemo as useMemo8, useState as useState12 } from "react";
 import { useLocation, useNavigate as useNavigate3 } from "react-router-dom";
 
 // src/react/parsePath.ts
@@ -228,8 +228,19 @@ function Breadcrumb({ crumbs, separator = " / ", rightSlot, renderCrumb }) {
 }
 
 // src/react/DirListing.tsx
-import { useEffect, useMemo, useState as useState2 } from "react";
+import { Fragment as Fragment2, memo, useEffect as useEffect2, useId, useMemo as useMemo2, useRef as useRef2, useState as useState2 } from "react";
 import { Link as Link2, useNavigate } from "react-router-dom";
+
+// src/react/breakable.tsx
+import { Fragment } from "react";
+import { jsx as jsx2, jsxs as jsxs2 } from "react/jsx-runtime";
+function breakable(name) {
+  const parts = name.match(/^[_.]*[^_.]*[_.]*|[^_.]+[_.]*/g) ?? [name];
+  return parts.map((s, i) => /* @__PURE__ */ jsxs2(Fragment, { children: [
+    i > 0 && /* @__PURE__ */ jsx2("wbr", {}),
+    s
+  ] }, i));
+}
 
 // src/react/fmt.ts
 function fmtSize(n) {
@@ -250,6 +261,18 @@ function makeMatcher(q) {
   const pattern = q.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".");
   const re = new RegExp(`^${pattern}$`, "i");
   return (s) => re.test(s);
+}
+
+// src/react/openRows.ts
+function formatOpen(names) {
+  return names.map((n) => n.replace(/[%,]/g, encodeURIComponent)).join(",");
+}
+function parseOpen(text) {
+  return text === "" ? [] : text.split(",").map((n) => n.replace(/%2C|%25/gi, decodeURIComponent));
+}
+function toggleOpen(text, name) {
+  const names = parseOpen(text);
+  return formatOpen(names.includes(name) ? names.filter((n) => n !== name) : [...names, name]);
 }
 
 // src/react/readme.ts
@@ -296,24 +319,24 @@ function pickArchiveReadme(names) {
 }
 
 // src/react/ReadmePanel.tsx
-import { jsx as jsx2, jsxs as jsxs2 } from "react/jsx-runtime";
-function ReadmePanel({ name, text, markdownRenderer, ctx }) {
+import { jsx as jsx3, jsxs as jsxs3 } from "react/jsx-runtime";
+function ReadmePanel({ name, text, markdownRenderer, position = "below", ctx }) {
   const md = readmeFormat(name) === "markdown" && markdownRenderer;
-  return /* @__PURE__ */ jsxs2(
+  return /* @__PURE__ */ jsxs3(
     "div",
     {
       className: "rdub-file-tree-default-readme",
       "data-readme-key": name,
       style: {
-        marginTop: "1.5em",
+        [position === "above" ? "marginBottom" : "marginTop"]: "1.5em",
         padding: "0.8em 1em",
         border: "1px solid rgba(127,127,127,0.25)",
         borderRadius: 6,
         background: "rgba(127,127,127,0.04)"
       },
       children: [
-        /* @__PURE__ */ jsx2("div", { style: { fontSize: "0.8em", opacity: 0.6, fontFamily: "ui-monospace, monospace", marginBottom: "0.5em" }, children: basename(name) }),
-        md ? markdownRenderer(text, ctx) : /* @__PURE__ */ jsx2("pre", { style: { margin: 0, whiteSpace: "pre-wrap", fontSize: "0.9em" }, children: text })
+        /* @__PURE__ */ jsx3("div", { style: { fontSize: "0.8em", opacity: 0.6, fontFamily: "ui-monospace, monospace", marginBottom: "0.5em" }, children: basename(name) }),
+        md ? markdownRenderer(text, ctx) : /* @__PURE__ */ jsx3("pre", { style: { margin: 0, whiteSpace: "pre-wrap", fontSize: "0.9em" }, children: text })
       ]
     }
   );
@@ -323,11 +346,85 @@ function ReadmePanel({ name, text, markdownRenderer, ctx }) {
 import { useState } from "react";
 var defaultUseState = (_key, defaultValue) => useState(defaultValue);
 
+// src/react/rowCounts.tsx
+import { useEffect, useMemo, useReducer, useRef } from "react";
+import { jsx as jsx4 } from "react/jsx-runtime";
+var COUNT_CONCURRENCY = 4;
+function limiter(max) {
+  const waiting = [];
+  let running = 0;
+  const next = () => {
+    if (running >= max) return;
+    const start = waiting.shift();
+    if (!start) return;
+    running++;
+    start();
+  };
+  return async (task, wanted) => {
+    await new Promise((start) => {
+      waiting.push(start);
+      next();
+    });
+    try {
+      if (wanted()) await task();
+    } finally {
+      running--;
+      next();
+    }
+  };
+}
+function useRowCounts(store, counter) {
+  const counts = useMemo(() => /* @__PURE__ */ new Map(), [store]);
+  const limit = useMemo(() => limiter(COUNT_CONCURRENCY), [store]);
+  const [, changed] = useReducer((n) => n + 1, 0);
+  const idOf = (e) => [e.key, e.size, e.lastModified].join("\0");
+  const matches = (e) => !e.isDir && !!counter?.match(e, store);
+  return {
+    rowsOf: (e) => e.rows ?? counts.get(idOf(e)) ?? void 0,
+    countable: (e) => e.rows !== void 0 || matches(e),
+    pending: (e) => {
+      const id = idOf(e);
+      if (!counter || counts.has(id) || !matches(e)) return "";
+      return /* @__PURE__ */ jsx4(OnSight, { run: (wanted) => limit(async () => {
+        try {
+          counts.set(id, await counter.count(store, e));
+        } catch {
+          counts.set(id, null);
+        }
+        changed();
+      }, () => wanted() && !counts.has(id)) }, id);
+    }
+  };
+}
+function OnSight({ run }) {
+  const ref = useRef(null);
+  const latest = useRef(run);
+  latest.current = run;
+  useEffect(() => {
+    let mounted = true;
+    const io = new IntersectionObserver((seen) => {
+      if (!seen.some((s) => s.isIntersecting)) return;
+      io.disconnect();
+      latest.current(() => mounted);
+    }, { rootMargin: "200px" });
+    io.observe(ref.current);
+    return () => {
+      mounted = false;
+      io.disconnect();
+    };
+  }, []);
+  return /* @__PURE__ */ jsx4("span", { ref, style: { opacity: 0.4 }, children: "\u2026" });
+}
+
+// src/react/viewerHeight.ts
+var viewerHeight = (otherwise) => `var(--ft-viewer-height, ${otherwise})`;
+var PREVIEW_HEIGHT = "var(--ft-preview-height, 22em)";
+
 // src/react/DirListing.tsx
-import { Fragment, jsx as jsx3, jsxs as jsxs3 } from "react/jsx-runtime";
+import { Fragment as Fragment3, jsx as jsx5, jsxs as jsxs4 } from "react/jsx-runtime";
 function useDirSizes(treeSource, prefix, rootPrefix) {
   const [sizes, setSizes] = useState2(null);
-  useEffect(() => {
+  useEffect2(() => {
     setSizes(null);
     if (!treeSource) return;
     let cancelled = false;
@@ -358,7 +455,7 @@ function dirSize(sizes, key) {
 function scrubMatchesRow(scrub, rowPath) {
   return scrub != null && (scrub === rowPath || scrub.startsWith(rowPath + "/"));
 }
-function DirListing({ store, prefix, routeBase, rootPrefix = "", q: qExternal, setQ: setQExternal, filterPlaceholder = "filter", usePersistedState, markdownRenderer, renderCell, treeSource, onHoverPath, highlightedPath, selectedPath }) {
+function DirListing({ store, prefix, routeBase, rootPrefix = "", q: qExternal, setQ: setQExternal, filterPlaceholder = "filter", usePersistedState, markdownRenderer, readmePosition = "below", countRows, expandable = false, renderPreview, renderCell, treeSource, onHoverPath, highlightedPath, selectedPath }) {
   const [entries, setEntries] = useState2(null);
   const [error, setError] = useState2(null);
   const [cursor, setCursor] = useState2(void 0);
@@ -366,10 +463,17 @@ function DirListing({ store, prefix, routeBase, rootPrefix = "", q: qExternal, s
   const [qInner, setQInner] = use("q", "");
   const q = qExternal ?? qInner;
   const setQ = setQExternal ?? setQInner;
-  useEffect(() => {
+  const [openText, setOpenText] = use("open", "");
+  const open = useMemo2(() => new Set(parseOpen(openText)), [openText]);
+  const previews = useId();
+  const lastPrefix = useRef2(prefix);
+  useEffect2(() => {
+    if (lastPrefix.current === prefix) return;
+    lastPrefix.current = prefix;
     setQ("");
+    setOpenText("");
   }, [prefix]);
-  useEffect(() => {
+  useEffect2(() => {
     let cancelled = false;
     setEntries(null);
     setError(null);
@@ -408,23 +512,24 @@ function DirListing({ store, prefix, routeBase, rootPrefix = "", q: qExternal, s
     setCursor(r.cursor);
   }
   const dirSizes = useDirSizes(treeSource, prefix, rootPrefix);
-  const matcher = useMemo(() => makeMatcher(q), [q]);
-  const filtered = useMemo(() => {
+  const { rowsOf, countable, pending } = useRowCounts(store, countRows);
+  const matcher = useMemo2(() => makeMatcher(q), [q]);
+  const filtered = useMemo2(() => {
     if (!entries) return null;
     if (!q) return entries;
     return entries.filter((e) => matcher(basename(e.key)));
   }, [entries, q, matcher]);
-  if (error) return /* @__PURE__ */ jsxs3("div", { style: { color: "salmon" }, children: [
+  if (error) return /* @__PURE__ */ jsxs4("div", { style: { color: "salmon" }, children: [
     "error: ",
     error
   ] });
-  if (!entries || !filtered) return /* @__PURE__ */ jsxs3("div", { style: { opacity: 0.6 }, children: [
+  if (!entries || !filtered) return /* @__PURE__ */ jsxs4("div", { style: { opacity: 0.6 }, children: [
     "loading ",
     prefix,
     "\u2026"
   ] });
-  const filterUI = /* @__PURE__ */ jsxs3("div", { style: { display: "flex", alignItems: "center", gap: "0.5em", marginBottom: "0.5em", fontSize: "0.9em" }, children: [
-    /* @__PURE__ */ jsx3(
+  const filterUI = /* @__PURE__ */ jsxs4("div", { style: { display: "flex", alignItems: "center", gap: "0.5em", marginBottom: "0.5em", fontSize: "0.9em" }, children: [
+    /* @__PURE__ */ jsx5(
       "input",
       {
         type: "search",
@@ -442,44 +547,55 @@ function DirListing({ store, prefix, routeBase, rootPrefix = "", q: qExternal, s
         }
       }
     ),
-    /* @__PURE__ */ jsx3("span", { style: { opacity: 0.6, fontVariantNumeric: "tabular-nums" }, children: q ? /* @__PURE__ */ jsxs3(Fragment, { children: [
+    /* @__PURE__ */ jsx5("span", { style: { opacity: 0.6, fontVariantNumeric: "tabular-nums" }, children: q ? /* @__PURE__ */ jsxs4(Fragment3, { children: [
       filtered.length,
       " / ",
       entries.length
-    ] }) : /* @__PURE__ */ jsxs3(Fragment, { children: [
+    ] }) : /* @__PURE__ */ jsxs4(Fragment3, { children: [
       entries.length,
       " entries"
     ] }) }),
-    q && /* @__PURE__ */ jsx3("button", { onClick: () => setQ(""), style: { fontSize: "0.85em", padding: "0.2em 0.6em" }, children: "clear" })
+    q && /* @__PURE__ */ jsx5("button", { onClick: () => setQ(""), style: { fontSize: "0.85em", padding: "0.2em 0.6em" }, children: "clear" })
   ] });
-  if (filtered.length === 0) {
-    return /* @__PURE__ */ jsxs3(Fragment, { children: [
-      filterUI,
-      /* @__PURE__ */ jsx3("div", { style: { opacity: 0.6 }, children: q ? /* @__PURE__ */ jsxs3(Fragment, { children: [
-        "no entries match ",
-        /* @__PURE__ */ jsx3("code", { children: q })
-      ] }) : /* @__PURE__ */ jsxs3(Fragment, { children: [
-        "empty: ",
-        /* @__PURE__ */ jsx3("code", { children: prefix })
-      ] }) })
-    ] });
-  }
   const baseTrimmed = routeBase.replace(/\/+$/, "");
-  return /* @__PURE__ */ jsxs3(Fragment, { children: [
-    filterUI,
-    /* @__PURE__ */ jsxs3("table", { style: { borderCollapse: "collapse", width: "100%" }, children: [
-      /* @__PURE__ */ jsx3("thead", { children: /* @__PURE__ */ jsxs3("tr", { style: { textAlign: "left", opacity: 0.7 }, children: [
-        /* @__PURE__ */ jsx3("th", { style: { padding: "0.2em 0.6em 0.2em 0", fontWeight: 400 }, children: "name" }),
-        /* @__PURE__ */ jsx3("th", { style: { padding: "0.2em 0.6em", fontWeight: 400, textAlign: "right" }, children: "size" }),
-        /* @__PURE__ */ jsx3("th", { style: { padding: "0.2em 0", fontWeight: 400, textAlign: "right" }, children: "modified" })
-      ] }) }),
-      /* @__PURE__ */ jsx3("tbody", { children: filtered.map((e) => {
-        const name = basename(e.key);
-        const splat = keyToSplat(e.key, rootPrefix);
-        const href = `${baseTrimmed}/${splat}`;
-        const rowPath = splat.replace(/\/+$/, "");
-        const cell = (column, defaultNode) => renderCell ? renderCell({ entry: e, column, prefix, href, defaultNode }) : defaultNode;
-        return /* @__PURE__ */ jsxs3(
+  const hrefOf = (e) => `${baseTrimmed}/${keyToSplat(e.key, rootPrefix)}`;
+  const cell = (entry, column, defaultNode) => renderCell ? renderCell({ entry, column, prefix, href: hrefOf(entry), defaultNode }) : defaultNode;
+  const modified = (e) => cell(e, "modified", e.lastModified?.slice(0, 10) ?? "");
+  const showModified = entries.some((e) => {
+    if (e.lastModified) return true;
+    const node = modified(e);
+    return node !== null && node !== void 0 && node !== "" && typeof node !== "boolean";
+  });
+  const showRows = entries.some(countable);
+  const rows = (e) => {
+    const n = rowsOf(e);
+    return n === void 0 ? cell(e, "rows", pending(e)) : cell({ ...e, rows: n }, "rows", n.toLocaleString());
+  };
+  const expands = (e) => !e.isDir && !!renderPreview && (typeof expandable === "function" ? expandable(e) : expandable);
+  const showDisclosure = entries.some(expands);
+  const columnCount = 2 + [showDisclosure, showRows, showModified].filter(Boolean).length;
+  const table = filtered.length === 0 ? /* @__PURE__ */ jsx5("div", { style: { opacity: 0.6 }, children: q ? /* @__PURE__ */ jsxs4(Fragment3, { children: [
+    "no entries match ",
+    /* @__PURE__ */ jsx5("code", { children: q })
+  ] }) : /* @__PURE__ */ jsxs4(Fragment3, { children: [
+    "empty: ",
+    /* @__PURE__ */ jsx5("code", { children: prefix })
+  ] }) }) : /* @__PURE__ */ jsxs4("table", { style: { borderCollapse: "collapse", width: "100%" }, children: [
+    /* @__PURE__ */ jsx5("thead", { children: /* @__PURE__ */ jsxs4("tr", { style: { textAlign: "left", opacity: 0.7 }, children: [
+      showDisclosure && /* @__PURE__ */ jsx5("td", { style: { padding: 0, width: 0 } }),
+      /* @__PURE__ */ jsx5("th", { style: { padding: "0.2em 0.6em 0.2em 0", fontWeight: 400 }, children: "name" }),
+      showRows && /* @__PURE__ */ jsx5("th", { style: { padding: "0.2em 0.6em", fontWeight: 400, textAlign: "right" }, children: "rows" }),
+      /* @__PURE__ */ jsx5("th", { style: { padding: "0.2em 0.6em", fontWeight: 400, textAlign: "right" }, children: "size" }),
+      showModified && /* @__PURE__ */ jsx5("th", { style: { padding: "0.2em 0", fontWeight: 400, textAlign: "right" }, children: "modified" })
+    ] }) }),
+    /* @__PURE__ */ jsx5("tbody", { children: filtered.map((e, i) => {
+      const name = basename(e.key);
+      const rowPath = keyToSplat(e.key, rootPrefix).replace(/\/+$/, "");
+      const canOpen = expands(e);
+      const isOpen = canOpen && open.has(name);
+      const previewId = `${previews}${i}`;
+      return /* @__PURE__ */ jsxs4(Fragment2, { children: [
+        /* @__PURE__ */ jsxs4(
           "tr",
           {
             onMouseEnter: onHoverPath ? () => onHoverPath(rowPath) : void 0,
@@ -489,28 +605,80 @@ function DirListing({ store, prefix, routeBase, rootPrefix = "", q: qExternal, s
               background: scrubMatchesRow(highlightedPath, rowPath) ? "rgba(127,127,127,0.16)" : scrubMatchesRow(selectedPath, rowPath) ? "rgba(74,158,255,0.18)" : void 0
             },
             children: [
-              /* @__PURE__ */ jsx3("td", { style: { padding: "0.3em 0.6em 0.3em 0", fontFamily: "ui-monospace, monospace" }, children: cell("name", /* @__PURE__ */ jsxs3(Link2, { to: href, children: [
-                e.isDir ? /* @__PURE__ */ jsx3("span", { style: { opacity: 0.6 }, children: "\u{1F4C1} " }) : null,
-                name,
+              showDisclosure && /* @__PURE__ */ jsx5("td", { style: { padding: 0 }, children: canOpen && /* @__PURE__ */ jsx5(
+                "button",
+                {
+                  type: "button",
+                  "aria-expanded": isOpen,
+                  ...isOpen ? { "aria-controls": previewId } : {},
+                  "aria-label": `Preview ${name}`,
+                  title: isOpen ? "Hide preview" : "Preview",
+                  onClick: () => setOpenText(toggleOpen(openText, name)),
+                  style: DISCLOSURE,
+                  children: isOpen ? "\u25BE" : "\u25B8"
+                }
+              ) }),
+              /* @__PURE__ */ jsx5("td", { style: { padding: "0.3em 0.6em 0.3em 0", fontFamily: "ui-monospace, monospace" }, children: cell(e, "name", /* @__PURE__ */ jsxs4(Link2, { to: hrefOf(e), children: [
+                e.isDir ? /* @__PURE__ */ jsx5("span", { style: { opacity: 0.6 }, children: "\u{1F4C1} " }) : null,
+                breakable(name),
                 e.isDir ? "/" : ""
               ] })) }),
-              /* @__PURE__ */ jsx3("td", { style: { padding: "0.3em 0.6em", textAlign: "right", fontVariantNumeric: "tabular-nums", opacity: e.isDir && !dirSizes?.has(e.key) ? 0.4 : 1 }, children: cell("size", e.isDir ? dirSize(dirSizes, e.key) : fmtSize(e.size)) }),
-              /* @__PURE__ */ jsx3("td", { style: { padding: "0.3em 0", textAlign: "right", fontVariantNumeric: "tabular-nums", opacity: 0.6, fontSize: "0.9em" }, children: cell("modified", e.lastModified?.slice(0, 10) ?? "") })
+              showRows && /* @__PURE__ */ jsx5("td", { style: { padding: "0.3em 0.6em", textAlign: "right", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }, children: rows(e) }),
+              /* @__PURE__ */ jsx5("td", { style: { padding: "0.3em 0.6em", textAlign: "right", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums", opacity: e.isDir && !dirSizes?.has(e.key) ? 0.4 : 1 }, children: cell(e, "size", e.isDir ? dirSize(dirSizes, e.key) : fmtSize(e.size)) }),
+              showModified && /* @__PURE__ */ jsx5("td", { style: { padding: "0.3em 0", textAlign: "right", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums", opacity: 0.6, fontSize: "0.9em" }, children: modified(e) })
             ]
-          },
-          e.key
-        );
-      }) })
-    ] }),
-    cursor && /* @__PURE__ */ jsx3("button", { onClick: loadMore, style: { marginTop: "0.5em" }, children: "load more" }),
-    markdownRenderer && /* @__PURE__ */ jsx3(DefaultReadme, { store, prefix, entries, markdownRenderer, routeBase, rootPrefix })
+          }
+        ),
+        canOpen && renderPreview && /* @__PURE__ */ jsx5(PreviewRow, { id: previewId, entry: e, open: isOpen, colSpan: columnCount, render: renderPreview })
+      ] }, e.key);
+    }) })
+  ] });
+  const readme = markdownRenderer && /* @__PURE__ */ jsx5(DefaultReadme, { store, prefix, entries, markdownRenderer, position: readmePosition, routeBase, rootPrefix }, "readme");
+  return /* @__PURE__ */ jsxs4(Fragment3, { children: [
+    readmePosition === "above" && readme,
+    filterUI,
+    table,
+    cursor && /* @__PURE__ */ jsx5("button", { onClick: loadMore, style: { marginTop: "0.5em" }, children: "load more" }),
+    readmePosition === "below" && readme
   ] });
 }
-function DefaultReadme({ store, prefix, entries, markdownRenderer, routeBase, rootPrefix }) {
+var DISCLOSURE = {
+  font: "inherit",
+  fontSize: "1.3em",
+  lineHeight: 1,
+  color: "inherit",
+  background: "none",
+  border: 0,
+  borderRadius: 3,
+  cursor: "pointer",
+  opacity: 0.7,
+  width: "1.4em",
+  height: "1.4em",
+  padding: 0
+};
+var PreviewRow = memo(function PreviewRow2({ id, entry, open, colSpan, render }) {
+  const [opened, setOpened] = useState2(open);
+  if (open && !opened) setOpened(true);
+  if (!opened) return null;
+  return /* @__PURE__ */ jsx5("tr", { id, hidden: !open, "data-preview": entry.key, children: /* @__PURE__ */ jsx5("td", { colSpan, style: { padding: 0 }, children: /* @__PURE__ */ jsx5(
+    "div",
+    {
+      style: {
+        contain: "inline-size",
+        margin: "0.2em 0 1em 0.8em",
+        padding: "0.2em 0 0.2em 0.9em",
+        borderLeft: "2px solid rgba(127,127,127,0.3)",
+        "--ft-viewer-height": PREVIEW_HEIGHT
+      },
+      children: render(entry)
+    }
+  ) }) });
+});
+function DefaultReadme({ store, prefix, entries, markdownRenderer, position, routeBase, rootPrefix }) {
   const navigate = useNavigate();
   const key = pickReadme(entries.filter((e) => !e.isDir).map((e) => e.key), prefix);
   const [text, setText] = useState2(null);
-  useEffect(() => {
+  useEffect2(() => {
     setText(null);
     if (!key) return;
     let cancelled = false;
@@ -524,92 +692,25 @@ function DefaultReadme({ store, prefix, entries, markdownRenderer, routeBase, ro
     };
   }, [store, key]);
   if (!key || text == null) return null;
-  return /* @__PURE__ */ jsx3(
+  return /* @__PURE__ */ jsx5(
     ReadmePanel,
     {
       name: key,
       text,
       markdownRenderer,
+      position,
       ctx: markdownCtx(key, { store, routeBase, rootPrefix, navigate })
     }
   );
 }
 
 // src/react/MediaViewer.tsx
-import { useEffect as useEffect2, useState as useState3 } from "react";
-import { jsx as jsx4, jsxs as jsxs4 } from "react/jsx-runtime";
+import { useEffect as useEffect3, useState as useState3 } from "react";
+import { jsx as jsx6, jsxs as jsxs5 } from "react/jsx-runtime";
 function MediaViewer({ store, path, kind }) {
   const direct = typeof store.getUrl === "function" ? store.getUrl(path, { inline: true }) : null;
   const [blobUrl, setBlobUrl] = useState3(null);
   const [error, setError] = useState3(null);
-  useEffect2(() => {
-    if (direct) return;
-    let cancelled = false;
-    let createdUrl = null;
-    setBlobUrl(null);
-    setError(null);
-    store.get(path).then((r) => {
-      if (cancelled) return;
-      const blob = new Blob([r.bytes], r.contentType ? { type: r.contentType } : {});
-      createdUrl = URL.createObjectURL(blob);
-      setBlobUrl(createdUrl);
-    }).catch((e) => {
-      if (!cancelled) setError(String(e));
-    });
-    return () => {
-      cancelled = true;
-      if (createdUrl) URL.revokeObjectURL(createdUrl);
-    };
-  }, [store, path, direct]);
-  if (error) return /* @__PURE__ */ jsxs4("div", { style: { color: "salmon" }, children: [
-    "error: ",
-    error
-  ] });
-  const src = direct ?? blobUrl;
-  if (!src) return /* @__PURE__ */ jsxs4("div", { style: { opacity: 0.6 }, children: [
-    "loading ",
-    path,
-    "\u2026"
-  ] });
-  if (kind === "image") {
-    return /* @__PURE__ */ jsx4(
-      "img",
-      {
-        src,
-        alt: path,
-        style: { maxWidth: "100%", maxHeight: "80vh", display: "block", borderRadius: 4 }
-      }
-    );
-  }
-  if (kind === "audio") {
-    return /* @__PURE__ */ jsx4(
-      "audio",
-      {
-        src,
-        controls: true,
-        preload: "metadata",
-        style: { display: "block", width: "100%", maxWidth: 600 }
-      }
-    );
-  }
-  return /* @__PURE__ */ jsx4(
-    "video",
-    {
-      src,
-      controls: true,
-      preload: "metadata",
-      style: { maxWidth: "100%", maxHeight: "80vh", display: "block", borderRadius: 4 }
-    }
-  );
-}
-
-// src/react/PdfViewer.tsx
-import { useEffect as useEffect3, useState as useState4 } from "react";
-import { jsx as jsx5, jsxs as jsxs5 } from "react/jsx-runtime";
-function PdfViewer({ store, path }) {
-  const direct = typeof store.getUrl === "function" ? store.getUrl(path, { inline: true }) : null;
-  const [blobUrl, setBlobUrl] = useState4(null);
-  const [error, setError] = useState4(null);
   useEffect3(() => {
     if (direct) return;
     let cancelled = false;
@@ -618,7 +719,7 @@ function PdfViewer({ store, path }) {
     setError(null);
     store.get(path).then((r) => {
       if (cancelled) return;
-      const blob = new Blob([r.bytes], { type: "application/pdf" });
+      const blob = new Blob([r.bytes], r.contentType ? { type: r.contentType } : {});
       createdUrl = URL.createObjectURL(blob);
       setBlobUrl(createdUrl);
     }).catch((e) => {
@@ -639,19 +740,87 @@ function PdfViewer({ store, path }) {
     path,
     "\u2026"
   ] });
-  return /* @__PURE__ */ jsx5(
+  if (kind === "image") {
+    return /* @__PURE__ */ jsx6(
+      "img",
+      {
+        src,
+        alt: path,
+        style: { maxWidth: "100%", maxHeight: viewerHeight("80vh"), display: "block", borderRadius: 4 }
+      }
+    );
+  }
+  if (kind === "audio") {
+    return /* @__PURE__ */ jsx6(
+      "audio",
+      {
+        src,
+        controls: true,
+        preload: "metadata",
+        style: { display: "block", width: "100%", maxWidth: 600 }
+      }
+    );
+  }
+  return /* @__PURE__ */ jsx6(
+    "video",
+    {
+      src,
+      controls: true,
+      preload: "metadata",
+      style: { maxWidth: "100%", maxHeight: viewerHeight("80vh"), display: "block", borderRadius: 4 }
+    }
+  );
+}
+
+// src/react/PdfViewer.tsx
+import { useEffect as useEffect4, useState as useState4 } from "react";
+import { jsx as jsx7, jsxs as jsxs6 } from "react/jsx-runtime";
+function PdfViewer({ store, path }) {
+  const direct = typeof store.getUrl === "function" ? store.getUrl(path, { inline: true }) : null;
+  const [blobUrl, setBlobUrl] = useState4(null);
+  const [error, setError] = useState4(null);
+  useEffect4(() => {
+    if (direct) return;
+    let cancelled = false;
+    let createdUrl = null;
+    setBlobUrl(null);
+    setError(null);
+    store.get(path).then((r) => {
+      if (cancelled) return;
+      const blob = new Blob([r.bytes], { type: "application/pdf" });
+      createdUrl = URL.createObjectURL(blob);
+      setBlobUrl(createdUrl);
+    }).catch((e) => {
+      if (!cancelled) setError(String(e));
+    });
+    return () => {
+      cancelled = true;
+      if (createdUrl) URL.revokeObjectURL(createdUrl);
+    };
+  }, [store, path, direct]);
+  if (error) return /* @__PURE__ */ jsxs6("div", { style: { color: "salmon" }, children: [
+    "error: ",
+    error
+  ] });
+  const src = direct ?? blobUrl;
+  if (!src) return /* @__PURE__ */ jsxs6("div", { style: { opacity: 0.6 }, children: [
+    "loading ",
+    path,
+    "\u2026"
+  ] });
+  return /* @__PURE__ */ jsx7(
     "iframe",
     {
       src,
       title: path,
-      style: { width: "100%", height: "80vh", border: "none", borderRadius: 4 }
+      style: { width: "100%", height: viewerHeight("80vh"), border: "none", borderRadius: 4 }
     }
   );
 }
 
 // src/react/TextViewer.tsx
-import { useEffect as useEffect4, useState as useState5 } from "react";
-import { Fragment as Fragment2, jsx as jsx6, jsxs as jsxs6 } from "react/jsx-runtime";
+import { useEffect as useEffect5, useState as useState5 } from "react";
+import { Fragment as Fragment4, jsx as jsx8, jsxs as jsxs7 } from "react/jsx-runtime";
 var HEAD_BYTES = 64 * 1024;
 function TextViewer({ store, path, markdownRenderer, jsonRenderer, codeRenderer, codeLang, usePersistedState }) {
   const [text, setText] = useState5(null);
@@ -659,7 +828,7 @@ function TextViewer({ store, path, markdownRenderer, jsonRenderer, codeRenderer,
   const [error, setError] = useState5(null);
   const [loadingMore, setLoadingMore] = useState5(false);
   const fetchFull = !!markdownRenderer || !!jsonRenderer || !!codeRenderer;
-  useEffect4(() => {
+  useEffect5(() => {
     let cancelled = false;
     setText(null);
     setError(null);
@@ -689,52 +858,52 @@ function TextViewer({ store, path, markdownRenderer, jsonRenderer, codeRenderer,
       setLoadingMore(false);
     }
   }
-  if (error) return /* @__PURE__ */ jsxs6("div", { style: { color: "salmon" }, children: [
+  if (error) return /* @__PURE__ */ jsxs7("div", { style: { color: "salmon" }, children: [
     "error: ",
     error
   ] });
-  if (text == null) return /* @__PURE__ */ jsxs6("div", { style: { opacity: 0.6 }, children: [
+  if (text == null) return /* @__PURE__ */ jsxs7("div", { style: { opacity: 0.6 }, children: [
     "loading ",
     path,
     "\u2026"
   ] });
   const truncated = totalSize != null && text.length < totalSize;
-  return /* @__PURE__ */ jsxs6(Fragment2, { children: [
-    markdownRenderer ? /* @__PURE__ */ jsx6("div", { className: "rdub-file-tree-markdown", "data-path": path, children: markdownRenderer(text) }) : jsonRenderer ? /* @__PURE__ */ jsx6("div", { className: "rdub-file-tree-json", "data-path": path, children: jsonRenderer(text, usePersistedState) }) : codeRenderer ? /* @__PURE__ */ jsx6("div", { className: "rdub-file-tree-code", "data-path": path, "data-lang": codeLang, children: codeRenderer(text, codeLang ?? "") }) : /* @__PURE__ */ jsx6("pre", { style: {
+  return /* @__PURE__ */ jsxs7(Fragment4, { children: [
+    markdownRenderer ? /* @__PURE__ */ jsx8("div", { className: "rdub-file-tree-markdown", "data-path": path, children: markdownRenderer(text) }) : jsonRenderer ? /* @__PURE__ */ jsx8("div", { className: "rdub-file-tree-json", "data-path": path, children: jsonRenderer(text, usePersistedState) }) : codeRenderer ? /* @__PURE__ */ jsx8("div", { className: "rdub-file-tree-code", "data-path": path, "data-lang": codeLang, children: codeRenderer(text, codeLang ?? "") }) : /* @__PURE__ */ jsx8("pre", { style: {
       background: "rgba(127,127,127,0.08)",
       padding: "0.6em 0.8em",
       borderRadius: 4,
       overflow: "auto",
-      maxHeight: "80vh",
+      maxHeight: viewerHeight("80vh"),
       fontSize: "0.85em",
       fontFamily: "ui-monospace, monospace",
       whiteSpace: "pre-wrap"
     }, children: text }),
-    truncated && /* @__PURE__ */ jsxs6("div", { style: { marginTop: "0.5em", fontSize: "0.85em", opacity: 0.7 }, children: [
+    truncated && /* @__PURE__ */ jsxs7("div", { style: { marginTop: "0.5em", fontSize: "0.85em", opacity: 0.7 }, children: [
       "showing first ",
       fmtSize(text.length),
       " of ",
       fmtSize(totalSize),
       " ",
-      /* @__PURE__ */ jsx6("button", { onClick: loadAll, disabled: loadingMore, children: loadingMore ? "loading\u2026" : "load all" })
+      /* @__PURE__ */ jsx8("button", { onClick: loadAll, disabled: loadingMore, children: loadingMore ? "loading\u2026" : "load all" })
     ] })
   ] });
 }
 
 // src/react/ZipEntryList.tsx
-import { useCallback, useEffect as useEffect6, useMemo as useMemo3, useState as useState7 } from "react";
+import { useCallback, useEffect as useEffect7, useMemo as useMemo4, useState as useState7 } from "react";
 import { Link as Link3 } from "react-router-dom";
 
 // src/react/ArchiveReadme.tsx
-import { useEffect as useEffect5, useMemo as useMemo2, useState as useState6 } from "react";
+import { useEffect as useEffect6, useMemo as useMemo3, useState as useState6 } from "react";
 import { useNavigate as useNavigate2 } from "react-router-dom";
-import { jsx as jsx7 } from "react/jsx-runtime";
+import { jsx as jsx9 } from "react/jsx-runtime";
 var ARCHIVE_README_MAX_BYTES = 1 << 20;
-function ArchiveReadme({ store, path, names, load: load2, markdownRenderer, routeBase, rootPrefix = "" }) {
+function ArchiveReadme({ store, path, names, load: load2, markdownRenderer, position, routeBase, rootPrefix = "" }) {
   const navigate = useNavigate2();
-  const name = useMemo2(() => pickArchiveReadme(names), [names]);
+  const name = useMemo3(() => pickArchiveReadme(names), [names]);
   const [text, setText] = useState6(null);
-  useEffect5(() => {
+  useEffect6(() => {
     setText(null);
     if (!name) return;
     let cancelled = false;
@@ -748,7 +917,7 @@ function ArchiveReadme({ store, path, names, load: load2, markdownRenderer, rout
   }, [name, load2]);
   if (!name || text == null) return null;
   const ctx = { ...markdownCtx(`${path}!/${name}`, { store, routeBase, rootPrefix, navigate }), resolveSrc: (src) => src };
-  return /* @__PURE__ */ jsx7(ReadmePanel, { name, text, markdownRenderer, ctx });
+  return /* @__PURE__ */ jsx9(ReadmePanel, { name, text, markdownRenderer, position, ctx });
 }
 
 // src/react/zip.ts
@@ -905,11 +1074,11 @@ async function inflateDeflateRaw(input, max) {
 }
 
 // src/react/ZipEntryList.tsx
-import { Fragment as Fragment3, jsx as jsx8, jsxs as jsxs7 } from "react/jsx-runtime";
-function ZipEntryList({ store, path, routeBase, rootPrefix = "", markdownRenderer }) {
+import { Fragment as Fragment5, jsx as jsx10, jsxs as jsxs8 } from "react/jsx-runtime";
+function ZipEntryList({ store, path, routeBase, rootPrefix = "", markdownRenderer, readmePosition = "below" }) {
   const [resp, setResp] = useState7(null);
   const [error, setError] = useState7(null);
-  useEffect6(() => {
+  useEffect7(() => {
     let cancelled = false;
     setResp(null);
     setError(null);
@@ -923,65 +1092,67 @@ function ZipEntryList({ store, path, routeBase, rootPrefix = "", markdownRendere
       cancelled = true;
     };
   }, [store, path]);
-  const names = useMemo3(() => resp?.entries.map((e) => e.name) ?? [], [resp]);
+  const names = useMemo4(() => resp?.entries.map((e) => e.name) ?? [], [resp]);
   const load2 = useCallback(
     async (name) => (await readZipEntry(store, path, name, { max: ARCHIVE_README_MAX_BYTES })).bytes,
     [store, path]
   );
-  if (error) return /* @__PURE__ */ jsxs7("div", { style: { color: "salmon" }, children: [
+  if (error) return /* @__PURE__ */ jsxs8("div", { style: { color: "salmon" }, children: [
     "error: ",
     error
   ] });
-  if (!resp) return /* @__PURE__ */ jsxs7("div", { style: { opacity: 0.6 }, children: [
+  if (!resp) return /* @__PURE__ */ jsxs8("div", { style: { opacity: 0.6 }, children: [
     "reading central directory of ",
     path,
     "\u2026"
   ] });
   const baseTrimmed = routeBase.replace(/\/+$/, "");
   const splat = keyToSplat(path, rootPrefix);
-  return /* @__PURE__ */ jsxs7(Fragment3, { children: [
-    /* @__PURE__ */ jsxs7("p", { style: { opacity: 0.7, fontSize: "0.95em", margin: "0 0 0.6em" }, children: [
-      /* @__PURE__ */ jsx8("b", { children: resp.entries.length }),
+  const readme = markdownRenderer && /* @__PURE__ */ jsx10(ArchiveReadme, { store, path, names, load: load2, markdownRenderer, position: readmePosition, routeBase, rootPrefix });
+  return /* @__PURE__ */ jsxs8(Fragment5, { children: [
+    readmePosition === "above" && readme,
+    /* @__PURE__ */ jsxs8("p", { style: { opacity: 0.7, fontSize: "0.95em", margin: "0 0 0.6em" }, children: [
+      /* @__PURE__ */ jsx10("b", { children: resp.entries.length }),
       " entries \xB7 uncompressed",
       " ",
-      /* @__PURE__ */ jsx8("b", { children: fmtSize(resp.totalSize) }),
+      /* @__PURE__ */ jsx10("b", { children: fmtSize(resp.totalSize) }),
       " \xB7 compressed",
       " ",
-      /* @__PURE__ */ jsx8("b", { children: fmtSize(resp.totalCompressed) })
+      /* @__PURE__ */ jsx10("b", { children: fmtSize(resp.totalCompressed) })
     ] }),
-    /* @__PURE__ */ jsxs7("table", { style: { borderCollapse: "collapse", width: "100%" }, children: [
-      /* @__PURE__ */ jsx8("thead", { children: /* @__PURE__ */ jsxs7("tr", { style: { textAlign: "left", opacity: 0.7 }, children: [
-        /* @__PURE__ */ jsx8("th", { style: { padding: "0.2em 0.6em 0.2em 0", fontWeight: 400 }, children: "name" }),
-        /* @__PURE__ */ jsx8("th", { style: { padding: "0.2em 0.6em", fontWeight: 400, textAlign: "right" }, children: "size" }),
-        /* @__PURE__ */ jsx8("th", { style: { padding: "0.2em 0.6em", fontWeight: 400, textAlign: "right" }, children: "compressed" }),
-        /* @__PURE__ */ jsx8("th", { style: { padding: "0.2em 0", fontWeight: 400, textAlign: "right" }, children: "method" })
+    /* @__PURE__ */ jsxs8("table", { style: { borderCollapse: "collapse", width: "100%" }, children: [
+      /* @__PURE__ */ jsx10("thead", { children: /* @__PURE__ */ jsxs8("tr", { style: { textAlign: "left", opacity: 0.7 }, children: [
+        /* @__PURE__ */ jsx10("th", { style: { padding: "0.2em 0.6em 0.2em 0", fontWeight: 400 }, children: "name" }),
+        /* @__PURE__ */ jsx10("th", { style: { padding: "0.2em 0.6em", fontWeight: 400, textAlign: "right" }, children: "size" }),
+        /* @__PURE__ */ jsx10("th", { style: { padding: "0.2em 0.6em", fontWeight: 400, textAlign: "right" }, children: "compressed" }),
+        /* @__PURE__ */ jsx10("th", { style: { padding: "0.2em 0", fontWeight: 400, textAlign: "right" }, children: "method" })
       ] }) }),
-      /* @__PURE__ */ jsx8("tbody", { children: resp.entries.map((e) => {
+      /* @__PURE__ */ jsx10("tbody", { children: resp.entries.map((e) => {
         const href = `${baseTrimmed}/${splat}!/${e.name}`;
         const methodLabel = e.method === 0 ? "store" : e.method === 8 ? "deflate" : `m${e.method}`;
-        return /* @__PURE__ */ jsxs7("tr", { style: { borderTop: "1px solid rgba(127,127,127,0.2)" }, children: [
-          /* @__PURE__ */ jsx8("td", { style: { padding: "0.3em 0.6em 0.3em 0", fontFamily: "ui-monospace, monospace" }, children: /* @__PURE__ */ jsx8(Link3, { to: href, children: e.name }) }),
-          /* @__PURE__ */ jsx8("td", { style: { padding: "0.3em 0.6em", textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: fmtSize(e.size) }),
-          /* @__PURE__ */ jsx8("td", { style: { padding: "0.3em 0.6em", textAlign: "right", fontVariantNumeric: "tabular-nums", opacity: 0.7 }, children: fmtSize(e.compressedSize) }),
-          /* @__PURE__ */ jsx8("td", { style: { padding: "0.3em 0", textAlign: "right", opacity: 0.7, fontSize: "0.9em" }, children: methodLabel })
+        return /* @__PURE__ */ jsxs8("tr", { style: { borderTop: "1px solid rgba(127,127,127,0.2)" }, children: [
+          /* @__PURE__ */ jsx10("td", { style: { padding: "0.3em 0.6em 0.3em 0", fontFamily: "ui-monospace, monospace" }, children: /* @__PURE__ */ jsx10(Link3, { to: href, children: e.name }) }),
+          /* @__PURE__ */ jsx10("td", { style: { padding: "0.3em 0.6em", textAlign: "right", fontVariantNumeric: "tabular-nums" }, children: fmtSize(e.size) }),
+          /* @__PURE__ */ jsx10("td", { style: { padding: "0.3em 0.6em", textAlign: "right", fontVariantNumeric: "tabular-nums", opacity: 0.7 }, children: fmtSize(e.compressedSize) }),
+          /* @__PURE__ */ jsx10("td", { style: { padding: "0.3em 0", textAlign: "right", opacity: 0.7, fontSize: "0.9em" }, children: methodLabel })
         ] }, e.name);
       }) })
     ] }),
-    markdownRenderer && /* @__PURE__ */ jsx8(ArchiveReadme, { store, path, names, load: load2, markdownRenderer, routeBase, rootPrefix })
+    readmePosition === "below" && readme
   ] });
 }
 
 // src/react/ZipEntryPreview.tsx
-import { useEffect as useEffect7, useMemo as useMemo4, useState as useState8 } from "react";
-import { Fragment as Fragment4, jsx as jsx9, jsxs as jsxs8 } from "react/jsx-runtime";
+import { useEffect as useEffect8, useMemo as useMemo5, useState as useState8 } from "react";
+import { Fragment as Fragment6, jsx as jsx11, jsxs as jsxs9 } from "react/jsx-runtime";
 var STREAMING_PREVIEW_BYTES = 256 * 1024;
 var FULL_FETCH_THRESHOLD = 4 * 1024 * 1024;
 function ZipEntryPreview({ store, path, entry, markdownRenderer }) {
   const [bytes, setBytes] = useState8(null);
   const [totalSize, setTotalSize] = useState8(void 0);
   const [error, setError] = useState8(null);
-  const ext = useMemo4(() => extOf(entry), [entry]);
-  useEffect7(() => {
+  const ext = useMemo5(() => extOf(entry), [entry]);
+  useEffect8(() => {
     let cancelled = false;
     setBytes(null);
     setError(null);
@@ -998,35 +1169,35 @@ function ZipEntryPreview({ store, path, entry, markdownRenderer }) {
       cancelled = true;
     };
   }, [store, path, entry]);
-  const blobUrl = useMemo4(() => {
+  const blobUrl = useMemo5(() => {
     if (!bytes || !IMAGE.has(ext)) return null;
     return URL.createObjectURL(new Blob([bytes]));
   }, [bytes, ext]);
-  useEffect7(() => () => {
+  useEffect8(() => () => {
     if (blobUrl) URL.revokeObjectURL(blobUrl);
   }, [blobUrl]);
-  if (error) return /* @__PURE__ */ jsxs8("div", { style: { color: "salmon" }, children: [
+  if (error) return /* @__PURE__ */ jsxs9("div", { style: { color: "salmon" }, children: [
     "error: ",
     error
   ] });
-  if (!bytes) return /* @__PURE__ */ jsxs8("div", { style: { opacity: 0.6 }, children: [
+  if (!bytes) return /* @__PURE__ */ jsxs9("div", { style: { opacity: 0.6 }, children: [
     "inflating ",
     entry,
     "\u2026"
   ] });
   const truncated = totalSize != null && totalSize > FULL_FETCH_THRESHOLD && bytes.byteLength < totalSize;
-  const banner = truncated && totalSize != null ? /* @__PURE__ */ jsx9(TruncationBanner, { shown: bytes.byteLength, total: totalSize }) : null;
+  const banner = truncated && totalSize != null ? /* @__PURE__ */ jsx11(TruncationBanner, { shown: bytes.byteLength, total: totalSize }) : null;
   if (TEXTY.has(ext)) {
     const text = new TextDecoder().decode(bytes);
     const isMd = ext === "md" || ext === "markdown";
-    return /* @__PURE__ */ jsxs8(Fragment4, { children: [
+    return /* @__PURE__ */ jsxs9(Fragment6, { children: [
       banner,
-      isMd && markdownRenderer ? /* @__PURE__ */ jsx9("div", { className: "rdub-file-tree-markdown", "data-entry": entry, children: markdownRenderer(text) }) : /* @__PURE__ */ jsx9("pre", { style: {
+      isMd && markdownRenderer ? /* @__PURE__ */ jsx11("div", { className: "rdub-file-tree-markdown", "data-entry": entry, children: markdownRenderer(text) }) : /* @__PURE__ */ jsx11("pre", { style: {
         background: "rgba(127,127,127,0.08)",
         padding: "0.6em 0.8em",
         borderRadius: 4,
         overflow: "auto",
-        maxHeight: "80vh",
+        maxHeight: viewerHeight("80vh"),
         fontSize: "0.85em",
         fontFamily: "ui-monospace, monospace",
         whiteSpace: "pre-wrap"
@@ -1034,21 +1205,21 @@ function ZipEntryPreview({ store, path, entry, markdownRenderer }) {
     ] });
   }
   if (IMAGE.has(ext) && blobUrl) {
-    return /* @__PURE__ */ jsxs8(Fragment4, { children: [
+    return /* @__PURE__ */ jsxs9(Fragment6, { children: [
       banner,
-      /* @__PURE__ */ jsx9(
+      /* @__PURE__ */ jsx11(
         "img",
         {
           src: blobUrl,
           alt: entry,
-          style: { maxWidth: "100%", maxHeight: "80vh", display: "block", borderRadius: 4 }
+          style: { maxWidth: "100%", maxHeight: viewerHeight("80vh"), display: "block", borderRadius: 4 }
         }
       )
     ] });
   }
-  return /* @__PURE__ */ jsxs8("div", { style: { opacity: 0.7 }, children: [
+  return /* @__PURE__ */ jsxs9("div", { style: { opacity: 0.7 }, children: [
     "Inline preview not supported for ",
-    /* @__PURE__ */ jsxs8("code", { children: [
+    /* @__PURE__ */ jsxs9("code", { children: [
       ".",
       ext
     ] }),
@@ -1056,7 +1227,7 @@ function ZipEntryPreview({ store, path, entry, markdownRenderer }) {
   ] });
 }
 function TruncationBanner({ shown, total }) {
-  return /* @__PURE__ */ jsxs8("div", { style: {
+  return /* @__PURE__ */ jsxs9("div", { style: {
     background: "rgba(220, 165, 60, 0.12)",
     border: "1px solid rgba(220, 165, 60, 0.4)",
     padding: "0.5em 0.8em",
@@ -1064,7 +1235,7 @@ function TruncationBanner({ shown, total }) {
     marginBottom: "0.6em",
     fontSize: "0.9em"
   }, children: [
-    /* @__PURE__ */ jsx9("b", { children: "Streaming preview:" }),
+    /* @__PURE__ */ jsx11("b", { children: "Streaming preview:" }),
     " showing the first ",
     fmtSize(shown),
     " of ",
@@ -1074,7 +1245,7 @@ function TruncationBanner({ shown, total }) {
 }
 
 // src/react/BinaryView.tsx
-import { useEffect as useEffect8, useState as useState9 } from "react";
+import { useEffect as useEffect9, useState as useState9 } from "react";
 
 // src/react/hexdump.ts
 function hexdump(bytes, base = 0) {
@@ -1118,14 +1289,14 @@ function trimPartialUtf8(bytes) {
 }
 
 // src/react/BinaryView.tsx
-import { Fragment as Fragment5, jsx as jsx10, jsxs as jsxs9 } from "react/jsx-runtime";
+import { Fragment as Fragment7, jsx as jsx12, jsxs as jsxs10 } from "react/jsx-runtime";
 var HEXDUMP_BYTES = 4096;
 var PRE = {
   background: "rgba(127,127,127,0.08)",
   padding: "0.6em 0.8em",
   borderRadius: 4,
   overflow: "auto",
-  maxHeight: "80vh",
+  maxHeight: viewerHeight("80vh"),
   fontSize: "0.85em",
   fontFamily: "ui-monospace, monospace",
   margin: 0
@@ -1133,7 +1304,7 @@ var PRE = {
 function BinaryView({ store, path }) {
   const [head, setHead] = useState9(null);
   const [error, setError] = useState9(null);
-  useEffect8(() => {
+  useEffect9(() => {
     let cancelled = false;
     setHead(null);
     setError(null);
@@ -1148,29 +1319,29 @@ function BinaryView({ store, path }) {
       cancelled = true;
     };
   }, [store, path]);
-  if (error) return /* @__PURE__ */ jsxs9("div", { style: { color: "salmon" }, children: [
+  if (error) return /* @__PURE__ */ jsxs10("div", { style: { color: "salmon" }, children: [
     "error: ",
     error
   ] });
-  if (!head) return /* @__PURE__ */ jsxs9("div", { style: { opacity: 0.6 }, children: [
+  if (!head) return /* @__PURE__ */ jsxs10("div", { style: { opacity: 0.6 }, children: [
     "loading ",
     path,
     "\u2026"
   ] });
   const text = looksLikeText(head.bytes);
   const shown = head.total != null && head.total > head.bytes.byteLength ? `first ${fmtSize(head.bytes.byteLength)} of ${fmtSize(head.total)}` : fmtSize(head.bytes.byteLength);
-  return /* @__PURE__ */ jsxs9(Fragment5, { children: [
-    /* @__PURE__ */ jsxs9("div", { style: { opacity: 0.7, fontSize: "0.85em", margin: "0 0 0.5em" }, children: [
+  return /* @__PURE__ */ jsxs10(Fragment7, { children: [
+    /* @__PURE__ */ jsxs10("div", { style: { opacity: 0.7, fontSize: "0.85em", margin: "0 0 0.5em" }, children: [
       text ? "Unknown type; reads as text" : "Binary",
       " \xB7 ",
       shown
     ] }),
-    text ? /* @__PURE__ */ jsx10("pre", { "data-testid": "binary-text", style: { ...PRE, whiteSpace: "pre-wrap" }, children: new TextDecoder().decode(head.bytes) }) : /* @__PURE__ */ jsx10("pre", { "data-testid": "hexdump", style: PRE, children: hexdump(head.bytes).join("\n") })
+    text ? /* @__PURE__ */ jsx12("pre", { "data-testid": "binary-text", style: { ...PRE, whiteSpace: "pre-wrap" }, children: new TextDecoder().decode(head.bytes) }) : /* @__PURE__ */ jsx12("pre", { "data-testid": "hexdump", style: PRE, children: hexdump(head.bytes).join("\n") })
   ] });
 }
 
 // src/react/TarEntryList.tsx
-import { useCallback as useCallback2, useEffect as useEffect9, useMemo as useMemo5, useState as useState10 } from "react";
+import { useCallback as useCallback2, useEffect as useEffect10, useMemo as useMemo6, useState as useState10 } from "react";
 import { Link as Link4 } from "react-router-dom";
 
 // src/react/decompress.ts
@@ -1357,12 +1528,12 @@ function readTar(store, path, codec) {
 }
 
 // src/react/TarEntryList.tsx
-import { Fragment as Fragment6, jsx as jsx11, jsxs as jsxs10 } from "react/jsx-runtime";
+import { Fragment as Fragment8, jsx as jsx13, jsxs as jsxs11 } from "react/jsx-runtime";
 var TD = { padding: "0.3em 0.6em", textAlign: "right", fontVariantNumeric: "tabular-nums" };
-function TarEntryList({ store, path, codec, routeBase, rootPrefix = "", markdownRenderer }) {
+function TarEntryList({ store, path, codec, routeBase, rootPrefix = "", markdownRenderer, readmePosition = "below" }) {
   const [archive, setArchive] = useState10(null);
   const [error, setError] = useState10(null);
-  useEffect9(() => {
+  useEffect10(() => {
     let cancelled = false;
     setArchive(null);
     setError(null);
@@ -1375,17 +1546,17 @@ function TarEntryList({ store, path, codec, routeBase, rootPrefix = "", markdown
       cancelled = true;
     };
   }, [store, path, codec]);
-  const names = useMemo5(() => archive?.entries.filter((e) => e.type === "file").map((e) => e.name) ?? [], [archive]);
+  const names = useMemo6(() => archive?.entries.filter((e) => e.type === "file").map((e) => e.name) ?? [], [archive]);
   const load2 = useCallback2(async (name) => {
     const entry = archive?.entries.find((e) => e.name === name);
     if (!archive || !entry) throw new Error(`tar: no member ${name}`);
     return tarEntryBytes(archive, entry);
   }, [archive]);
-  if (error) return /* @__PURE__ */ jsxs10("div", { style: { color: "salmon" }, children: [
+  if (error) return /* @__PURE__ */ jsxs11("div", { style: { color: "salmon" }, children: [
     "error: ",
     error
   ] });
-  if (!archive) return /* @__PURE__ */ jsxs10("div", { style: { opacity: 0.6 }, children: [
+  if (!archive) return /* @__PURE__ */ jsxs11("div", { style: { opacity: 0.6 }, children: [
     "reading ",
     path,
     "\u2026"
@@ -1393,42 +1564,44 @@ function TarEntryList({ store, path, codec, routeBase, rootPrefix = "", markdown
   const href = (name) => `${routeBase.replace(/\/+$/, "")}/${keyToSplat(path, rootPrefix)}!/${name}`;
   const files = archive.entries.filter((e) => e.type === "file");
   const total = files.reduce((n, e) => n + e.size, 0);
-  return /* @__PURE__ */ jsxs10(Fragment6, { children: [
-    /* @__PURE__ */ jsxs10("p", { style: { opacity: 0.7, fontSize: "0.95em", margin: "0 0 0.6em" }, children: [
-      /* @__PURE__ */ jsx11("b", { children: files.length }),
+  const readme = markdownRenderer && /* @__PURE__ */ jsx13(ArchiveReadme, { store, path, names, load: load2, markdownRenderer, position: readmePosition, routeBase, rootPrefix });
+  return /* @__PURE__ */ jsxs11(Fragment8, { children: [
+    readmePosition === "above" && readme,
+    /* @__PURE__ */ jsxs11("p", { style: { opacity: 0.7, fontSize: "0.95em", margin: "0 0 0.6em" }, children: [
+      /* @__PURE__ */ jsx13("b", { children: files.length }),
       " files \xB7 ",
-      /* @__PURE__ */ jsx11("b", { children: fmtSize(total) }),
-      codec && /* @__PURE__ */ jsxs10(Fragment6, { children: [
+      /* @__PURE__ */ jsx13("b", { children: fmtSize(total) }),
+      codec && /* @__PURE__ */ jsxs11(Fragment8, { children: [
         " \xB7 ",
         codec
       ] })
     ] }),
-    archive.truncated && /* @__PURE__ */ jsxs10("p", { "data-testid": "tar-truncated", style: { fontSize: "0.9em", margin: "0 0 0.6em", color: "rgb(220,165,60)" }, children: [
+    archive.truncated && /* @__PURE__ */ jsxs11("p", { "data-testid": "tar-truncated", style: { fontSize: "0.9em", margin: "0 0 0.6em", color: "rgb(220,165,60)" }, children: [
       "Archive read stopped at ",
       fmtSize(archive.bytes.byteLength),
       "; members past that point aren't listed."
     ] }),
-    /* @__PURE__ */ jsxs10("table", { style: { borderCollapse: "collapse", width: "100%" }, children: [
-      /* @__PURE__ */ jsx11("thead", { children: /* @__PURE__ */ jsxs10("tr", { style: { textAlign: "left", opacity: 0.7 }, children: [
-        /* @__PURE__ */ jsx11("th", { style: { padding: "0.2em 0.6em 0.2em 0", fontWeight: 400 }, children: "name" }),
-        /* @__PURE__ */ jsx11("th", { style: { ...TD, padding: "0.2em 0.6em", fontWeight: 400 }, children: "size" }),
-        /* @__PURE__ */ jsx11("th", { style: { ...TD, padding: "0.2em 0", fontWeight: 400 }, children: "modified" })
+    /* @__PURE__ */ jsxs11("table", { style: { borderCollapse: "collapse", width: "100%" }, children: [
+      /* @__PURE__ */ jsx13("thead", { children: /* @__PURE__ */ jsxs11("tr", { style: { textAlign: "left", opacity: 0.7 }, children: [
+        /* @__PURE__ */ jsx13("th", { style: { padding: "0.2em 0.6em 0.2em 0", fontWeight: 400 }, children: "name" }),
+        /* @__PURE__ */ jsx13("th", { style: { ...TD, padding: "0.2em 0.6em", fontWeight: 400 }, children: "size" }),
+        /* @__PURE__ */ jsx13("th", { style: { ...TD, padding: "0.2em 0", fontWeight: 400 }, children: "modified" })
       ] }) }),
-      /* @__PURE__ */ jsx11("tbody", { children: archive.entries.map((e) => /* @__PURE__ */ jsxs10("tr", { style: { borderTop: "1px solid rgba(127,127,127,0.2)" }, children: [
-        /* @__PURE__ */ jsx11("td", { style: { padding: "0.3em 0.6em 0.3em 0", fontFamily: "ui-monospace, monospace" }, children: e.type === "file" ? /* @__PURE__ */ jsx11(Link4, { to: href(e.name), children: e.name }) : /* @__PURE__ */ jsxs10("span", { style: { opacity: 0.7 }, children: [
+      /* @__PURE__ */ jsx13("tbody", { children: archive.entries.map((e) => /* @__PURE__ */ jsxs11("tr", { style: { borderTop: "1px solid rgba(127,127,127,0.2)" }, children: [
+        /* @__PURE__ */ jsx13("td", { style: { padding: "0.3em 0.6em 0.3em 0", fontFamily: "ui-monospace, monospace" }, children: e.type === "file" ? /* @__PURE__ */ jsx13(Link4, { to: href(e.name), children: e.name }) : /* @__PURE__ */ jsxs11("span", { style: { opacity: 0.7 }, children: [
           e.name,
           e.linkName ? ` \u2192 ${e.linkName}` : ""
         ] }) }),
-        /* @__PURE__ */ jsx11("td", { style: TD, children: e.type === "file" ? fmtSize(e.size) : "" }),
-        /* @__PURE__ */ jsx11("td", { style: { ...TD, padding: "0.3em 0", opacity: 0.7 }, children: e.lastModified?.slice(0, 10) ?? "" })
+        /* @__PURE__ */ jsx13("td", { style: TD, children: e.type === "file" ? fmtSize(e.size) : "" }),
+        /* @__PURE__ */ jsx13("td", { style: { ...TD, padding: "0.3em 0", opacity: 0.7 }, children: e.lastModified?.slice(0, 10) ?? "" })
       ] }, e.name)) })
     ] }),
-    markdownRenderer && /* @__PURE__ */ jsx11(ArchiveReadme, { store, path, names, load: load2, markdownRenderer, routeBase, rootPrefix })
+    readmePosition === "below" && readme
   ] });
 }
 
 // src/react/VirtualFile.tsx
-import { useEffect as useEffect10, useMemo as useMemo6, useState as useState11 } from "react";
+import { useEffect as useEffect11, useMemo as useMemo7, useState as useState11 } from "react";
 
 // src/types.ts
 var NotFoundError = class extends Error {
@@ -1458,10 +1631,10 @@ function bytesStore(key, load2, opts = {}) {
 }
 
 // src/react/VirtualFile.tsx
-import { Fragment as Fragment7, jsx as jsx12, jsxs as jsxs11 } from "react/jsx-runtime";
+import { Fragment as Fragment9, jsx as jsx14, jsxs as jsxs12 } from "react/jsx-runtime";
 function useLoaded(load2, deps) {
   const [state, setState] = useState11({});
-  useEffect10(() => {
+  useEffect11(() => {
     let cancelled = false;
     setState({});
     load2().then((loaded) => {
@@ -1476,25 +1649,25 @@ function useLoaded(load2, deps) {
   return state;
 }
 function Note({ children }) {
-  return /* @__PURE__ */ jsx12("div", { style: { opacity: 0.7, fontSize: "0.85em", margin: "0 0 0.5em" }, children });
+  return /* @__PURE__ */ jsx14("div", { style: { opacity: 0.7, fontSize: "0.85em", margin: "0 0 0.5em" }, children });
 }
 function Virtual({ vkey, state, label, render }) {
   const { loaded, error } = state;
-  const store = useMemo6(
+  const store = useMemo7(
     () => loaded ? bytesStore(vkey, async () => loaded.bytes) : null,
     [vkey, loaded]
   );
-  if (error) return /* @__PURE__ */ jsxs11("div", { style: { color: "salmon" }, children: [
+  if (error) return /* @__PURE__ */ jsxs12("div", { style: { color: "salmon" }, children: [
     "error: ",
     error
   ] });
-  if (!loaded || !store) return /* @__PURE__ */ jsxs11("div", { style: { opacity: 0.6 }, children: [
+  if (!loaded || !store) return /* @__PURE__ */ jsxs12("div", { style: { opacity: 0.6 }, children: [
     "reading ",
     vkey,
     "\u2026"
   ] });
-  return /* @__PURE__ */ jsxs11(Fragment7, { children: [
-    /* @__PURE__ */ jsx12(Note, { children: label(loaded) }),
+  return /* @__PURE__ */ jsxs12(Fragment9, { children: [
+    /* @__PURE__ */ jsx14(Note, { children: label(loaded) }),
     render(store, vkey)
   ] });
 }
@@ -1506,19 +1679,19 @@ function CompressedView({ store, path, codec, inner, render }) {
     const d = await decompress(raw, codec, { inputTruncated: compressed > raw.byteLength });
     return { ...d, compressed };
   }, [store, path, codec]);
-  return /* @__PURE__ */ jsx12(
+  return /* @__PURE__ */ jsx14(
     Virtual,
     {
       vkey: inner,
       state,
       render,
-      label: (l) => /* @__PURE__ */ jsxs11("span", { "data-testid": "decompressed-note", children: [
+      label: (l) => /* @__PURE__ */ jsxs12("span", { "data-testid": "decompressed-note", children: [
         codec,
         ": ",
         fmtSize(l.compressed),
         " \u2192 ",
         fmtSize(l.bytes.byteLength),
-        l.truncated && /* @__PURE__ */ jsxs11("b", { children: [
+        l.truncated && /* @__PURE__ */ jsxs12("b", { children: [
           " (truncated: showing the first ",
           fmtSize(l.bytes.byteLength),
           ")"
@@ -1535,18 +1708,18 @@ function TarMember({ store, path, entry, codec, render }) {
     const bytes = tarEntryBytes(archive, e);
     return { bytes, truncated: bytes.byteLength < e.size };
   }, [store, path, entry, codec]);
-  return /* @__PURE__ */ jsx12(
+  return /* @__PURE__ */ jsx14(
     Virtual,
     {
       vkey: `${path}!/${entry}`,
       state,
       render,
-      label: (l) => /* @__PURE__ */ jsxs11("span", { "data-testid": "tar-member-note", children: [
+      label: (l) => /* @__PURE__ */ jsxs12("span", { "data-testid": "tar-member-note", children: [
         "member of ",
-        /* @__PURE__ */ jsx12("code", { children: path }),
+        /* @__PURE__ */ jsx14("code", { children: path }),
         " \xB7 ",
         fmtSize(l.bytes.byteLength),
-        l.truncated && /* @__PURE__ */ jsx12("b", { children: " (truncated: the archive read stopped partway through this member)" })
+        l.truncated && /* @__PURE__ */ jsx14("b", { children: " (truncated: the archive read stopped partway through this member)" })
       ] })
     }
   );
@@ -1554,7 +1727,7 @@ function TarMember({ store, path, entry, codec, render }) {
 
 // src/react/viewers.tsx
 import { lazy, Suspense } from "react";
-import { jsx as jsx13 } from "react/jsx-runtime";
+import { jsx as jsx15 } from "react/jsx-runtime";
 var lazyCache = /* @__PURE__ */ new Map();
 function lazyFor(entry) {
   let C = lazyCache.get(entry.id);
@@ -1569,20 +1742,20 @@ function findViewer(viewers, path) {
   const ctx = { path, ext: extOf(path) };
   return viewers.find((v) => v.match(ctx));
 }
-function RegistryViewer({ entry, store, path, usePersistedState, fallback }) {
+function RegistryViewer({ entry, store, path, usePersistedState, embedded, fallback }) {
   const Component = lazyFor(entry);
-  return /* @__PURE__ */ jsx13(Suspense, { fallback: fallback ?? /* @__PURE__ */ jsx13("div", { style: { opacity: 0.6 }, children: "loading viewer\u2026" }), children: /* @__PURE__ */ jsx13(Component, { store, path, usePersistedState, ...entry.options ?? {} }) });
+  return /* @__PURE__ */ jsx15(Suspense, { fallback: fallback ?? /* @__PURE__ */ jsx15("div", { style: { opacity: 0.6 }, children: "loading viewer\u2026" }), children: /* @__PURE__ */ jsx15(Component, { store, path, usePersistedState, embedded, ...entry.options ?? {} }) });
 }
 
 // src/react/FileTree.tsx
-import { Fragment as Fragment8, jsx as jsx14, jsxs as jsxs12 } from "react/jsx-runtime";
-function FileTree({ store, routeBase, rootPrefix = "", extraTexty, title, titleHref, home, className, style, markdownRenderer, parquetRenderer, parquetOptions, viewers, jsonRenderer, jsonlRenderer, csvRenderer, notebookRenderer, pdfRenderer, codeRenderer, viewerActions, renderCell, renderCrumb, filterPlaceholder, usePersistedState, treeSource, treemapRenderer }) {
+import { Fragment as Fragment10, jsx as jsx16, jsxs as jsxs13 } from "react/jsx-runtime";
+function FileTree({ store, routeBase, rootPrefix = "", extraTexty, title, titleHref, home, className, style, markdownRenderer, readmePosition, countRows, expandable, parquetRenderer, parquetOptions, viewers, jsonRenderer, jsonlRenderer, csvRenderer, notebookRenderer, pdfRenderer, codeRenderer, viewerActions, renderCell, renderCrumb, filterPlaceholder, usePersistedState, treeSource, treemapRenderer }) {
   const location = useLocation();
   const baseRe = new RegExp(`^${routeBase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/?`);
   const splat = location.pathname.replace(baseRe, "");
-  const parsed = useMemo7(() => parsePath(splat, { rootPrefix, extraTexty }), [splat, rootPrefix, extraTexty]);
-  const texty = useMemo7(() => extraTexty ? /* @__PURE__ */ new Set([...TEXTY, ...extraTexty]) : TEXTY, [extraTexty]);
-  const crumbs = useMemo7(() => {
+  const parsed = useMemo8(() => parsePath(splat, { rootPrefix, extraTexty }), [splat, rootPrefix, extraTexty]);
+  const texty = useMemo8(() => extraTexty ? /* @__PURE__ */ new Set([...TEXTY, ...extraTexty]) : TEXTY, [extraTexty]);
+  const crumbs = useMemo8(() => {
     const tree = buildCrumbs(parsed, routeBase, rootPrefix, store.describe?.() ?? "root");
     return home ? [{ label: home.label, to: home.href, kind: "home" }, ...tree] : tree;
   }, [parsed, routeBase, rootPrefix, home]);
@@ -1596,12 +1769,12 @@ function FileTree({ store, routeBase, rootPrefix = "", extraTexty, title, titleH
     ...parsed.kind === "zipEntry" || parsed.kind === "tarEntry" ? { entry: parsed.entry } : {}
   };
   const actionsNode = ctx && viewerActions ? viewerActions(ctx) : null;
-  const right = downloadHref || actionsNode ? /* @__PURE__ */ jsxs12("span", { style: { display: "inline-flex", alignItems: "center", gap: "0.6em" }, children: [
+  const right = downloadHref || actionsNode ? /* @__PURE__ */ jsxs13("span", { style: { display: "inline-flex", alignItems: "center", gap: "0.6em" }, children: [
     actionsNode,
-    downloadHref && /* @__PURE__ */ jsx14(DownloadIcon, { href: downloadHref, name: downloadName })
+    downloadHref && /* @__PURE__ */ jsx16(DownloadIcon, { href: downloadHref, name: downloadName })
   ] }) : void 0;
-  return /* @__PURE__ */ jsxs12("div", { className, style, children: [
-    title && /* @__PURE__ */ jsx14("h1", { style: { fontSize: "1.4em", margin: "0 0 0.3em" }, children: titleHref ? /* @__PURE__ */ jsx14(
+  return /* @__PURE__ */ jsxs13("div", { className, style, children: [
+    title && /* @__PURE__ */ jsx16("h1", { style: { fontSize: "1.4em", margin: "0 0 0.3em" }, children: titleHref ? /* @__PURE__ */ jsx16(
       "a",
       {
         href: titleHref,
@@ -1615,23 +1788,25 @@ function FileTree({ store, routeBase, rootPrefix = "", extraTexty, title, titleH
         children: title
       }
     ) : title }),
-    /* @__PURE__ */ jsx14(Breadcrumb, { crumbs, rightSlot: right, renderCrumb }),
-    /* @__PURE__ */ jsx14(Body, { store, parsed, texty, routeBase, rootPrefix, markdownRenderer, parquetRenderer, parquetOptions, viewers, jsonRenderer, jsonlRenderer, csvRenderer, notebookRenderer, pdfRenderer, codeRenderer, renderCell, filterPlaceholder, usePersistedState, treeSource, treemapRenderer })
+    /* @__PURE__ */ jsx16(Breadcrumb, { crumbs, rightSlot: right, renderCrumb }),
+    /* @__PURE__ */ jsx16(Body, { store, parsed, texty, routeBase, rootPrefix, markdownRenderer, readmePosition, countRows, expandable, parquetRenderer, parquetOptions, viewers, jsonRenderer, jsonlRenderer, csvRenderer, notebookRenderer, pdfRenderer, codeRenderer, renderCell, filterPlaceholder, usePersistedState, treeSource, treemapRenderer })
   ] });
 }
 function Body(props) {
-  const { store, parsed, texty, routeBase, rootPrefix, markdownRenderer, parquetRenderer, parquetOptions, viewers, jsonRenderer, jsonlRenderer, csvRenderer, notebookRenderer, pdfRenderer, codeRenderer, renderCell, filterPlaceholder, usePersistedState, treeSource, treemapRenderer } = props;
-  const inner = (s, key) => /* @__PURE__ */ jsx14(Body, { ...props, store: s, parsed: parseFileKey(key, texty) });
+  const { store, parsed, texty, routeBase, rootPrefix, markdownRenderer, readmePosition, countRows, expandable, embedded, parquetRenderer, parquetOptions, viewers, jsonRenderer, jsonlRenderer, csvRenderer, notebookRenderer, pdfRenderer, codeRenderer, renderCell, filterPlaceholder, usePersistedState, treeSource, treemapRenderer } = props;
+  const inner = (s, key) => /* @__PURE__ */ jsx16(Body, { ...props, store: s, parsed: parseFileKey(key, texty) });
   const navigate = useNavigate3();
+  const renderPreview = (entry) => /* @__PURE__ */ jsx16(Body, { ...props, parsed: parseFileKey(entry.key, texty), usePersistedState: void 0, embedded: true });
+  const boxed = (view) => embedded ? /* @__PURE__ */ jsx16("div", { style: { maxHeight: viewerHeight("none"), overflow: "auto" }, children: view }) : view;
   if (parsed.kind !== "dir" && parsed.kind !== "zipEntry" && parsed.kind !== "tarEntry") {
     const entry = findViewer(viewers, parsed.path);
-    if (entry) return /* @__PURE__ */ jsx14(RegistryViewer, { entry, store, path: parsed.path, usePersistedState });
+    if (entry) return /* @__PURE__ */ jsx16(RegistryViewer, { entry, store, path: parsed.path, usePersistedState, embedded });
   }
   switch (parsed.kind) {
     case "dir": {
-      const listing = /* @__PURE__ */ jsx14(DirListing, { store, prefix: parsed.prefix, routeBase, rootPrefix, markdownRenderer, renderCell, filterPlaceholder, usePersistedState, treeSource });
+      const listing = /* @__PURE__ */ jsx16(DirListing, { store, prefix: parsed.prefix, routeBase, rootPrefix, markdownRenderer, readmePosition, countRows, expandable, renderPreview, renderCell, filterPlaceholder, usePersistedState, treeSource });
       if (!treeSource || !treemapRenderer) return listing;
-      return /* @__PURE__ */ jsx14(
+      return /* @__PURE__ */ jsx16(
         DirView,
         {
           treeSource,
@@ -1653,13 +1828,13 @@ function Body(props) {
       const lang = CODE_LANG[ext];
       if (isCsv && csvRenderer) {
         const Component = csvRenderer;
-        return /* @__PURE__ */ jsx14(Component, { store, path: parsed.path, delimiter: ext === "tsv" ? "	" : ",", usePersistedState });
+        return /* @__PURE__ */ jsx16(Component, { store, path: parsed.path, embedded, delimiter: ext === "tsv" ? "	" : ",", usePersistedState });
       }
       if (JSONL.has(ext) && jsonlRenderer) {
         const Component = jsonlRenderer;
-        return /* @__PURE__ */ jsx14(Component, { store, path: parsed.path, usePersistedState });
+        return /* @__PURE__ */ jsx16(Component, { store, path: parsed.path, embedded, usePersistedState });
       }
-      return /* @__PURE__ */ jsx14(
+      const text = /* @__PURE__ */ jsx16(
         TextViewer,
         {
           store,
@@ -1671,42 +1846,43 @@ function Body(props) {
           usePersistedState
         }
       );
+      return isMd && markdownRenderer ? boxed(text) : text;
     }
     case "zip":
-      return /* @__PURE__ */ jsx14(ZipEntryList, { store, path: parsed.path, routeBase, rootPrefix, markdownRenderer });
+      return boxed(/* @__PURE__ */ jsx16(ZipEntryList, { store, path: parsed.path, routeBase, rootPrefix, markdownRenderer, readmePosition }));
     case "zipEntry":
-      return /* @__PURE__ */ jsx14(ZipEntryPreview, { store, path: parsed.path, entry: parsed.entry, markdownRenderer });
+      return /* @__PURE__ */ jsx16(ZipEntryPreview, { store, path: parsed.path, entry: parsed.entry, markdownRenderer });
     case "tar":
-      return /* @__PURE__ */ jsx14(TarEntryList, { store, path: parsed.path, codec: parsed.codec, routeBase, rootPrefix, markdownRenderer });
+      return boxed(/* @__PURE__ */ jsx16(TarEntryList, { store, path: parsed.path, codec: parsed.codec, routeBase, rootPrefix, markdownRenderer, readmePosition }));
     case "tarEntry":
-      return /* @__PURE__ */ jsx14(TarMember, { store, path: parsed.path, entry: parsed.entry, codec: parsed.codec, render: inner });
+      return /* @__PURE__ */ jsx16(TarMember, { store, path: parsed.path, entry: parsed.entry, codec: parsed.codec, render: inner });
     case "compressed":
-      return /* @__PURE__ */ jsx14(CompressedView, { store, path: parsed.path, codec: parsed.codec, inner: parsed.inner, render: inner });
+      return /* @__PURE__ */ jsx16(CompressedView, { store, path: parsed.path, codec: parsed.codec, inner: parsed.inner, render: inner });
     case "parquet": {
-      if (!parquetRenderer) return /* @__PURE__ */ jsx14(UnsupportedView, { label: "Parquet preview" });
+      if (!parquetRenderer) return /* @__PURE__ */ jsx16(UnsupportedView, { label: "Parquet preview" });
       const Component = parquetRenderer;
-      return /* @__PURE__ */ jsx14(Component, { store, path: parsed.path, usePersistedState, ...parquetOptions });
+      return /* @__PURE__ */ jsx16(Component, { store, path: parsed.path, embedded, usePersistedState, ...parquetOptions });
     }
     case "notebook": {
-      if (!notebookRenderer) return /* @__PURE__ */ jsx14(UnsupportedView, { label: "Notebook preview" });
+      if (!notebookRenderer) return /* @__PURE__ */ jsx16(UnsupportedView, { label: "Notebook preview" });
       const Component = notebookRenderer;
-      return /* @__PURE__ */ jsx14(Component, { store, path: parsed.path, usePersistedState });
+      return boxed(/* @__PURE__ */ jsx16(Component, { store, path: parsed.path, embedded, usePersistedState }));
     }
     case "image":
-      return /* @__PURE__ */ jsx14(MediaViewer, { store, path: parsed.path, kind: "image" });
+      return /* @__PURE__ */ jsx16(MediaViewer, { store, path: parsed.path, kind: "image" });
     case "video":
-      return /* @__PURE__ */ jsx14(MediaViewer, { store, path: parsed.path, kind: "video" });
+      return /* @__PURE__ */ jsx16(MediaViewer, { store, path: parsed.path, kind: "video" });
     case "audio":
-      return /* @__PURE__ */ jsx14(MediaViewer, { store, path: parsed.path, kind: "audio" });
+      return /* @__PURE__ */ jsx16(MediaViewer, { store, path: parsed.path, kind: "audio" });
     case "pdf": {
       if (pdfRenderer) {
         const Component = pdfRenderer;
-        return /* @__PURE__ */ jsx14(Component, { store, path: parsed.path, usePersistedState });
+        return /* @__PURE__ */ jsx16(Component, { store, path: parsed.path, embedded, usePersistedState });
       }
-      return /* @__PURE__ */ jsx14(PdfViewer, { store, path: parsed.path });
+      return /* @__PURE__ */ jsx16(PdfViewer, { store, path: parsed.path });
     }
     case "binary":
-      return /* @__PURE__ */ jsx14(BinaryView, { store, path: parsed.path });
+      return /* @__PURE__ */ jsx16(BinaryView, { store, path: parsed.path });
   }
 }
 function DirView({ treeSource, treemapRenderer: Map2, prefix, routeBase, rootPrefix, rootLabel, usePersistedState, listing }) {
@@ -1717,13 +1893,13 @@ function DirView({ treeSource, treemapRenderer: Map2, prefix, routeBase, rootPre
   const treePath = keyToSplat(prefix, rootPrefix).replace(/\/+$/, "");
   const [hovered, setHovered] = useState12(null);
   const [selected, setSelected] = useState12(null);
-  useEffect11(() => {
+  useEffect12(() => {
     setSelected(null);
     setHovered(null);
   }, [treePath]);
   const baseTrimmed = routeBase.replace(/\/+$/, "");
   const navigateTo = (p) => navigate(`${baseTrimmed}/${p}/`);
-  const map = (height, onHover) => /* @__PURE__ */ jsx14(
+  const map = (height, onHover) => /* @__PURE__ */ jsx16(
     Map2,
     {
       source: treeSource,
@@ -1741,18 +1917,18 @@ function DirView({ treeSource, treemapRenderer: Map2, prefix, routeBase, rootPre
     listing,
     { highlightedPath: hovered, selectedPath: selected, onHoverPath: setHovered }
   ) : listing;
-  return /* @__PURE__ */ jsxs12("div", { children: [
-    /* @__PURE__ */ jsx14(ViewToggle, { view, setView }),
+  return /* @__PURE__ */ jsxs13("div", { children: [
+    /* @__PURE__ */ jsx16(ViewToggle, { view, setView }),
     view === "tree" && map(),
     view === "list" && listing,
-    view === "split" && /* @__PURE__ */ jsxs12("div", { style: { display: "flex", flexDirection: "column", gap: "1em" }, children: [
+    view === "split" && /* @__PURE__ */ jsxs13("div", { style: { display: "flex", flexDirection: "column", gap: "1em" }, children: [
       scrubListing,
       map("45vh", setHovered)
     ] })
   ] });
 }
 function ViewToggle({ view, setView }) {
-  const btn = (v, label, path) => /* @__PURE__ */ jsx14(
+  const btn = (v, label, path) => /* @__PURE__ */ jsx16(
     "button",
     {
       type: "button",
@@ -1770,36 +1946,36 @@ function ViewToggle({ view, setView }) {
         color: "inherit",
         lineHeight: 1
       },
-      children: /* @__PURE__ */ jsx14("svg", { viewBox: "0 0 24 24", width: "1.15em", height: "1.15em", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", children: path })
+      children: /* @__PURE__ */ jsx16("svg", { viewBox: "0 0 24 24", width: "1.15em", height: "1.15em", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", children: path })
     }
   );
-  return /* @__PURE__ */ jsxs12("div", { style: { display: "inline-flex", gap: 0, marginBottom: "0.5em" }, role: "group", "aria-label": "View", children: [
-    btn("list", "List view", /* @__PURE__ */ jsxs12(Fragment8, { children: [
-      /* @__PURE__ */ jsx14("path", { d: "M8 6h13" }),
-      /* @__PURE__ */ jsx14("path", { d: "M8 12h13" }),
-      /* @__PURE__ */ jsx14("path", { d: "M8 18h13" }),
-      /* @__PURE__ */ jsx14("path", { d: "M3 6h.01" }),
-      /* @__PURE__ */ jsx14("path", { d: "M3 12h.01" }),
-      /* @__PURE__ */ jsx14("path", { d: "M3 18h.01" })
+  return /* @__PURE__ */ jsxs13("div", { style: { display: "inline-flex", gap: 0, marginBottom: "0.5em" }, role: "group", "aria-label": "View", children: [
+    btn("list", "List view", /* @__PURE__ */ jsxs13(Fragment10, { children: [
+      /* @__PURE__ */ jsx16("path", { d: "M8 6h13" }),
+      /* @__PURE__ */ jsx16("path", { d: "M8 12h13" }),
+      /* @__PURE__ */ jsx16("path", { d: "M8 18h13" }),
+      /* @__PURE__ */ jsx16("path", { d: "M3 6h.01" }),
+      /* @__PURE__ */ jsx16("path", { d: "M3 12h.01" }),
+      /* @__PURE__ */ jsx16("path", { d: "M3 18h.01" })
     ] })),
-    btn("tree", "Treemap view", /* @__PURE__ */ jsxs12(Fragment8, { children: [
-      /* @__PURE__ */ jsx14("rect", { x: "3", y: "3", width: "8", height: "8", rx: "1" }),
-      /* @__PURE__ */ jsx14("rect", { x: "13", y: "3", width: "8", height: "5", rx: "1" }),
-      /* @__PURE__ */ jsx14("rect", { x: "13", y: "10", width: "8", height: "11", rx: "1" }),
-      /* @__PURE__ */ jsx14("rect", { x: "3", y: "13", width: "8", height: "8", rx: "1" })
+    btn("tree", "Treemap view", /* @__PURE__ */ jsxs13(Fragment10, { children: [
+      /* @__PURE__ */ jsx16("rect", { x: "3", y: "3", width: "8", height: "8", rx: "1" }),
+      /* @__PURE__ */ jsx16("rect", { x: "13", y: "3", width: "8", height: "5", rx: "1" }),
+      /* @__PURE__ */ jsx16("rect", { x: "13", y: "10", width: "8", height: "11", rx: "1" }),
+      /* @__PURE__ */ jsx16("rect", { x: "3", y: "13", width: "8", height: "8", rx: "1" })
     ] })),
-    btn("split", "Split view (list + map)", /* @__PURE__ */ jsxs12(Fragment8, { children: [
-      /* @__PURE__ */ jsx14("path", { d: "M4 6h16" }),
-      /* @__PURE__ */ jsx14("path", { d: "M4 9h16" }),
-      /* @__PURE__ */ jsx14("rect", { x: "4", y: "13", width: "7", height: "7", rx: "1" }),
-      /* @__PURE__ */ jsx14("rect", { x: "13", y: "13", width: "7", height: "7", rx: "1" })
+    btn("split", "Split view (list + map)", /* @__PURE__ */ jsxs13(Fragment10, { children: [
+      /* @__PURE__ */ jsx16("path", { d: "M4 6h16" }),
+      /* @__PURE__ */ jsx16("path", { d: "M4 9h16" }),
+      /* @__PURE__ */ jsx16("rect", { x: "4", y: "13", width: "7", height: "7", rx: "1" }),
+      /* @__PURE__ */ jsx16("rect", { x: "13", y: "13", width: "7", height: "7", rx: "1" })
     ] }))
   ] });
 }
 function useDownloadHref(store, path) {
   const syncHref = path != null && typeof store.getUrl === "function" ? store.getUrl(path) : null;
   const [asyncHref, setAsyncHref] = useState12(null);
-  useEffect11(() => {
+  useEffect12(() => {
     if (path == null || typeof store.getDownloadUrl !== "function") {
       setAsyncHref(null);
       return;
@@ -1823,7 +1999,7 @@ function useDownloadHref(store, path) {
   return syncHref;
 }
 function DownloadIcon({ href, name }) {
-  return /* @__PURE__ */ jsx14(
+  return /* @__PURE__ */ jsx16(
     "a",
     {
       href,
@@ -1831,7 +2007,7 @@ function DownloadIcon({ href, name }) {
       title: `Download ${name}`,
       "aria-label": `Download ${name}`,
       style: { textDecoration: "none", display: "inline-block", lineHeight: 1, verticalAlign: "middle" },
-      children: /* @__PURE__ */ jsxs12(
+      children: /* @__PURE__ */ jsxs13(
         "svg",
         {
           viewBox: "0 0 24 24",
@@ -1844,9 +2020,9 @@ function DownloadIcon({ href, name }) {
           strokeLinejoin: "round",
           "aria-hidden": "true",
           children: [
-            /* @__PURE__ */ jsx14("path", { d: "M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5" }),
-            /* @__PURE__ */ jsx14("path", { d: "M16.5 12 12 16.5 7.5 12" }),
-            /* @__PURE__ */ jsx14("path", { d: "M12 3v13.5" })
+            /* @__PURE__ */ jsx16("path", { d: "M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5" }),
+            /* @__PURE__ */ jsx16("path", { d: "M16.5 12 12 16.5 7.5 12" }),
+            /* @__PURE__ */ jsx16("path", { d: "M12 3v13.5" })
           ]
         }
       )
@@ -1854,7 +2030,7 @@ function DownloadIcon({ href, name }) {
   );
 }
 function UnsupportedView({ label }) {
-  return /* @__PURE__ */ jsxs12("div", { style: { opacity: 0.7 }, children: [
+  return /* @__PURE__ */ jsxs13("div", { style: { opacity: 0.7 }, children: [
     label,
     " not yet supported in this version."
   ] });
@@ -1900,6 +2076,9 @@ async function asyncBufferFromStore(store, path) {
     const head = await store.get(path, { offset: 0, length: 1 });
     byteLength = head.totalSize ?? head.bytes.byteLength;
   }
+  return bufferOfSize(store, path, byteLength);
+}
+function bufferOfSize(store, path, byteLength) {
   return {
     byteLength,
     async slice(start, end) {

@@ -23,6 +23,7 @@ __export(table_exports, {
   ELIDE_DEFAULTS: () => ELIDE_DEFAULTS,
   MIDDLE_TAIL: () => MIDDLE_TAIL,
   NUMERIC_ALIGN: () => NUMERIC_ALIGN,
+  PREVIEW_ROWS: () => PREVIEW_ROWS,
   TD_STYLE: () => TD_STYLE,
   TH_STYLE: () => TH_STYLE,
   applyElide: () => applyElide,
@@ -52,6 +53,7 @@ function repeatsAbove(ctx) {
   const above = ctx.at(-1);
   return above !== void 0 && Object.is(ctx.value, above[ctx.column.name]);
 }
+var PREVIEW_ROWS = 20;
 var MIDDLE_TAIL = 12;
 var ELLIPSIS_END = () => "end";
 function normalizeEllipsis(e) {
@@ -150,6 +152,7 @@ function resolveColStyles(columns, path, opts, isNumeric, el = ELIDE_DEFAULTS) {
   ELIDE_DEFAULTS,
   MIDDLE_TAIL,
   NUMERIC_ALIGN,
+  PREVIEW_ROWS,
   TD_STYLE,
   TH_STYLE,
   applyElide,

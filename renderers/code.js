@@ -16,6 +16,11 @@ import sql from "highlight.js/lib/languages/sql";
 import typescript from "highlight.js/lib/languages/typescript";
 import xml from "highlight.js/lib/languages/xml";
 import yaml from "highlight.js/lib/languages/yaml";
+
+// src/react/viewerHeight.ts
+var viewerHeight = (otherwise) => `var(--ft-viewer-height, ${otherwise})`;
+
+// src/renderers/code.tsx
 import "highlight.js/styles/github-dark.css";
 import { jsx } from "react/jsx-runtime";
 hljs.registerLanguage("bash", bash);
@@ -44,7 +49,7 @@ function renderCode(source, lang) {
     padding: "0.6em 0.8em",
     borderRadius: 4,
     overflow: "auto",
-    maxHeight: "80vh",
+    maxHeight: viewerHeight("80vh"),
     fontSize: "0.85em",
     fontFamily: "ui-monospace, monospace",
     margin: 0
