@@ -5,11 +5,23 @@ import { useCallback, useEffect, useMemo, useRef, useState as useState2 } from "
 import { useState } from "react";
 var defaultUseState = (_key, defaultValue) => useState(defaultValue);
 
+// src/react/tooltip.tsx
+import { cloneElement, createContext, useContext } from "react";
+import { jsx } from "react/jsx-runtime";
+var KEY = /* @__PURE__ */ Symbol.for("@rdub/file-tree/TooltipContext");
+var registry = globalThis;
+var TooltipContext = registry[KEY] ??= createContext(void 0);
+function Tip({ content, children }) {
+  const Tooltip = useContext(TooltipContext);
+  if (!content) return children;
+  return Tooltip ? /* @__PURE__ */ jsx(Tooltip, { content, children }) : cloneElement(children, { title: content });
+}
+
 // src/react/viewerHeight.ts
 var viewerHeight = (otherwise) => `var(--ft-viewer-height, ${otherwise})`;
 
 // src/renderers/json.tsx
-import { Fragment, jsx, jsxs } from "react/jsx-runtime";
+import { Fragment, jsx as jsx2, jsxs } from "react/jsx-runtime";
 var COLORS = {
   key: "rgb(180, 200, 240)",
   string: "rgb(220, 180, 130)",
@@ -24,7 +36,7 @@ var FONT = "ui-monospace, monospace";
 var INDENT = "1.4em";
 function makeJsonTreeRenderer({ renderValue, renderKey, initialOpenDepth = 1, parse, label = "JSON", jqDebounceMs = 300, runJq = defaultRunJq } = {}) {
   return function renderJson(source, usePersistedState) {
-    return /* @__PURE__ */ jsx(
+    return /* @__PURE__ */ jsx2(
       JsonViewer,
       {
         source,
@@ -127,7 +139,7 @@ function JsonViewer({ source, usePersistedState, renderValue, renderKey, initial
         parseError,
         " \u2014 showing raw text:"
       ] }),
-      /* @__PURE__ */ jsx(RawPre, { children: source })
+      /* @__PURE__ */ jsx2(RawPre, { children: source })
     ] });
   }
   function copyPath(path) {
@@ -140,7 +152,7 @@ function JsonViewer({ source, usePersistedState, renderValue, renderKey, initial
   }
   return /* @__PURE__ */ jsxs("div", { style: { fontFamily: FONT, fontSize: "0.85em" }, children: [
     /* @__PURE__ */ jsxs("div", { style: { display: "flex", alignItems: "center", gap: "0.5em", marginBottom: "0.5em", flexWrap: "wrap" }, children: [
-      /* @__PURE__ */ jsx(
+      /* @__PURE__ */ jsx2(
         "input",
         {
           type: "search",
@@ -150,7 +162,7 @@ function JsonViewer({ source, usePersistedState, renderValue, renderKey, initial
           style: inputStyle
         }
       ),
-      /* @__PURE__ */ jsx(
+      /* @__PURE__ */ jsx2(
         "input",
         {
           type: "text",
@@ -162,44 +174,41 @@ function JsonViewer({ source, usePersistedState, renderValue, renderKey, initial
         }
       ),
       /* @__PURE__ */ jsxs("span", { style: { display: "inline-flex", alignItems: "center", gap: "0.25em" }, children: [
-        /* @__PURE__ */ jsx("span", { style: { opacity: 0.6, fontSize: "0.85em" }, children: "depth" }),
-        [0, 1, 2, 3].map((d) => /* @__PURE__ */ jsx(
+        /* @__PURE__ */ jsx2("span", { style: { opacity: 0.6, fontSize: "0.85em" }, children: "depth" }),
+        [0, 1, 2, 3].map((d) => /* @__PURE__ */ jsx2(Tip, { content: d === 0 ? "Collapse all" : `Expand to depth ${d}`, children: /* @__PURE__ */ jsx2(
           "button",
           {
             onClick: () => {
               setForceDepth(d);
               setExpandVersion((v) => v + 1);
             },
-            title: d === 0 ? "Collapse all" : `Expand to depth ${d}`,
             style: btnStyle,
             children: d
-          },
-          d
-        )),
-        /* @__PURE__ */ jsx(
+          }
+        ) }, d)),
+        /* @__PURE__ */ jsx2(Tip, { content: "Expand all", children: /* @__PURE__ */ jsx2(
           "button",
           {
             onClick: () => {
               setForceDepth(EXPAND_ALL);
               setExpandVersion((v) => v + 1);
             },
-            title: "Expand all",
             style: btnStyle,
             children: "all"
           }
-        )
+        ) })
       ] }),
       copyToast !== null && /* @__PURE__ */ jsxs("span", { style: { opacity: 0.7, fontSize: "0.85em" }, children: [
         "copied ",
-        /* @__PURE__ */ jsx("code", { children: copyToast })
+        /* @__PURE__ */ jsx2("code", { children: copyToast })
       ] })
     ] }),
-    jqLoading && /* @__PURE__ */ jsx("div", { style: { opacity: 0.6, marginBottom: "0.4em" }, children: "running jq\u2026" }),
+    jqLoading && /* @__PURE__ */ jsx2("div", { style: { opacity: 0.6, marginBottom: "0.4em" }, children: "running jq\u2026" }),
     jqError && /* @__PURE__ */ jsxs("div", { style: { color: "salmon", fontSize: "0.85em", marginBottom: "0.4em" }, children: [
       "jq error: ",
       jqError
     ] }),
-    /* @__PURE__ */ jsx("div", { className: "rdub-file-tree-json-tree", style: { overflowX: "auto", maxHeight: viewerHeight("80vh") }, children: /* @__PURE__ */ jsx(
+    /* @__PURE__ */ jsx2("div", { className: "rdub-file-tree-json-tree", style: { overflowX: "auto", maxHeight: viewerHeight("80vh") }, children: /* @__PURE__ */ jsx2(
       Node,
       {
         value,
@@ -238,7 +247,7 @@ var btnStyle = {
   cursor: "pointer"
 };
 function RawPre({ children }) {
-  return /* @__PURE__ */ jsx("pre", { style: {
+  return /* @__PURE__ */ jsx2("pre", { style: {
     background: "rgba(127,127,127,0.08)",
     padding: "0.6em 0.8em",
     borderRadius: 4,
@@ -250,70 +259,70 @@ function RawPre({ children }) {
   }, children });
 }
 function scalarNode(value, q) {
-  if (value === null) return /* @__PURE__ */ jsx("span", { style: { color: COLORS.null }, children: "null" });
-  if (typeof value === "string") return /* @__PURE__ */ jsx(HighlightedString, { value, q });
-  if (typeof value === "number") return /* @__PURE__ */ jsx("span", { style: { color: COLORS.number }, children: value });
-  if (typeof value === "boolean") return /* @__PURE__ */ jsx("span", { style: { color: COLORS.bool }, children: String(value) });
+  if (value === null) return /* @__PURE__ */ jsx2("span", { style: { color: COLORS.null }, children: "null" });
+  if (typeof value === "string") return /* @__PURE__ */ jsx2(HighlightedString, { value, q });
+  if (typeof value === "number") return /* @__PURE__ */ jsx2("span", { style: { color: COLORS.number }, children: value });
+  if (typeof value === "boolean") return /* @__PURE__ */ jsx2("span", { style: { color: COLORS.bool }, children: String(value) });
   return null;
 }
 function Node({ value, path, depth, initialOpenDepth, keyName, q, matches, forceDepth, forceOpenVersion, copyPath, renderValue, renderKey, root }) {
   const scalar = scalarNode(value, q);
   if (scalar !== null) {
-    if (!renderValue) return /* @__PURE__ */ jsx(Fragment, { children: scalar });
-    return /* @__PURE__ */ jsx(Fragment, { children: renderValue({ value, path, key: keyName, defaultNode: scalar }) });
+    if (!renderValue) return /* @__PURE__ */ jsx2(Fragment, { children: scalar });
+    return /* @__PURE__ */ jsx2(Fragment, { children: renderValue({ value, path, key: keyName, defaultNode: scalar }) });
   }
   const rest = { path, depth, initialOpenDepth, q, matches, forceDepth, forceOpenVersion, copyPath, renderValue, renderKey, root, initialOpen: depth < initialOpenDepth };
   if (Array.isArray(value)) {
-    return /* @__PURE__ */ jsx(ArrayNode, { value, ...rest });
+    return /* @__PURE__ */ jsx2(ArrayNode, { value, ...rest });
   }
   if (typeof value === "object") {
-    return /* @__PURE__ */ jsx(ObjectNode, { value, ...rest });
+    return /* @__PURE__ */ jsx2(ObjectNode, { value, ...rest });
   }
-  return /* @__PURE__ */ jsx("span", { children: String(value) });
+  return /* @__PURE__ */ jsx2("span", { children: String(value) });
 }
 function ArrayNode({ value, path, depth, initialOpenDepth, q, matches, forceDepth, forceOpenVersion, initialOpen, copyPath, renderValue, renderKey, root }) {
   const matchedHere = matches?.has(path) ?? false;
   const [open, setOpen] = useOpenState(initialOpen, forceDepth === null ? null : depth < forceDepth, forceOpenVersion, matchedHere);
-  if (value.length === 0) return /* @__PURE__ */ jsx("span", { style: { color: COLORS.punct }, children: "[]" });
+  if (value.length === 0) return /* @__PURE__ */ jsx2("span", { style: { color: COLORS.punct }, children: "[]" });
   return /* @__PURE__ */ jsxs("span", { children: [
-    /* @__PURE__ */ jsx(Toggle, { open, onClick: () => setOpen((o) => !o) }),
-    /* @__PURE__ */ jsx("span", { style: { color: COLORS.punct }, children: "[" }),
-    open ? /* @__PURE__ */ jsx("div", { style: { marginLeft: INDENT }, children: value.map((v, i) => {
+    /* @__PURE__ */ jsx2(Toggle, { open, onClick: () => setOpen((o) => !o) }),
+    /* @__PURE__ */ jsx2("span", { style: { color: COLORS.punct }, children: "[" }),
+    open ? /* @__PURE__ */ jsx2("div", { style: { marginLeft: INDENT }, children: value.map((v, i) => {
       const childPath = `${path}[${i}]`;
       return /* @__PURE__ */ jsxs("div", { children: [
-        /* @__PURE__ */ jsx(Node, { value: v, path: childPath, depth: depth + 1, initialOpenDepth, q, matches, forceDepth, forceOpenVersion, copyPath, renderValue, renderKey, root }),
-        i < value.length - 1 && /* @__PURE__ */ jsx("span", { style: { color: COLORS.punct }, children: "," })
+        /* @__PURE__ */ jsx2(Node, { value: v, path: childPath, depth: depth + 1, initialOpenDepth, q, matches, forceDepth, forceOpenVersion, copyPath, renderValue, renderKey, root }),
+        i < value.length - 1 && /* @__PURE__ */ jsx2("span", { style: { color: COLORS.punct }, children: "," })
       ] }, i);
     }) }) : /* @__PURE__ */ jsxs("span", { style: { color: COLORS.punct, opacity: 0.7 }, children: [
       " ",
       value.length,
       " items "
     ] }),
-    /* @__PURE__ */ jsx("span", { style: { color: COLORS.punct }, children: "]" })
+    /* @__PURE__ */ jsx2("span", { style: { color: COLORS.punct }, children: "]" })
   ] });
 }
 function ObjectNode({ value, path, depth, initialOpenDepth, q, matches, forceDepth, forceOpenVersion, initialOpen, copyPath, renderValue, renderKey, root }) {
   const matchedHere = matches?.has(path) ?? false;
   const [open, setOpen] = useOpenState(initialOpen, forceDepth === null ? null : depth < forceDepth, forceOpenVersion, matchedHere);
   const keys = Object.keys(value);
-  if (keys.length === 0) return /* @__PURE__ */ jsx("span", { style: { color: COLORS.punct }, children: "{}" });
+  if (keys.length === 0) return /* @__PURE__ */ jsx2("span", { style: { color: COLORS.punct }, children: "{}" });
   return /* @__PURE__ */ jsxs("span", { children: [
-    /* @__PURE__ */ jsx(Toggle, { open, onClick: () => setOpen((o) => !o) }),
-    /* @__PURE__ */ jsx("span", { style: { color: COLORS.punct }, children: "{" }),
-    open ? /* @__PURE__ */ jsx("div", { style: { marginLeft: INDENT }, children: keys.map((k, i) => {
+    /* @__PURE__ */ jsx2(Toggle, { open, onClick: () => setOpen((o) => !o) }),
+    /* @__PURE__ */ jsx2("span", { style: { color: COLORS.punct }, children: "{" }),
+    open ? /* @__PURE__ */ jsx2("div", { style: { marginLeft: INDENT }, children: keys.map((k, i) => {
       const childPath = `${path}${jqKeySegment(k)}`;
       return /* @__PURE__ */ jsxs("div", { children: [
-        renderKey ? renderKey({ key: k, path: childPath, root, defaultNode: /* @__PURE__ */ jsx(KeyLabel, { keyName: k, q, path: childPath, copyPath }) }) : /* @__PURE__ */ jsx(KeyLabel, { keyName: k, q, path: childPath, copyPath }),
-        /* @__PURE__ */ jsx("span", { style: { color: COLORS.punct }, children: ": " }),
-        /* @__PURE__ */ jsx(Node, { value: value[k], path: childPath, depth: depth + 1, initialOpenDepth, keyName: k, q, matches, forceDepth, forceOpenVersion, copyPath, renderValue, renderKey, root }),
-        i < keys.length - 1 && /* @__PURE__ */ jsx("span", { style: { color: COLORS.punct }, children: "," })
+        renderKey ? renderKey({ key: k, path: childPath, root, defaultNode: /* @__PURE__ */ jsx2(KeyLabel, { keyName: k, q, path: childPath, copyPath }) }) : /* @__PURE__ */ jsx2(KeyLabel, { keyName: k, q, path: childPath, copyPath }),
+        /* @__PURE__ */ jsx2("span", { style: { color: COLORS.punct }, children: ": " }),
+        /* @__PURE__ */ jsx2(Node, { value: value[k], path: childPath, depth: depth + 1, initialOpenDepth, keyName: k, q, matches, forceDepth, forceOpenVersion, copyPath, renderValue, renderKey, root }),
+        i < keys.length - 1 && /* @__PURE__ */ jsx2("span", { style: { color: COLORS.punct }, children: "," })
       ] }, k);
     }) }) : /* @__PURE__ */ jsxs("span", { style: { color: COLORS.punct, opacity: 0.7 }, children: [
       " ",
       keys.length,
       " keys "
     ] }),
-    /* @__PURE__ */ jsx("span", { style: { color: COLORS.punct }, children: "}" })
+    /* @__PURE__ */ jsx2("span", { style: { color: COLORS.punct }, children: "}" })
   ] });
 }
 var EXPAND_ALL = 99;
@@ -349,29 +358,28 @@ function useOpenState(initialOpen, forceOpen, forceOpenVersion, matchedHere) {
   return [open, setOpen];
 }
 function KeyLabel({ keyName, q, path, copyPath }) {
-  return /* @__PURE__ */ jsxs(
+  return /* @__PURE__ */ jsx2(Tip, { content: `copy ${path || "."}`, children: /* @__PURE__ */ jsxs(
     "span",
     {
       onClick: () => copyPath(path),
-      title: `copy ${path || "."}`,
       style: { color: COLORS.key, cursor: "pointer" },
       children: [
         '"',
-        /* @__PURE__ */ jsx(HighlightedText, { text: keyName, q }),
+        /* @__PURE__ */ jsx2(HighlightedText, { text: keyName, q }),
         '"'
       ]
     }
-  );
+  ) });
 }
 function HighlightedString({ value, q }) {
   return /* @__PURE__ */ jsxs("span", { style: { color: COLORS.string }, children: [
     '"',
-    /* @__PURE__ */ jsx(HighlightedText, { text: value, q }),
+    /* @__PURE__ */ jsx2(HighlightedText, { text: value, q }),
     '"'
   ] });
 }
 function HighlightedText({ text, q }) {
-  if (!q) return /* @__PURE__ */ jsx(Fragment, { children: text });
+  if (!q) return /* @__PURE__ */ jsx2(Fragment, { children: text });
   const lower = text.toLowerCase();
   const needle = q.toLowerCase();
   const parts = [];
@@ -383,13 +391,13 @@ function HighlightedText({ text, q }) {
       break;
     }
     if (found > i) parts.push(text.slice(i, found));
-    parts.push(/* @__PURE__ */ jsx("mark", { style: { background: COLORS.match, color: "inherit", padding: 0 }, children: text.slice(found, found + needle.length) }, found));
+    parts.push(/* @__PURE__ */ jsx2("mark", { style: { background: COLORS.match, color: "inherit", padding: 0 }, children: text.slice(found, found + needle.length) }, found));
     i = found + needle.length;
   }
-  return /* @__PURE__ */ jsx(Fragment, { children: parts });
+  return /* @__PURE__ */ jsx2(Fragment, { children: parts });
 }
 function Toggle({ open, onClick }) {
-  return /* @__PURE__ */ jsx(
+  return /* @__PURE__ */ jsx2(
     "button",
     {
       onClick,

@@ -5,8 +5,20 @@ import { useCallback, useEffect, useMemo, useRef, useState as useState2 } from "
 import { useState } from "react";
 var defaultUseState = (_key, defaultValue) => useState(defaultValue);
 
+// src/react/tooltip.tsx
+import { cloneElement, createContext, useContext } from "react";
+import { jsx } from "react/jsx-runtime";
+var KEY = /* @__PURE__ */ Symbol.for("@rdub/file-tree/TooltipContext");
+var registry = globalThis;
+var TooltipContext = registry[KEY] ??= createContext(void 0);
+function Tip({ content, children }) {
+  const Tooltip = useContext(TooltipContext);
+  if (!content) return children;
+  return Tooltip ? /* @__PURE__ */ jsx(Tooltip, { content, children }) : cloneElement(children, { title: content });
+}
+
 // src/renderers/tableControls.tsx
-import { jsx, jsxs } from "react/jsx-runtime";
+import { jsx as jsx2, jsxs } from "react/jsx-runtime";
 var BTN = {
   font: "inherit",
   fontSize: "0.85em",
@@ -47,22 +59,12 @@ function ColumnPicker({ columns, vis }) {
     // item of that line, so it paints in the line's place in the root
     // stacking order, which is before the table.
     /* @__PURE__ */ jsxs("span", { style: { position: "relative", display: "inline-block" }, children: [
-      /* @__PURE__ */ jsxs(
-        "button",
-        {
-          type: "button",
-          onClick: () => setOpen((o) => !o),
-          style: BTN,
-          "aria-expanded": open,
-          title: "Show or hide columns",
-          children: [
-            "columns ",
-            visible.length,
-            "/",
-            columns.length
-          ]
-        }
-      ),
+      /* @__PURE__ */ jsx2(Tip, { content: "Show or hide columns", children: /* @__PURE__ */ jsxs("button", { type: "button", onClick: () => setOpen((o) => !o), style: BTN, "aria-expanded": open, children: [
+        "columns ",
+        visible.length,
+        "/",
+        columns.length
+      ] }) }),
       open && /* @__PURE__ */ jsxs(
         "span",
         {
@@ -84,7 +86,7 @@ function ColumnPicker({ columns, vis }) {
           },
           children: [
             columns.map((c) => /* @__PURE__ */ jsxs("label", { style: { display: "block", cursor: "pointer", fontSize: "0.9em" }, children: [
-              /* @__PURE__ */ jsx(
+              /* @__PURE__ */ jsx2(
                 "input",
                 {
                   type: "checkbox",
@@ -95,7 +97,7 @@ function ColumnPicker({ columns, vis }) {
               " ",
               c.name
             ] }, c.name)),
-            hidden.size > 0 && /* @__PURE__ */ jsx("button", { type: "button", onClick: showAll, style: { ...BTN, marginTop: "0.4em" }, children: "show all" })
+            hidden.size > 0 && /* @__PURE__ */ jsx2("button", { type: "button", onClick: showAll, style: { ...BTN, marginTop: "0.4em" }, children: "show all" })
           ]
         }
       )
@@ -116,7 +118,7 @@ function filterRows(rows, q, columns) {
 }
 function FilterInput({ value, onChange, count, placeholder = "filter" }) {
   return /* @__PURE__ */ jsxs("span", { style: { display: "inline-flex", alignItems: "center", gap: "0.4em" }, children: [
-    /* @__PURE__ */ jsx(
+    /* @__PURE__ */ jsx2(
       "input",
       {
         type: "search",

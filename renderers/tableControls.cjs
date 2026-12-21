@@ -30,14 +30,26 @@ __export(tableControls_exports, {
   useStableCallback: () => useStableCallback
 });
 module.exports = __toCommonJS(tableControls_exports);
-var import_react2 = require("react");
+var import_react3 = require("react");
 
 // src/react/persistedState.ts
 var import_react = require("react");
 var defaultUseState = (_key, defaultValue) => (0, import_react.useState)(defaultValue);
 
-// src/renderers/tableControls.tsx
+// src/react/tooltip.tsx
+var import_react2 = require("react");
 var import_jsx_runtime = require("react/jsx-runtime");
+var KEY = /* @__PURE__ */ Symbol.for("@rdub/file-tree/TooltipContext");
+var registry = globalThis;
+var TooltipContext = registry[KEY] ??= (0, import_react2.createContext)(void 0);
+function Tip({ content, children }) {
+  const Tooltip = (0, import_react2.useContext)(TooltipContext);
+  if (!content) return children;
+  return Tooltip ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Tooltip, { content, children }) : (0, import_react2.cloneElement)(children, { title: content });
+}
+
+// src/renderers/tableControls.tsx
+var import_jsx_runtime2 = require("react/jsx-runtime");
 var BTN = {
   font: "inherit",
   fontSize: "0.85em",
@@ -52,24 +64,24 @@ var BTN = {
 function useColumnVisibility(columns, usePersistedState, initialHidden = []) {
   const use = usePersistedState ?? defaultUseState;
   const [raw, setRaw] = use("hide", initialHidden.join(","));
-  const hidden = (0, import_react2.useMemo)(
+  const hidden = (0, import_react3.useMemo)(
     () => new Set(raw.split(",").map((s) => s.trim()).filter(Boolean)),
     [raw]
   );
-  const toggle = (0, import_react2.useCallback)((name) => {
+  const toggle = (0, import_react3.useCallback)((name) => {
     const next = new Set(hidden);
     next.delete(name) || next.add(name);
     setRaw([...next].join(","));
   }, [hidden, setRaw]);
-  const showAll = (0, import_react2.useCallback)(() => setRaw(""), [setRaw]);
-  const visible = (0, import_react2.useMemo)(
+  const showAll = (0, import_react3.useCallback)(() => setRaw(""), [setRaw]);
+  const visible = (0, import_react3.useMemo)(
     () => columns.map((c) => c.name).filter((n) => !hidden.has(n)),
     [columns, hidden]
   );
   return { visible, toggle, showAll, hidden };
 }
 function ColumnPicker({ columns, vis }) {
-  const [open, setOpen] = (0, import_react2.useState)(false);
+  const [open, setOpen] = (0, import_react3.useState)(false);
   const { visible, toggle, showAll, hidden } = vis;
   return (
     // Note the *host* has to be positioned with a z-index for the panel
@@ -77,24 +89,14 @@ function ColumnPicker({ columns, vis }) {
     // `csv.tsx`. A z-index here can't do it alone: this span is a flex
     // item of that line, so it paints in the line's place in the root
     // stacking order, which is before the table.
-    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { style: { position: "relative", display: "inline-block" }, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(
-        "button",
-        {
-          type: "button",
-          onClick: () => setOpen((o) => !o),
-          style: BTN,
-          "aria-expanded": open,
-          title: "Show or hide columns",
-          children: [
-            "columns ",
-            visible.length,
-            "/",
-            columns.length
-          ]
-        }
-      ),
-      open && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { style: { position: "relative", display: "inline-block" }, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Tip, { content: "Show or hide columns", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("button", { type: "button", onClick: () => setOpen((o) => !o), style: BTN, "aria-expanded": open, children: [
+        "columns ",
+        visible.length,
+        "/",
+        columns.length
+      ] }) }),
+      open && /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
         "span",
         {
           role: "group",
@@ -114,8 +116,8 @@ function ColumnPicker({ columns, vis }) {
             display: "block"
           },
           children: [
-            columns.map((c) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", { style: { display: "block", cursor: "pointer", fontSize: "0.9em" }, children: [
-              /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+            columns.map((c) => /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("label", { style: { display: "block", cursor: "pointer", fontSize: "0.9em" }, children: [
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
                 "input",
                 {
                   type: "checkbox",
@@ -126,7 +128,7 @@ function ColumnPicker({ columns, vis }) {
               " ",
               c.name
             ] }, c.name)),
-            hidden.size > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", onClick: showAll, style: { ...BTN, marginTop: "0.4em" }, children: "show all" })
+            hidden.size > 0 && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { type: "button", onClick: showAll, style: { ...BTN, marginTop: "0.4em" }, children: "show all" })
           ]
         }
       )
@@ -146,8 +148,8 @@ function filterRows(rows, q, columns) {
   }));
 }
 function FilterInput({ value, onChange, count, placeholder = "filter" }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { style: { display: "inline-flex", alignItems: "center", gap: "0.4em" }, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { style: { display: "inline-flex", alignItems: "center", gap: "0.4em" }, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
       "input",
       {
         type: "search",
@@ -167,7 +169,7 @@ function FilterInput({ value, onChange, count, placeholder = "filter" }) {
         }
       }
     ),
-    value.trim() !== "" && count && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { style: { opacity: 0.7 }, children: [
+    value.trim() !== "" && count && /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { style: { opacity: 0.7 }, children: [
       count.shown.toLocaleString(),
       " / ",
       count.total.toLocaleString()
@@ -175,13 +177,13 @@ function FilterInput({ value, onChange, count, placeholder = "filter" }) {
   ] });
 }
 function useStableCallback(fn) {
-  const ref = (0, import_react2.useRef)(fn);
+  const ref = (0, import_react3.useRef)(fn);
   ref.current = fn;
-  return (0, import_react2.useCallback)((...args) => ref.current?.(...args), []);
+  return (0, import_react3.useCallback)((...args) => ref.current?.(...args), []);
 }
 function usePageNotify(onPage, ctxRef, deps) {
   const notify = useStableCallback(onPage);
-  (0, import_react2.useEffect)(() => {
+  (0, import_react3.useEffect)(() => {
     notify(ctxRef.current);
   }, deps);
 }

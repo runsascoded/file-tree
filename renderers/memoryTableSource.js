@@ -20,7 +20,16 @@ function compareValues(a, b) {
 
 // src/renderers/tableControls.tsx
 import { useCallback as useCallback2, useEffect, useMemo as useMemo2, useRef, useState as useState2 } from "react";
-import { jsx, jsxs } from "react/jsx-runtime";
+
+// src/react/tooltip.tsx
+import { cloneElement, createContext, useContext } from "react";
+import { jsx } from "react/jsx-runtime";
+var KEY = /* @__PURE__ */ Symbol.for("@rdub/file-tree/TooltipContext");
+var registry = globalThis;
+var TooltipContext = registry[KEY] ??= createContext(void 0);
+
+// src/renderers/tableControls.tsx
+import { jsx as jsx2, jsxs } from "react/jsx-runtime";
 function filterRows(rows, q, columns) {
   const needle = q.trim().toLowerCase();
   if (!rows || !needle) return rows;

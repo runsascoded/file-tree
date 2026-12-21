@@ -149,8 +149,20 @@ import { useCallback, useEffect as useEffect2, useMemo, useRef, useState as useS
 import { useState as useState2 } from "react";
 var defaultUseState = (_key, defaultValue) => useState2(defaultValue);
 
+// src/react/tooltip.tsx
+import { cloneElement, createContext, useContext } from "react";
+import { jsx } from "react/jsx-runtime";
+var KEY = /* @__PURE__ */ Symbol.for("@rdub/file-tree/TooltipContext");
+var registry = globalThis;
+var TooltipContext = registry[KEY] ??= createContext(void 0);
+function Tip({ content, children }) {
+  const Tooltip = useContext(TooltipContext);
+  if (!content) return children;
+  return Tooltip ? /* @__PURE__ */ jsx(Tooltip, { content, children }) : cloneElement(children, { title: content });
+}
+
 // src/renderers/tableControls.tsx
-import { jsx, jsxs } from "react/jsx-runtime";
+import { jsx as jsx2, jsxs } from "react/jsx-runtime";
 var BTN = {
   font: "inherit",
   fontSize: "0.85em",
@@ -191,22 +203,12 @@ function ColumnPicker({ columns, vis }) {
     // item of that line, so it paints in the line's place in the root
     // stacking order, which is before the table.
     /* @__PURE__ */ jsxs("span", { style: { position: "relative", display: "inline-block" }, children: [
-      /* @__PURE__ */ jsxs(
-        "button",
-        {
-          type: "button",
-          onClick: () => setOpen((o) => !o),
-          style: BTN,
-          "aria-expanded": open,
-          title: "Show or hide columns",
-          children: [
-            "columns ",
-            visible.length,
-            "/",
-            columns.length
-          ]
-        }
-      ),
+      /* @__PURE__ */ jsx2(Tip, { content: "Show or hide columns", children: /* @__PURE__ */ jsxs("button", { type: "button", onClick: () => setOpen((o) => !o), style: BTN, "aria-expanded": open, children: [
+        "columns ",
+        visible.length,
+        "/",
+        columns.length
+      ] }) }),
       open && /* @__PURE__ */ jsxs(
         "span",
         {
@@ -228,7 +230,7 @@ function ColumnPicker({ columns, vis }) {
           },
           children: [
             columns.map((c) => /* @__PURE__ */ jsxs("label", { style: { display: "block", cursor: "pointer", fontSize: "0.9em" }, children: [
-              /* @__PURE__ */ jsx(
+              /* @__PURE__ */ jsx2(
                 "input",
                 {
                   type: "checkbox",
@@ -239,7 +241,7 @@ function ColumnPicker({ columns, vis }) {
               " ",
               c.name
             ] }, c.name)),
-            hidden.size > 0 && /* @__PURE__ */ jsx("button", { type: "button", onClick: showAll, style: { ...BTN, marginTop: "0.4em" }, children: "show all" })
+            hidden.size > 0 && /* @__PURE__ */ jsx2("button", { type: "button", onClick: showAll, style: { ...BTN, marginTop: "0.4em" }, children: "show all" })
           ]
         }
       )
@@ -260,7 +262,7 @@ function filterRows(rows, q, columns) {
 }
 function FilterInput({ value, onChange, count, placeholder = "filter" }) {
   return /* @__PURE__ */ jsxs("span", { style: { display: "inline-flex", alignItems: "center", gap: "0.4em" }, children: [
-    /* @__PURE__ */ jsx(
+    /* @__PURE__ */ jsx2(
       "input",
       {
         type: "search",
@@ -461,20 +463,20 @@ import {
 } from "react";
 
 // src/renderers/elideNode.tsx
-import { jsx as jsx2, jsxs as jsxs2 } from "react/jsx-runtime";
+import { jsx as jsx3, jsxs as jsxs2 } from "react/jsx-runtime";
 function splitMiddle(text, tail = MIDDLE_TAIL) {
   if (text === void 0 || text.length <= tail + 1) return null;
   return [text.slice(0, text.length - tail), text.slice(text.length - tail)];
 }
 function ellipsisWrap(mode, node, text, tail = MIDDLE_TAIL) {
-  if (mode === "start") return /* @__PURE__ */ jsx2("bdi", { children: node });
+  if (mode === "start") return /* @__PURE__ */ jsx3("bdi", { children: node });
   if (mode === "middle") {
     const split = splitMiddle(text, tail);
     if (split) {
       const [head, end] = split;
       return /* @__PURE__ */ jsxs2("span", { style: { display: "flex", minWidth: 0, maxWidth: "100%" }, children: [
-        /* @__PURE__ */ jsx2("span", { style: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }, children: head }),
-        /* @__PURE__ */ jsx2("span", { style: { whiteSpace: "nowrap", flexShrink: 0 }, children: end })
+        /* @__PURE__ */ jsx3("span", { style: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }, children: head }),
+        /* @__PURE__ */ jsx3("span", { style: { whiteSpace: "nowrap", flexShrink: 0 }, children: end })
       ] });
     }
   }
@@ -693,10 +695,10 @@ function tableLayout(rows, columns, opts) {
 }
 
 // src/renderers/ditto.tsx
-import { Fragment, jsx as jsx3, jsxs as jsxs3 } from "react/jsx-runtime";
+import { Fragment, jsx as jsx4, jsxs as jsxs3 } from "react/jsx-runtime";
 function dittoMark(value) {
   const title = cellTitle(value);
-  return /* @__PURE__ */ jsx3("span", { "aria-label": "ditto", ...title != null ? { title } : {}, style: { opacity: 0.3, display: "block", textAlign: "center" }, children: "\u3003" });
+  return /* @__PURE__ */ jsx4("span", { "aria-label": "ditto", ...title != null ? { title } : {}, style: { opacity: 0.3, display: "block", textAlign: "center" }, children: "\u3003" });
 }
 var RULE = "1px solid currentColor";
 function runLine(value, end, head = "tick") {
@@ -710,9 +712,9 @@ function runLine(value, end, head = "tick") {
       style: { display: "block", position: "relative" },
       children: [
         "\xA0",
-        /* @__PURE__ */ jsx3("span", { style: { position: "absolute", left: "0.3em", opacity: 0.35, ...rule } }),
+        /* @__PURE__ */ jsx4("span", { style: { position: "absolute", left: "0.3em", opacity: 0.35, ...rule } }),
         end && head === "arrow" && // A CSS triangle centered on the rule, picking up where it ends.
-        /* @__PURE__ */ jsx3("span", { style: {
+        /* @__PURE__ */ jsx4("span", { style: {
           position: "absolute",
           left: "0.5px",
           top: "0.4lh",
@@ -749,7 +751,7 @@ var DIM = 0.4;
 function dimmedPath(path, shared) {
   if (shared <= 0) return path;
   return /* @__PURE__ */ jsxs3(Fragment, { children: [
-    /* @__PURE__ */ jsx3("span", { style: { opacity: DIM }, children: path.slice(0, shared) }),
+    /* @__PURE__ */ jsx4("span", { style: { opacity: DIM }, children: path.slice(0, shared) }),
     path.slice(shared)
   ] });
 }
@@ -758,15 +760,15 @@ function dimPathNode(path, above) {
 }
 function treeChildNode(parent, tail, last) {
   return /* @__PURE__ */ jsxs3(Fragment, { children: [
-    /* @__PURE__ */ jsx3("span", { "aria-hidden": true, style: { opacity: DIM, whiteSpace: "pre" }, children: last ? "\u2514 " : "\u251C " }),
-    /* @__PURE__ */ jsx3("span", { style: { fontSize: 0 }, children: parent }),
+    /* @__PURE__ */ jsx4("span", { "aria-hidden": true, style: { opacity: DIM, whiteSpace: "pre" }, children: last ? "\u2514 " : "\u251C " }),
+    /* @__PURE__ */ jsx4("span", { style: { fontSize: 0 }, children: parent }),
     tail
   ] });
 }
 var RULE_X = "0.9em";
 var pct = (x, span) => `${x / span * 100}%`;
 function arrowhead(top, key) {
-  return /* @__PURE__ */ jsx3(
+  return /* @__PURE__ */ jsx4(
     "span",
     {
       style: {
@@ -790,7 +792,7 @@ function runRenderer(mode, opts = {}) {
     if (mode === "mark") {
       for (const o of offsets.slice(1)) {
         deco.push(
-          /* @__PURE__ */ jsx3("span", { "aria-label": "ditto", style: {
+          /* @__PURE__ */ jsx4("span", { "aria-label": "ditto", style: {
             position: "absolute",
             left: 0,
             right: 0,
@@ -807,7 +809,7 @@ function runRenderer(mode, opts = {}) {
       const top = pct(offsets[0] + 1, span);
       const bottom = pct(span - last - 0.5, span);
       deco.push(
-        /* @__PURE__ */ jsx3("span", { "aria-label": mode === "line" ? "run line" : "run arrow", style: {
+        /* @__PURE__ */ jsx4("span", { "aria-label": mode === "line" ? "run line" : "run arrow", style: {
           position: "absolute",
           left: RULE_X,
           top,
@@ -825,8 +827,8 @@ function runRenderer(mode, opts = {}) {
       }
     }
     return /* @__PURE__ */ jsxs3(Fragment, { children: [
-      /* @__PURE__ */ jsx3("span", { "aria-hidden": true, style: { position: "absolute", inset: 0, pointerEvents: "none" }, children: deco }),
-      /* @__PURE__ */ jsx3("div", { style: {
+      /* @__PURE__ */ jsx4("span", { "aria-hidden": true, style: { position: "absolute", inset: 0, pointerEvents: "none" }, children: deco }),
+      /* @__PURE__ */ jsx4("div", { style: {
         position: float ? "sticky" : "relative",
         ...float ? { top: stickyTop } : {},
         background: "var(--ft-run-bg, Canvas)",
@@ -839,7 +841,7 @@ function runRenderer(mode, opts = {}) {
 }
 
 // src/renderers/tableBody.tsx
-import { Fragment as Fragment2, jsx as jsx4, jsxs as jsxs4 } from "react/jsx-runtime";
+import { Fragment as Fragment2, jsx as jsx5, jsxs as jsxs4 } from "react/jsx-runtime";
 function useHeadHeight(tbody, on) {
   const [h, setH] = useState4(0);
   useLayoutEffect(() => {
@@ -1040,12 +1042,12 @@ function TableRows({
   const cellBase = (c) => bases.get(c.name);
   const indentStyle = (c, depth) => depth ? { paddingLeft: `calc(${cellBase(c).paddingLeft ?? "0.6em"} + ${depth * INDENT_EM}em)` } : {};
   const groupLabel = (g, collapsed, size, onToggle) => /* @__PURE__ */ jsxs4(Fragment2, { children: [
-    /* @__PURE__ */ jsx4("button", { type: "button", "aria-expanded": !collapsed, "aria-label": collapsed ? "expand" : "collapse", onClick: onToggle ?? (() => toggleFold(g.key)), style: FOLD_BTN, children: collapsed ? "\u25B8" : "\u25BE" }),
+    /* @__PURE__ */ jsx5("button", { type: "button", "aria-expanded": !collapsed, "aria-label": collapsed ? "expand" : "collapse", onClick: onToggle ?? (() => toggleFold(g.key)), style: FOLD_BTN, children: collapsed ? "\u25B8" : "\u25BE" }),
     typeof g.label === "string" && g.prefix ? /* @__PURE__ */ jsxs4(Fragment2, { children: [
-      /* @__PURE__ */ jsx4("span", { style: { fontSize: 0 }, children: g.prefix.slice(0, g.prefix.length - g.label.length) }),
+      /* @__PURE__ */ jsx5("span", { style: { fontSize: 0 }, children: g.prefix.slice(0, g.prefix.length - g.label.length) }),
       g.label
     ] }) : g.label,
-    /* @__PURE__ */ jsx4("span", { style: { opacity: 0.45 }, children: ` \xB7 ${size.toLocaleString()}${collapsed ? ` row${size === 1 ? "" : "s"}` : ""}` })
+    /* @__PURE__ */ jsx5("span", { style: { opacity: 0.45 }, children: ` \xB7 ${size.toLocaleString()}${collapsed ? ` row${size === 1 ? "" : "s"}` : ""}` })
   ] });
   const dataCell = (it, c) => {
     const { i, depth, group } = it;
@@ -1128,13 +1130,13 @@ function TableRows({
         style: { position: "relative", ...style, overflow: "visible", verticalAlign: "top" },
         ...props,
         children: [
-          /* @__PURE__ */ jsx4("span", { "aria-hidden": true, style: {
+          /* @__PURE__ */ jsx5("span", { "aria-hidden": true, style: {
             position: "absolute",
             inset: 0,
             overflow: "hidden",
             pointerEvents: "none",
             backgroundImage: `repeating-linear-gradient(to bottom, transparent 0, transparent calc(${slot} - 1px), ${ROW_LINE} calc(${slot} - 1px), ${ROW_LINE} ${slot})`
-          }, children: /* @__PURE__ */ jsx4("span", { style: {
+          }, children: /* @__PURE__ */ jsx5("span", { style: {
             position: "absolute",
             left: 0,
             right: 0,
@@ -1157,19 +1159,19 @@ function TableRows({
       const st = colStyles.get(c.name);
       if (it.kind === "group") {
         const { group: g, depth, collapsed, size } = it;
-        if (c.name !== g.column) return /* @__PURE__ */ jsx4("td", { style: cellBase(c), className: st?.cellClass }, c.name);
+        if (c.name !== g.column) return /* @__PURE__ */ jsx5("td", { style: cellBase(c), className: st?.cellClass }, c.name);
         return (
           // `ltr`: a header is toggle + label, not a value to clip from the start.
-          /* @__PURE__ */ jsx4("td", { style: { ...cellBase(c), direction: "ltr", ...indentStyle(c, depth) }, className: st?.cellClass, ...g.title ? { title: g.title } : {}, children: groupLabel(g, collapsed, size) }, c.name)
+          /* @__PURE__ */ jsx5("td", { style: { ...cellBase(c), direction: "ltr", ...indentStyle(c, depth) }, className: st?.cellClass, ...g.title ? { title: g.title } : {}, children: groupLabel(g, collapsed, size) }, c.name)
         );
       }
       const { node, props, style } = dataCell(it, c);
-      return /* @__PURE__ */ jsx4("td", { style, className: st?.cellClass, ...props, children: node }, c.name);
+      return /* @__PURE__ */ jsx5("td", { style, className: st?.cellClass, ...props, children: node }, c.name);
     });
-    return it.kind === "group" ? /* @__PURE__ */ jsx4("tr", { "data-d": d, "data-group": it.group.key, "data-depth": it.depth, style: rowStyle, children: cells }, `group:${it.group.key}`) : /* @__PURE__ */ jsx4("tr", { "data-d": d, style: rowStyle, children: cells }, rowKey(it.i));
+    return it.kind === "group" ? /* @__PURE__ */ jsx5("tr", { "data-d": d, "data-group": it.group.key, "data-depth": it.depth, style: rowStyle, children: cells }, `group:${it.group.key}`) : /* @__PURE__ */ jsx5("tr", { "data-d": d, style: rowStyle, children: cells }, rowKey(it.i));
   });
   const crumbBar = crumbHost && crumbs.length > 0 && createPortal(
-    /* @__PURE__ */ jsx4("div", { "data-crumbs": "", style: {
+    /* @__PURE__ */ jsx5("div", { "data-crumbs": "", style: {
       position: "absolute",
       top: "100%",
       left: 0,
@@ -1179,11 +1181,10 @@ function TableRows({
       textAlign: "left",
       background: "var(--ft-run-bg, Canvas)",
       boxShadow: "0 3px 6px -3px rgba(0,0,0,0.5)"
-    }, children: crumbs.map((g, k) => /* @__PURE__ */ jsx4(
+    }, children: crumbs.map((g, k) => /* @__PURE__ */ jsx5(Tip, { content: g.title ?? (typeof g.label === "string" ? g.label : void 0), children: /* @__PURE__ */ jsx5(
       "div",
       {
         onClick: () => scrollToGroup(g),
-        title: g.title ?? (typeof g.label === "string" ? g.label : void 0),
         style: {
           ...TD_STYLE,
           maxWidth: "none",
@@ -1193,9 +1194,8 @@ function TableRows({
           borderBottom: `1px solid ${ROW_LINE}`
         },
         children: groupLabel(g, false, g.end - g.start, () => toggleFold(g.key))
-      },
-      g.key
-    )) }),
+      }
+    ) }, g.key)) }),
     crumbHost
   );
   return /* @__PURE__ */ jsxs4("tbody", { ref: tbody, "data-ft": id, onMouseMove, onMouseLeave: () => setHover(null), children: [
@@ -1218,10 +1218,10 @@ function PathNote({ note, onSort }) {
     color: "inherit",
     font: "inherit"
   };
-  return onSort ? /* @__PURE__ */ jsx4("button", { type: "button", title: note, onClick: (e) => {
+  return /* @__PURE__ */ jsx5(Tip, { content: note, children: onSort ? /* @__PURE__ */ jsx5("button", { type: "button", onClick: (e) => {
     e.stopPropagation();
     onSort();
-  }, style: { ...style, cursor: "pointer" }, children: "sort for tree" }) : /* @__PURE__ */ jsx4("span", { title: note, style, children: "tree needs sort" });
+  }, style: { ...style, cursor: "pointer" }, children: "sort for tree" }) : /* @__PURE__ */ jsx5("span", { style, children: "tree needs sort" }) });
 }
 
 // src/renderers/columnPin.ts
@@ -1311,7 +1311,7 @@ function useColumnPins({ columns, pin, ruleAfter, headBackground = HEAD_BACKGROU
 
 // src/renderers/columnResize.tsx
 import { useCallback as useCallback4, useEffect as useEffect3, useMemo as useMemo5, useRef as useRef3, useState as useState6 } from "react";
-import { jsx as jsx5 } from "react/jsx-runtime";
+import { jsx as jsx6 } from "react/jsx-runtime";
 var MIN_WIDTH = 40;
 var FIT_SLACK = 2;
 var DRAG_THRESHOLD = 3;
@@ -1448,13 +1448,12 @@ function useColumnWidths({ on, scope, columns, path, usePersistedState }) {
 }
 function ColumnResizeHandle({ col, widths }) {
   const [hot, setHot] = useState6(false);
-  return /* @__PURE__ */ jsx5(
+  return /* @__PURE__ */ jsx6(
     "span",
     {
       role: "separator",
       "aria-orientation": "vertical",
       "aria-label": `Resize ${col} column`,
-      title: "Drag to resize \xB7 double-click to fit",
       onPointerEnter: () => setHot(true),
       onPointerLeave: () => setHot(false),
       onPointerDown: (e) => widths.startResize(col, e),
@@ -1470,7 +1469,8 @@ function ColumnResizeHandle({ col, widths }) {
         touchAction: "none",
         userSelect: "none",
         borderRight: `2px solid ${hot ? "rgba(127,127,127,0.7)" : "transparent"}`
-      }
+      },
+      children: /* @__PURE__ */ jsx6(Tip, { content: "Drag to resize \xB7 double-click to fit", children: /* @__PURE__ */ jsx6("span", { style: { position: "absolute", inset: 0 } }) })
     }
   );
 }
@@ -1482,7 +1482,7 @@ import { useEffect as useEffect4, useState as useState7 } from "react";
 var viewerHeight = (otherwise) => `var(--ft-viewer-height, ${otherwise})`;
 
 // src/react/TextViewer.tsx
-import { Fragment as Fragment3, jsx as jsx6, jsxs as jsxs5 } from "react/jsx-runtime";
+import { Fragment as Fragment3, jsx as jsx7, jsxs as jsxs5 } from "react/jsx-runtime";
 var HEAD_BYTES = 64 * 1024;
 function TextViewer({ store, path, markdownRenderer, jsonRenderer, codeRenderer, codeLang, usePersistedState }) {
   const [text, setText] = useState7(null);
@@ -1531,7 +1531,7 @@ function TextViewer({ store, path, markdownRenderer, jsonRenderer, codeRenderer,
   ] });
   const truncated = totalSize != null && text.length < totalSize;
   return /* @__PURE__ */ jsxs5(Fragment3, { children: [
-    markdownRenderer ? /* @__PURE__ */ jsx6("div", { className: "rdub-file-tree-markdown", "data-path": path, children: markdownRenderer(text) }) : jsonRenderer ? /* @__PURE__ */ jsx6("div", { className: "rdub-file-tree-json", "data-path": path, children: jsonRenderer(text, usePersistedState) }) : codeRenderer ? /* @__PURE__ */ jsx6("div", { className: "rdub-file-tree-code", "data-path": path, "data-lang": codeLang, children: codeRenderer(text, codeLang ?? "") }) : /* @__PURE__ */ jsx6("pre", { style: {
+    markdownRenderer ? /* @__PURE__ */ jsx7("div", { className: "rdub-file-tree-markdown", "data-path": path, children: markdownRenderer(text) }) : jsonRenderer ? /* @__PURE__ */ jsx7("div", { className: "rdub-file-tree-json", "data-path": path, children: jsonRenderer(text, usePersistedState) }) : codeRenderer ? /* @__PURE__ */ jsx7("div", { className: "rdub-file-tree-code", "data-path": path, "data-lang": codeLang, children: codeRenderer(text, codeLang ?? "") }) : /* @__PURE__ */ jsx7("pre", { style: {
       background: "rgba(127,127,127,0.08)",
       padding: "0.6em 0.8em",
       borderRadius: 4,
@@ -1547,20 +1547,20 @@ function TextViewer({ store, path, markdownRenderer, jsonRenderer, codeRenderer,
       " of ",
       fmtSize(totalSize),
       " ",
-      /* @__PURE__ */ jsx6("button", { onClick: loadAll, disabled: loadingMore, children: loadingMore ? "loading\u2026" : "load all" })
+      /* @__PURE__ */ jsx7("button", { onClick: loadAll, disabled: loadingMore, children: loadingMore ? "loading\u2026" : "load all" })
     ] })
   ] });
 }
 
 // src/renderers/tableOrText.tsx
-import { jsx as jsx7 } from "react/jsx-runtime";
+import { jsx as jsx8 } from "react/jsx-runtime";
 function useTableOrText(usePersistedState) {
   const use = usePersistedState ?? defaultUseState;
   const [view, setView] = use("view", "table");
   return [view === "text" ? "text" : "table", setView];
 }
 function TableOrText({ label, mode, setMode }) {
-  return /* @__PURE__ */ jsx7("span", { role: "group", "aria-label": label, style: { display: "inline-flex", gap: "0.25em" }, children: ["table", "text"].map((m) => /* @__PURE__ */ jsx7(
+  return /* @__PURE__ */ jsx8("span", { role: "group", "aria-label": label, style: { display: "inline-flex", gap: "0.25em" }, children: ["table", "text"].map((m) => /* @__PURE__ */ jsx8(
     "button",
     {
       type: "button",
@@ -1574,19 +1574,19 @@ function TableOrText({ label, mode, setMode }) {
 }
 
 // src/renderers/csv.tsx
-import { Fragment as Fragment4, jsx as jsx8, jsxs as jsxs6 } from "react/jsx-runtime";
+import { Fragment as Fragment4, jsx as jsx9, jsxs as jsxs6 } from "react/jsx-runtime";
 var csvCell = (value) => value;
 function makeCsvViewer(opts = {}) {
   return function BoundCsvViewer(props) {
-    return /* @__PURE__ */ jsx8(CsvViewer, { ...props, ...opts });
+    return /* @__PURE__ */ jsx9(CsvViewer, { ...props, ...opts });
   };
 }
 function CsvViewer(props) {
   const { store, path, usePersistedState } = props;
   const [mode, setMode] = useTableOrText(usePersistedState);
   return /* @__PURE__ */ jsxs6(Fragment4, { children: [
-    /* @__PURE__ */ jsx8("div", { style: { margin: "0 0 0.5em" }, children: /* @__PURE__ */ jsx8(TableOrText, { label: "CSV view", mode, setMode }) }),
-    mode === "table" ? /* @__PURE__ */ jsx8(CsvTable, { ...props }) : /* @__PURE__ */ jsx8(TextViewer, { store, path })
+    /* @__PURE__ */ jsx9("div", { style: { margin: "0 0 0.5em" }, children: /* @__PURE__ */ jsx9(TableOrText, { label: "CSV view", mode, setMode }) }),
+    mode === "table" ? /* @__PURE__ */ jsx9(CsvTable, { ...props }) : /* @__PURE__ */ jsx9(TextViewer, { store, path })
   ] });
 }
 function CsvTable({ store, path, delimiter, usePersistedState, embedded, renderCell, renderHeader, cellProps, headerProps, columnPicker = false, hiddenColumns, fullLoadMaxBytes = DEFAULT_FULL_LOAD_MAX_BYTES, sortComparators, ditto, paths, groups, onPage, onCellHover, elide, resizableColumns = false, pinColumns }) {
@@ -1645,7 +1645,7 @@ function CsvTable({ store, path, delimiter, usePersistedState, embedded, renderC
     "error: ",
     error
   ] });
-  if (total === null || header === null) return /* @__PURE__ */ jsx8("div", { style: { opacity: 0.6 }, children: "reading CSV header\u2026" });
+  if (total === null || header === null) return /* @__PURE__ */ jsx9("div", { style: { opacity: 0.6 }, children: "reading CSV header\u2026" });
   const pages = smallTable ? previewPages ?? 1 : Math.max(1, Math.ceil(total / PAGE_BYTES));
   const shownPage = smallTable ? previewPage : page;
   pageCtxRef.current = {
@@ -1661,11 +1661,11 @@ function CsvTable({ store, path, delimiter, usePersistedState, embedded, renderC
   return /* @__PURE__ */ jsxs6(Fragment4, { children: [
     /* @__PURE__ */ jsxs6("p", { style: { fontSize: "0.95em", margin: "0 0 0.6em", position: "relative", zIndex: 2 }, children: [
       /* @__PURE__ */ jsxs6("span", { style: { opacity: 0.7 }, children: [
-        /* @__PURE__ */ jsx8("b", { children: allColumns.length }),
+        /* @__PURE__ */ jsx9("b", { children: allColumns.length }),
         " columns",
         smallTable && rowCount !== null ? /* @__PURE__ */ jsxs6(Fragment4, { children: [
           " \xB7 ",
-          /* @__PURE__ */ jsx8("b", { children: rowCount.toLocaleString() }),
+          /* @__PURE__ */ jsx9("b", { children: rowCount.toLocaleString() }),
           " rows"
         ] }) : null,
         " ",
@@ -1674,10 +1674,10 @@ function CsvTable({ store, path, delimiter, usePersistedState, embedded, renderC
       ] }),
       columnPicker && /* @__PURE__ */ jsxs6(Fragment4, { children: [
         " \xB7 ",
-        /* @__PURE__ */ jsx8(ColumnPicker, { columns: allColumns, vis: { visible, ...vis } })
+        /* @__PURE__ */ jsx9(ColumnPicker, { columns: allColumns, vis: { visible, ...vis } })
       ] })
     ] }),
-    smallTable && /* @__PURE__ */ jsx8("p", { style: { opacity: 0.8, fontSize: "0.9em", margin: "0 0 0.5em" }, children: /* @__PURE__ */ jsx8(
+    smallTable && /* @__PURE__ */ jsx9("p", { style: { opacity: 0.8, fontSize: "0.9em", margin: "0 0 0.5em" }, children: /* @__PURE__ */ jsx9(
       FilterInput,
       {
         value: filter,
@@ -1691,11 +1691,11 @@ function CsvTable({ store, path, delimiter, usePersistedState, embedded, renderC
       " \u2014 streaming byte ranges; sorting needs the whole file."
     ] }),
     pages > 1 && /* @__PURE__ */ jsxs6("div", { style: { display: "flex", alignItems: "center", gap: "0.5em", margin: "0.4em 0", fontSize: "0.9em", flexWrap: "wrap" }, children: [
-      /* @__PURE__ */ jsx8("button", { disabled: shownPage === 0, onClick: () => setPage(0), children: "\xAB" }),
-      /* @__PURE__ */ jsx8("button", { disabled: shownPage === 0, onClick: () => setPage(shownPage - 1), children: "\u2039" }),
+      /* @__PURE__ */ jsx9("button", { disabled: shownPage === 0, onClick: () => setPage(0), children: "\xAB" }),
+      /* @__PURE__ */ jsx9("button", { disabled: shownPage === 0, onClick: () => setPage(shownPage - 1), children: "\u2039" }),
       /* @__PURE__ */ jsxs6("span", { style: { opacity: 0.8 }, children: [
         "page ",
-        /* @__PURE__ */ jsx8("b", { children: shownPage + 1 }),
+        /* @__PURE__ */ jsx9("b", { children: shownPage + 1 }),
         " / ",
         pages.toLocaleString(),
         " \xB7 ",
@@ -1713,13 +1713,13 @@ function CsvTable({ store, path, delimiter, usePersistedState, embedded, renderC
           total.toLocaleString()
         ] })
       ] }),
-      /* @__PURE__ */ jsx8("button", { disabled: shownPage === pages - 1, onClick: () => setPage(shownPage + 1), children: "\u203A" }),
-      /* @__PURE__ */ jsx8("button", { disabled: shownPage === pages - 1, onClick: () => setPage(pages - 1), children: "\xBB" })
+      /* @__PURE__ */ jsx9("button", { disabled: shownPage === pages - 1, onClick: () => setPage(shownPage + 1), children: "\u203A" }),
+      /* @__PURE__ */ jsx9("button", { disabled: shownPage === pages - 1, onClick: () => setPage(pages - 1), children: "\xBB" })
     ] }),
-    /* @__PURE__ */ jsx8("div", { ref: pins.boxRef, style: { overflowX: "auto", maxHeight: viewerHeight("70vh"), overflowY: "auto", isolation: "isolate", border: "1px solid rgba(127,127,127,0.3)", borderRadius: 4 }, children: /* @__PURE__ */ jsxs6("table", { style: { borderCollapse: "collapse", fontSize: "0.82em", fontFamily: "ui-monospace, monospace" }, children: [
-      /* @__PURE__ */ jsx8("thead", { children: /* @__PURE__ */ jsx8("tr", { style: { position: "sticky", top: 0, zIndex: 2, background: "Canvas" }, children: columns.map((c) => {
+    /* @__PURE__ */ jsx9("div", { ref: pins.boxRef, style: { overflowX: "auto", maxHeight: viewerHeight("70vh"), overflowY: "auto", isolation: "isolate", border: "1px solid rgba(127,127,127,0.3)", borderRadius: 4 }, children: /* @__PURE__ */ jsxs6("table", { style: { borderCollapse: "collapse", fontSize: "0.82em", fontFamily: "ui-monospace, monospace" }, children: [
+      /* @__PURE__ */ jsx9("thead", { children: /* @__PURE__ */ jsx9("tr", { style: { position: "sticky", top: 0, zIndex: 2, background: "Canvas" }, children: columns.map((c) => {
         const st = colStyles.get(c.name);
-        const defaultNode = smallTable ? /* @__PURE__ */ jsxs6(
+        const defaultNode = smallTable ? /* @__PURE__ */ jsx9(
           "span",
           {
             role: "button",
@@ -1731,21 +1731,20 @@ function CsvTable({ store, path, delimiter, usePersistedState, embedded, renderC
                 sort.toggle(c.name);
               }
             },
-            title: `Sort by ${c.name}`,
             style: { cursor: "pointer", userSelect: "none" },
-            children: [
+            children: /* @__PURE__ */ jsx9(Tip, { content: `Sort by ${c.name}`, children: /* @__PURE__ */ jsxs6("span", { children: [
               c.name,
-              /* @__PURE__ */ jsx8("span", { style: { opacity: sort.column === c.name ? 0.8 : 0.3, marginLeft: "0.3em", fontSize: "0.85em" }, children: sortGlyph(c.name, sort) })
-            ]
+              /* @__PURE__ */ jsx9("span", { style: { opacity: sort.column === c.name ? 0.8 : 0.3, marginLeft: "0.3em", fontSize: "0.85em" }, children: sortGlyph(c.name, sort) })
+            ] }) })
           }
         ) : c.name;
         return /* @__PURE__ */ jsxs6("th", { style: pins.style(c.name, "head", { ...st?.header ?? TH_STYLE, whiteSpace: "nowrap", ...resizableColumns ? { position: "relative" } : {}, ...cw.styleFor(c.name) }), className: st?.headerClass, children: [
           renderHeader ? renderHeader({ column: c, path, defaultNode }) : defaultNode,
-          /* @__PURE__ */ jsx8(PathNote, { note: pathNotes?.get(c.name), onSort: smallTable ? () => sort.toggle(c.name) : void 0 }),
-          resizableColumns && /* @__PURE__ */ jsx8(ColumnResizeHandle, { col: c.name, widths: cw })
+          /* @__PURE__ */ jsx9(PathNote, { note: pathNotes?.get(c.name), onSort: smallTable ? () => sort.toggle(c.name) : void 0 }),
+          resizableColumns && /* @__PURE__ */ jsx9(ColumnResizeHandle, { col: c.name, widths: cw })
         ] }, c.name);
       }) }) }),
-      /* @__PURE__ */ jsx8(
+      /* @__PURE__ */ jsx9(
         TableRows,
         {
           rows: rowObjs,
@@ -1764,7 +1763,7 @@ function CsvTable({ store, path, delimiter, usePersistedState, embedded, renderC
           rowIndex: (i) => pageStart + i,
           rowStyle: ROW_STYLE,
           ...onCellHover ? { onCellHover } : {},
-          children: rows === null && /* @__PURE__ */ jsx8("tr", { children: /* @__PURE__ */ jsx8("td", { colSpan: columns.length, style: { padding: "0.5em", opacity: 0.6 }, children: "loading\u2026" }) })
+          children: rows === null && /* @__PURE__ */ jsx9("tr", { children: /* @__PURE__ */ jsx9("td", { colSpan: columns.length, style: { padding: "0.5em", opacity: 0.6 }, children: "loading\u2026" }) })
         }
       )
     ] }) })

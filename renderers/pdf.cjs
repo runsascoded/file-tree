@@ -35,7 +35,7 @@ __export(pdf_exports, {
   makePdfViewer: () => makePdfViewer
 });
 module.exports = __toCommonJS(pdf_exports);
-var import_react2 = require("react");
+var import_react3 = require("react");
 
 // src/react/parsePath.ts
 function basename(key) {
@@ -47,6 +47,18 @@ function basename(key) {
 // src/react/persistedState.ts
 var import_react = require("react");
 var defaultUseState = (_key, defaultValue) => (0, import_react.useState)(defaultValue);
+
+// src/react/tooltip.tsx
+var import_react2 = require("react");
+var import_jsx_runtime = require("react/jsx-runtime");
+var KEY = /* @__PURE__ */ Symbol.for("@rdub/file-tree/TooltipContext");
+var registry = globalThis;
+var TooltipContext = registry[KEY] ??= (0, import_react2.createContext)(void 0);
+function Tip({ content, children }) {
+  const Tooltip = (0, import_react2.useContext)(TooltipContext);
+  if (!content) return children;
+  return Tooltip ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Tooltip, { content, children }) : (0, import_react2.cloneElement)(children, { title: content });
+}
 
 // src/react/viewerHeight.ts
 var viewerHeight = (otherwise) => `var(--ft-viewer-height, ${otherwise})`;
@@ -165,7 +177,7 @@ async function storeDocument({ store, path, fullLoadMaxBytes, Transport, onError
 }
 
 // src/renderers/pdf.tsx
-var import_jsx_runtime = require("react/jsx-runtime");
+var import_jsx_runtime2 = require("react/jsx-runtime");
 var import_meta = {};
 var FULL_LOAD_MAX_BYTES = 4 * 1048576;
 var MAX_EAGER_TEXT_PAGES = 200;
@@ -192,24 +204,24 @@ var TEXT_LAYER_CSS = `
 `;
 var isCancelled = (e) => e instanceof Error && (e.name === "RenderingCancelledException" || e.name === "AbortException");
 function PdfJsViewer(props) {
-  return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PdfDocument, { ...props }, props.url ?? props.path);
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(PdfDocument, { ...props }, props.url ?? props.path);
 }
 function PdfDocument(props) {
   const { usePersistedState, embedded = false, textLayer = true, maxHeight = "80vh" } = props;
   const use = usePersistedState ?? defaultUseState;
   const [urlPage, setUrlPage] = use("page", 1);
-  const [initialPage] = (0, import_react2.useState)(() => (embedded || typeof location === "undefined" ? void 0 : fragmentPage(location.hash)) ?? Math.max(1, urlPage));
+  const [initialPage] = (0, import_react3.useState)(() => (embedded || typeof location === "undefined" ? void 0 : fragmentPage(location.hash)) ?? Math.max(1, urlPage));
   const { loaded, sizes, setSize, error } = usePdf(props, initialPage);
-  const [box, setBox] = (0, import_react2.useState)(null);
+  const [box, setBox] = (0, import_react3.useState)(null);
   const { width, height } = useBoxSize(box);
-  const [zoom, setZoom] = (0, import_react2.useState)(1);
-  const boxes = (0, import_react2.useMemo)(() => width > 0 ? pageBoxes(sizes, width, zoom) : [], [sizes, width, zoom]);
-  const [page, setPage] = (0, import_react2.useState)(initialPage);
-  const [[first, last], setNear] = (0, import_react2.useState)([0, 0]);
-  const [drawn, setDrawn] = (0, import_react2.useState)(false);
-  const anchor = (0, import_react2.useRef)({ page: initialPage, offset: 0 });
-  const placed = (0, import_react2.useRef)(null);
-  const refresh = (0, import_react2.useCallback)(() => {
+  const [zoom, setZoom] = (0, import_react3.useState)(1);
+  const boxes = (0, import_react3.useMemo)(() => width > 0 ? pageBoxes(sizes, width, zoom) : [], [sizes, width, zoom]);
+  const [page, setPage] = (0, import_react3.useState)(initialPage);
+  const [[first, last], setNear] = (0, import_react3.useState)([0, 0]);
+  const [drawn, setDrawn] = (0, import_react3.useState)(false);
+  const anchor = (0, import_react3.useRef)({ page: initialPage, offset: 0 });
+  const placed = (0, import_react3.useRef)(null);
+  const refresh = (0, import_react3.useCallback)(() => {
     if (!box || boxes.length === 0) return;
     const y = box.scrollTop;
     if (placed.current === null || Math.abs(y - placed.current) > 1) {
@@ -220,7 +232,7 @@ function PdfDocument(props) {
     const near = pagesNear(boxes, y, box.clientHeight, box.clientHeight);
     setNear((prev) => prev[0] === near[0] && prev[1] === near[1] ? prev : near);
   }, [box, boxes]);
-  const place = (0, import_react2.useCallback)(() => {
+  const place = (0, import_react3.useCallback)(() => {
     if (!box || boxes.length === 0) return;
     if (anchor.current.page > boxes.length) {
       anchor.current = { page: boxes.length, offset: 0 };
@@ -230,33 +242,33 @@ function PdfDocument(props) {
     placed.current = box.scrollTop;
     refresh();
   }, [box, boxes, refresh]);
-  (0, import_react2.useLayoutEffect)(place, [place, height]);
-  const goTo = (0, import_react2.useCallback)((n) => {
+  (0, import_react3.useLayoutEffect)(place, [place, height]);
+  const goTo = (0, import_react3.useCallback)((n) => {
     const to = Math.min(Math.max(1, n), sizes.length || n);
     anchor.current = { page: to, offset: 0 };
     setPage(to);
     place();
   }, [sizes.length, place]);
-  const synced = (0, import_react2.useRef)(urlPage);
-  const write = (0, import_react2.useRef)(setUrlPage);
+  const synced = (0, import_react3.useRef)(urlPage);
+  const write = (0, import_react3.useRef)(setUrlPage);
   write.current = setUrlPage;
-  const flush = (0, import_react2.useCallback)((n) => {
+  const flush = (0, import_react3.useCallback)((n) => {
     if (n === synced.current) return;
     synced.current = n;
     write.current(n);
   }, []);
-  (0, import_react2.useEffect)(() => {
+  (0, import_react3.useEffect)(() => {
     if (!loaded) return;
     const t = setTimeout(() => flush(page), 200);
     return () => clearTimeout(t);
   }, [loaded, page, flush]);
-  (0, import_react2.useEffect)(() => {
+  (0, import_react3.useEffect)(() => {
     if (urlPage === synced.current) return;
     synced.current = urlPage;
     goTo(urlPage);
   }, [urlPage, goTo]);
   const bound = usePersistedState !== void 0;
-  (0, import_react2.useEffect)(() => {
+  (0, import_react3.useEffect)(() => {
     if (embedded) return;
     const read = () => {
       const n = fragmentPage(location.hash);
@@ -278,36 +290,36 @@ function PdfDocument(props) {
   };
   const name = props.url === void 0 ? props.path : basename(new URL(props.url, "http://_").pathname);
   const nativeUrl = props.url ?? props.store.getUrl?.(props.path, { inline: true });
-  const native = nativeUrl && isLinkable(nativeUrl) && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", { href: `${nativeUrl}#page=${page}`, target: "_blank", rel: "noreferrer", title: "Open in the browser's own viewer", children: "open \u2197" });
-  if (error) return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { style: { color: "salmon" }, children: [
+  const native = nativeUrl && isLinkable(nativeUrl) && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Tip, { content: "Open in the browser's own viewer", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("a", { href: `${nativeUrl}#page=${page}`, target: "_blank", rel: "noreferrer", children: "open \u2197" }) });
+  if (error) return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { style: { color: "salmon" }, children: [
     describeError(error),
     " ",
     native
   ] });
   const count = sizes.length;
   const eagerText = textLayer && drawn && loaded !== null && loaded.whole && count <= MAX_EAGER_TEXT_PAGES;
-  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
-    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("style", { children: TEXT_LAYER_CSS }),
-    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { style: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.4em 1em", margin: "0 0 0.5em", fontSize: "0.9em" }, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { style: GROUP, children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ToolButton, { label: "Previous page", disabled: !loaded || page <= 1, onClick: () => goTo(page - 1), children: "\u2039" }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { role: "status", style: { fontVariantNumeric: "tabular-nums" }, children: [
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: page }),
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("style", { children: TEXT_LAYER_CSS }),
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { style: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.4em 1em", margin: "0 0 0.5em", fontSize: "0.9em" }, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { style: GROUP, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(ToolButton, { label: "Previous page", disabled: !loaded || page <= 1, onClick: () => goTo(page - 1), children: "\u2039" }),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { role: "status", style: { fontVariantNumeric: "tabular-nums" }, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("b", { children: page }),
           " / ",
           count || "\u2026"
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ToolButton, { label: "Next page", disabled: !loaded || page >= count, onClick: () => goTo(page + 1), children: "\u203A" }),
-        !embedded && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CopyLink, { href: linkTo, disabled: !loaded })
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(ToolButton, { label: "Next page", disabled: !loaded || page >= count, onClick: () => goTo(page + 1), children: "\u203A" }),
+        !embedded && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(CopyLink, { href: linkTo, disabled: !loaded })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { style: GROUP, children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ToolButton, { label: "Zoom out", disabled: zoom === ZOOMS[0], onClick: () => setZoom((z) => ZOOMS[ZOOMS.indexOf(z) - 1]), children: "\u2212" }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ToolButton, { label: "Fit width", disabled: zoom === 1, onClick: () => setZoom(1), children: zoom === 1 ? "fit" : `${zoom * 100}%` }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ToolButton, { label: "Zoom in", disabled: zoom === ZOOMS[ZOOMS.length - 1], onClick: () => setZoom((z) => ZOOMS[ZOOMS.indexOf(z) + 1]), children: "+" })
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { style: GROUP, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(ToolButton, { label: "Zoom out", disabled: zoom === ZOOMS[0], onClick: () => setZoom((z) => ZOOMS[ZOOMS.indexOf(z) - 1]), children: "\u2212" }),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(ToolButton, { label: "Fit width", disabled: zoom === 1, onClick: () => setZoom(1), children: zoom === 1 ? "fit" : `${zoom * 100}%` }),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(ToolButton, { label: "Zoom in", disabled: zoom === ZOOMS[ZOOMS.length - 1], onClick: () => setZoom((z) => ZOOMS[ZOOMS.indexOf(z) + 1]), children: "+" })
       ] }),
       native,
-      props.url !== void 0 && isLinkable(props.url) && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", { href: props.url, download: name, children: "download" })
+      props.url !== void 0 && isLinkable(props.url) && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("a", { href: props.url, download: name, children: "download" })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
       "div",
       {
         ref: setBox,
@@ -324,15 +336,15 @@ function PdfDocument(props) {
           background: "rgba(127,127,127,0.15)"
         },
         children: [
-          !loaded && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { style: { opacity: 0.6, padding: "1em" }, children: [
+          !loaded && /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { style: { opacity: 0.6, padding: "1em" }, children: [
             "loading ",
             name,
             "\u2026"
           ] }),
-          loaded && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { style: { position: "relative", height: pagesHeight(boxes), width: boxes[0]?.width, margin: "0 auto" }, children: boxes.map((b, i) => {
+          loaded && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { style: { position: "relative", height: pagesHeight(boxes), width: boxes[0]?.width, margin: "0 auto" }, children: boxes.map((b, i) => {
             const n = i + 1;
             const near = n >= first && n <= last;
-            return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+            return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
               PdfPage,
               {
                 ...loaded,
@@ -352,13 +364,13 @@ function PdfDocument(props) {
   ] });
 }
 function usePdf(props, initialPage) {
-  const [loaded, setLoaded] = (0, import_react2.useState)(null);
-  const [sizes, setSizes] = (0, import_react2.useState)([]);
-  const [error, setError] = (0, import_react2.useState)(null);
+  const [loaded, setLoaded] = (0, import_react3.useState)(null);
+  const [sizes, setSizes] = (0, import_react3.useState)([]);
+  const [error, setError] = (0, import_react3.useState)(null);
   const { store, path, url } = props;
-  const options = (0, import_react2.useRef)(props);
+  const options = (0, import_react3.useRef)(props);
   options.current = props;
-  (0, import_react2.useEffect)(() => {
+  (0, import_react3.useEffect)(() => {
     let cancelled = false;
     let task;
     const fail = (e) => {
@@ -389,7 +401,7 @@ function usePdf(props, initialPage) {
       void task?.destroy();
     };
   }, [store, path, url, initialPage]);
-  const setSize = (0, import_react2.useCallback)((n, size) => {
+  const setSize = (0, import_react3.useCallback)((n, size) => {
     setSizes((prev) => {
       const was = prev[n - 1];
       return was.width === size.width && was.height === size.height ? prev : prev.map((s, i) => i === n - 1 ? size : s);
@@ -398,8 +410,8 @@ function usePdf(props, initialPage) {
   return { loaded, sizes, setSize, error };
 }
 function useBoxSize(box) {
-  const [size, setSize] = (0, import_react2.useState)({ width: 0, height: 0 });
-  (0, import_react2.useLayoutEffect)(() => {
+  const [size, setSize] = (0, import_react3.useState)({ width: 0, height: 0 });
+  (0, import_react3.useLayoutEffect)(() => {
     if (!box) return;
     const measure = () => setSize((prev) => {
       const next = { width: box.clientWidth, height: box.clientHeight };
@@ -413,11 +425,11 @@ function useBoxSize(box) {
   return size;
 }
 function PdfPage({ lib, doc, n, box, draw, text, onSize, onDraw }) {
-  const canvasHost = (0, import_react2.useRef)(null);
-  const textHost = (0, import_react2.useRef)(null);
-  const [error, setError] = (0, import_react2.useState)(null);
+  const canvasHost = (0, import_react3.useRef)(null);
+  const textHost = (0, import_react3.useRef)(null);
+  const [error, setError] = (0, import_react3.useState)(null);
   const { width, scale } = box;
-  (0, import_react2.useEffect)(() => {
+  (0, import_react3.useEffect)(() => {
     if (!draw) return;
     let cancelled = false;
     let task;
@@ -448,12 +460,12 @@ function PdfPage({ lib, doc, n, box, draw, text, onSize, onDraw }) {
       task?.cancel();
     };
   }, [doc, n, draw, width, onSize, onDraw]);
-  (0, import_react2.useEffect)(() => {
+  (0, import_react3.useEffect)(() => {
     const host = canvasHost.current;
     if (!draw) return;
     return () => release(host);
   }, [draw]);
-  (0, import_react2.useEffect)(() => {
+  (0, import_react3.useEffect)(() => {
     const host = textHost.current;
     if (!text || !host) return;
     let cancelled = false;
@@ -472,7 +484,7 @@ function PdfPage({ lib, doc, n, box, draw, text, onSize, onDraw }) {
       host.replaceChildren();
     };
   }, [lib, doc, n, text]);
-  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
     "div",
     {
       "data-page-number": n,
@@ -492,9 +504,9 @@ function PdfPage({ lib, doc, n, box, draw, text, onSize, onDraw }) {
         "--scale-round-y": "1px"
       },
       children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { ref: canvasHost, style: { height: "100%" } }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { ref: textHost, "data-ft-pdf-text": "" }),
-        error !== null && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { style: { position: "absolute", inset: "0 0 auto", padding: "1em", color: "firebrick" }, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { ref: canvasHost, style: { height: "100%" } }),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { ref: textHost, "data-ft-pdf-text": "" }),
+        error !== null && /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { style: { position: "absolute", inset: "0 0 auto", padding: "1em", color: "firebrick" }, children: [
           "page ",
           n,
           ": ",
@@ -514,16 +526,16 @@ function describeError(e) {
 }
 var GROUP = { display: "inline-flex", alignItems: "center", gap: "0.4em" };
 function ToolButton({ label, ...props }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", "aria-label": label, title: label, style: { minWidth: "2.2em", padding: "0.2em 0.5em" }, ...props });
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Tip, { content: label, children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { type: "button", "aria-label": label, style: { minWidth: "2.2em", padding: "0.2em 0.5em" }, ...props }) });
 }
 function CopyLink({ href, disabled }) {
-  const [copied, setCopied] = (0, import_react2.useState)(null);
-  (0, import_react2.useEffect)(() => {
+  const [copied, setCopied] = (0, import_react3.useState)(null);
+  (0, import_react3.useEffect)(() => {
     if (copied === null) return;
     const t = setTimeout(() => setCopied(null), 1500);
     return () => clearTimeout(t);
   }, [copied]);
-  return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ToolButton, { label: "Copy link to this page", disabled, onClick: () => {
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(ToolButton, { label: "Copy link to this page", disabled, onClick: () => {
     void copy(href()).then(setCopied);
   }, children: copied === null ? "link" : copied ? "copied" : "copy failed" });
 }
@@ -545,7 +557,7 @@ async function copy(text) {
 }
 function makePdfViewer(options) {
   return function BoundPdfViewer(props) {
-    return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PdfJsViewer, { ...props, ...options });
+    return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(PdfJsViewer, { ...props, ...options });
   };
 }
 var pdf_default = PdfJsViewer;

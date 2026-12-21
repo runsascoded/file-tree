@@ -48,8 +48,17 @@ function compareValues(a, b) {
 }
 
 // src/renderers/tableControls.tsx
+var import_react4 = require("react");
+
+// src/react/tooltip.tsx
 var import_react3 = require("react");
 var import_jsx_runtime = require("react/jsx-runtime");
+var KEY = /* @__PURE__ */ Symbol.for("@rdub/file-tree/TooltipContext");
+var registry = globalThis;
+var TooltipContext = registry[KEY] ??= (0, import_react3.createContext)(void 0);
+
+// src/renderers/tableControls.tsx
+var import_jsx_runtime2 = require("react/jsx-runtime");
 function filterRows(rows, q, columns) {
   const needle = q.trim().toLowerCase();
   if (!rows || !needle) return rows;

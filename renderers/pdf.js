@@ -19,6 +19,18 @@ function basename(key) {
 import { useState } from "react";
 var defaultUseState = (_key, defaultValue) => useState(defaultValue);
 
+// src/react/tooltip.tsx
+import { cloneElement, createContext, useContext } from "react";
+import { jsx } from "react/jsx-runtime";
+var KEY = /* @__PURE__ */ Symbol.for("@rdub/file-tree/TooltipContext");
+var registry = globalThis;
+var TooltipContext = registry[KEY] ??= createContext(void 0);
+function Tip({ content, children }) {
+  const Tooltip = useContext(TooltipContext);
+  if (!content) return children;
+  return Tooltip ? /* @__PURE__ */ jsx(Tooltip, { content, children }) : cloneElement(children, { title: content });
+}
+
 // src/react/viewerHeight.ts
 var viewerHeight = (otherwise) => `var(--ft-viewer-height, ${otherwise})`;
 
@@ -136,7 +148,7 @@ async function storeDocument({ store, path, fullLoadMaxBytes, Transport, onError
 }
 
 // src/renderers/pdf.tsx
-import { jsx, jsxs } from "react/jsx-runtime";
+import { jsx as jsx2, jsxs } from "react/jsx-runtime";
 var FULL_LOAD_MAX_BYTES = 4 * 1048576;
 var MAX_EAGER_TEXT_PAGES = 200;
 var ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3];
@@ -162,7 +174,7 @@ var TEXT_LAYER_CSS = `
 `;
 var isCancelled = (e) => e instanceof Error && (e.name === "RenderingCancelledException" || e.name === "AbortException");
 function PdfJsViewer(props) {
-  return /* @__PURE__ */ jsx(PdfDocument, { ...props }, props.url ?? props.path);
+  return /* @__PURE__ */ jsx2(PdfDocument, { ...props }, props.url ?? props.path);
 }
 function PdfDocument(props) {
   const { usePersistedState, embedded = false, textLayer = true, maxHeight = "80vh" } = props;
@@ -248,7 +260,7 @@ function PdfDocument(props) {
   };
   const name = props.url === void 0 ? props.path : basename(new URL(props.url, "http://_").pathname);
   const nativeUrl = props.url ?? props.store.getUrl?.(props.path, { inline: true });
-  const native = nativeUrl && isLinkable(nativeUrl) && /* @__PURE__ */ jsx("a", { href: `${nativeUrl}#page=${page}`, target: "_blank", rel: "noreferrer", title: "Open in the browser's own viewer", children: "open \u2197" });
+  const native = nativeUrl && isLinkable(nativeUrl) && /* @__PURE__ */ jsx2(Tip, { content: "Open in the browser's own viewer", children: /* @__PURE__ */ jsx2("a", { href: `${nativeUrl}#page=${page}`, target: "_blank", rel: "noreferrer", children: "open \u2197" }) });
   if (error) return /* @__PURE__ */ jsxs("div", { style: { color: "salmon" }, children: [
     describeError(error),
     " ",
@@ -257,25 +269,25 @@ function PdfDocument(props) {
   const count = sizes.length;
   const eagerText = textLayer && drawn && loaded !== null && loaded.whole && count <= MAX_EAGER_TEXT_PAGES;
   return /* @__PURE__ */ jsxs("div", { children: [
-    /* @__PURE__ */ jsx("style", { children: TEXT_LAYER_CSS }),
+    /* @__PURE__ */ jsx2("style", { children: TEXT_LAYER_CSS }),
     /* @__PURE__ */ jsxs("div", { style: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.4em 1em", margin: "0 0 0.5em", fontSize: "0.9em" }, children: [
       /* @__PURE__ */ jsxs("span", { style: GROUP, children: [
-        /* @__PURE__ */ jsx(ToolButton, { label: "Previous page", disabled: !loaded || page <= 1, onClick: () => goTo(page - 1), children: "\u2039" }),
+        /* @__PURE__ */ jsx2(ToolButton, { label: "Previous page", disabled: !loaded || page <= 1, onClick: () => goTo(page - 1), children: "\u2039" }),
         /* @__PURE__ */ jsxs("span", { role: "status", style: { fontVariantNumeric: "tabular-nums" }, children: [
-          /* @__PURE__ */ jsx("b", { children: page }),
+          /* @__PURE__ */ jsx2("b", { children: page }),
           " / ",
           count || "\u2026"
         ] }),
-        /* @__PURE__ */ jsx(ToolButton, { label: "Next page", disabled: !loaded || page >= count, onClick: () => goTo(page + 1), children: "\u203A" }),
-        !embedded && /* @__PURE__ */ jsx(CopyLink, { href: linkTo, disabled: !loaded })
+        /* @__PURE__ */ jsx2(ToolButton, { label: "Next page", disabled: !loaded || page >= count, onClick: () => goTo(page + 1), children: "\u203A" }),
+        !embedded && /* @__PURE__ */ jsx2(CopyLink, { href: linkTo, disabled: !loaded })
       ] }),
       /* @__PURE__ */ jsxs("span", { style: GROUP, children: [
-        /* @__PURE__ */ jsx(ToolButton, { label: "Zoom out", disabled: zoom === ZOOMS[0], onClick: () => setZoom((z) => ZOOMS[ZOOMS.indexOf(z) - 1]), children: "\u2212" }),
-        /* @__PURE__ */ jsx(ToolButton, { label: "Fit width", disabled: zoom === 1, onClick: () => setZoom(1), children: zoom === 1 ? "fit" : `${zoom * 100}%` }),
-        /* @__PURE__ */ jsx(ToolButton, { label: "Zoom in", disabled: zoom === ZOOMS[ZOOMS.length - 1], onClick: () => setZoom((z) => ZOOMS[ZOOMS.indexOf(z) + 1]), children: "+" })
+        /* @__PURE__ */ jsx2(ToolButton, { label: "Zoom out", disabled: zoom === ZOOMS[0], onClick: () => setZoom((z) => ZOOMS[ZOOMS.indexOf(z) - 1]), children: "\u2212" }),
+        /* @__PURE__ */ jsx2(ToolButton, { label: "Fit width", disabled: zoom === 1, onClick: () => setZoom(1), children: zoom === 1 ? "fit" : `${zoom * 100}%` }),
+        /* @__PURE__ */ jsx2(ToolButton, { label: "Zoom in", disabled: zoom === ZOOMS[ZOOMS.length - 1], onClick: () => setZoom((z) => ZOOMS[ZOOMS.indexOf(z) + 1]), children: "+" })
       ] }),
       native,
-      props.url !== void 0 && isLinkable(props.url) && /* @__PURE__ */ jsx("a", { href: props.url, download: name, children: "download" })
+      props.url !== void 0 && isLinkable(props.url) && /* @__PURE__ */ jsx2("a", { href: props.url, download: name, children: "download" })
     ] }),
     /* @__PURE__ */ jsxs(
       "div",
@@ -299,10 +311,10 @@ function PdfDocument(props) {
             name,
             "\u2026"
           ] }),
-          loaded && /* @__PURE__ */ jsx("div", { style: { position: "relative", height: pagesHeight(boxes), width: boxes[0]?.width, margin: "0 auto" }, children: boxes.map((b, i) => {
+          loaded && /* @__PURE__ */ jsx2("div", { style: { position: "relative", height: pagesHeight(boxes), width: boxes[0]?.width, margin: "0 auto" }, children: boxes.map((b, i) => {
             const n = i + 1;
             const near = n >= first && n <= last;
-            return /* @__PURE__ */ jsx(
+            return /* @__PURE__ */ jsx2(
               PdfPage,
               {
                 ...loaded,
@@ -462,8 +474,8 @@ function PdfPage({ lib, doc, n, box, draw, text, onSize, onDraw }) {
         "--scale-round-y": "1px"
       },
       children: [
-        /* @__PURE__ */ jsx("div", { ref: canvasHost, style: { height: "100%" } }),
-        /* @__PURE__ */ jsx("div", { ref: textHost, "data-ft-pdf-text": "" }),
+        /* @__PURE__ */ jsx2("div", { ref: canvasHost, style: { height: "100%" } }),
+        /* @__PURE__ */ jsx2("div", { ref: textHost, "data-ft-pdf-text": "" }),
         error !== null && /* @__PURE__ */ jsxs("div", { style: { position: "absolute", inset: "0 0 auto", padding: "1em", color: "firebrick" }, children: [
           "page ",
           n,
@@ -484,7 +496,7 @@ function describeError(e) {
 }
 var GROUP = { display: "inline-flex", alignItems: "center", gap: "0.4em" };
 function ToolButton({ label, ...props }) {
-  return /* @__PURE__ */ jsx("button", { type: "button", "aria-label": label, title: label, style: { minWidth: "2.2em", padding: "0.2em 0.5em" }, ...props });
+  return /* @__PURE__ */ jsx2(Tip, { content: label, children: /* @__PURE__ */ jsx2("button", { type: "button", "aria-label": label, style: { minWidth: "2.2em", padding: "0.2em 0.5em" }, ...props }) });
 }
 function CopyLink({ href, disabled }) {
   const [copied, setCopied] = useState2(null);
@@ -493,7 +505,7 @@ function CopyLink({ href, disabled }) {
     const t = setTimeout(() => setCopied(null), 1500);
     return () => clearTimeout(t);
   }, [copied]);
-  return /* @__PURE__ */ jsx(ToolButton, { label: "Copy link to this page", disabled, onClick: () => {
+  return /* @__PURE__ */ jsx2(ToolButton, { label: "Copy link to this page", disabled, onClick: () => {
     void copy(href()).then(setCopied);
   }, children: copied === null ? "link" : copied ? "copied" : "copy failed" });
 }
@@ -515,7 +527,7 @@ async function copy(text) {
 }
 function makePdfViewer(options) {
   return function BoundPdfViewer(props) {
-    return /* @__PURE__ */ jsx(PdfJsViewer, { ...props, ...options });
+    return /* @__PURE__ */ jsx2(PdfJsViewer, { ...props, ...options });
   };
 }
 var pdf_default = PdfJsViewer;

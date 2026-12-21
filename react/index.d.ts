@@ -1,5 +1,5 @@
 import * as react_jsx_runtime from 'react/jsx-runtime';
-import { ReactNode, ComponentType, ComponentProps } from 'react';
+import { ReactNode, ComponentType, ReactElement, ComponentProps } from 'react';
 import { M as MarkdownCtx } from '../markdownLinks-CyvzSz5A.js';
 export { i as isPlainClick, m as markdownCtx, r as resolveTreeHref, a as resolveTreeKey } from '../markdownLinks-CyvzSz5A.js';
 import { Entry, Store, ZipEntriesResult, GetResult } from '../index.js';
@@ -138,6 +138,37 @@ interface DirListingProps {
     selectedPath?: string | null;
 }
 declare function DirListing({ store, prefix, routeBase, rootPrefix, q: qExternal, setQ: setQExternal, filterPlaceholder, usePersistedState, markdownRenderer, readmePosition, countRows, expandable, renderPreview, renderCell, treeSource, onHoverPath, highlightedPath, selectedPath }: DirListingProps): react_jsx_runtime.JSX.Element;
+
+/** What file-tree hands an app's tooltip component, for each of its
+ *  controls that has one (the listing's preview toggle, a table's sort and
+ *  column-resize handles, the PDF toolbar, …). */
+interface TooltipProps {
+    /** The tooltip's text. */
+    content: string;
+    /** The control it describes: one DOM element. Attach the tooltip's ref
+     *  and hover/focus handlers to it, keeping its own: some have an
+     *  `onClick` (with floating-ui, `getReferenceProps(children.props)`). */
+    children: ReactElement;
+}
+/** An app's tooltip, e.g. a floating-ui one. file-tree doesn't depend on a
+ *  tooltip library; without one its controls use the browser's `title`. */
+type TooltipComponent = ComponentType<TooltipProps>;
+/** Sets the tooltip for file-tree's controls below it. `<FileTree
+ *  tooltipRenderer>` does this; wrap an app in it to also cover viewers
+ *  used on their own. `value` undefined keeps any outer provider's. */
+declare function TooltipProvider({ value, children }: {
+    value: TooltipComponent | undefined;
+    children: ReactNode;
+}): react_jsx_runtime.JSX.Element;
+/** `children` with a tooltip saying `content`: the app's (see
+ *  {@link TooltipProvider}), or else the browser's `title`. No `content`,
+ *  no tooltip. */
+declare function Tip({ content, children }: {
+    content: string | undefined;
+    children: ReactElement<{
+        title?: string;
+    }>;
+}): react_jsx_runtime.JSX.Element;
 
 /** Optional renderer that converts a markdown source string into a
  *  React node. Pluggable so the lib doesn't bundle a markdown library;
@@ -355,6 +386,11 @@ interface FileTreeProps<R extends ParquetRenderer = ParquetRenderer> {
      *  custom `URLSearchParams` hook, etc.) by passing a function that
      *  matches the `PersistedState` signature. */
     usePersistedState?: PersistedState;
+    /** Tooltip for the tree's controls (the listing's preview toggle, sort
+     *  and resize handles, the PDF toolbar, …), e.g. an app's floating-ui
+     *  one; see `TooltipProps`. Default: the browser's `title`. Covers
+     *  viewers from every `@rdub/file-tree/renderers/*` entry too. */
+    tooltipRenderer?: TooltipComponent;
 }
 interface ViewerActionCtx {
     store: Store;
@@ -363,7 +399,7 @@ interface ViewerActionCtx {
     /** Set only when `kind` is `'zipEntry'` / `'tarEntry'`: the member name inside the archive. */
     entry?: string;
 }
-declare function FileTree<R extends ParquetRenderer = ParquetRenderer>({ store, routeBase, rootPrefix, extraTexty, title, titleHref, home, className, style, markdownRenderer, readmePosition, countRows, expandable, parquetRenderer, parquetOptions, viewers, jsonRenderer, jsonlRenderer, csvRenderer, notebookRenderer, pdfRenderer, codeRenderer, viewerActions, renderCell, renderCrumb, filterPlaceholder, usePersistedState, treeSource, treemapRenderer }: FileTreeProps<R>): react_jsx_runtime.JSX.Element;
+declare function FileTree<R extends ParquetRenderer = ParquetRenderer>({ store, routeBase, rootPrefix, extraTexty, title, titleHref, home, className, style, markdownRenderer, readmePosition, countRows, expandable, parquetRenderer, parquetOptions, viewers, jsonRenderer, jsonlRenderer, csvRenderer, notebookRenderer, pdfRenderer, codeRenderer, viewerActions, renderCell, renderCrumb, filterPlaceholder, usePersistedState, treeSource, treemapRenderer, tooltipRenderer }: FileTreeProps<R>): react_jsx_runtime.JSX.Element;
 
 /** Adapter from `Store` to hyparquet's `AsyncBuffer` shape
  *  (`{ byteLength: number; slice(start, end?): Promise<ArrayBuffer> }`).
@@ -613,8 +649,15 @@ declare function PdfViewer({ store, path }: PdfViewerProps): react_jsx_runtime.J
 
 declare function fmtSize(n: number | undefined): string;
 
+/** `name` with a `<wbr>` after each `_` and `.`, neither of which a browser
+ *  will break a line at. A long file name then wraps between its words, and
+ *  only when it doesn't fit; otherwise it would widen the page, or (with
+ *  `overflow-wrap: anywhere`) break mid-word. Leading ones stay attached
+ *  (`.gitignore`). */
+declare function breakable(name: string): ReactNode;
+
 /** Filter-string → predicate. Substring (case-insensitive) by default;
  *  if the value contains `*` or `?`, treats it as an anchored glob. */
 declare function makeMatcher(q: string): (s: string) => boolean;
 
-export { type AsyncBuffer, BinaryView, Breadcrumb, type CellColumn, type CellCtx, type CellRenderer, Codec, CompressedView, type Crumb, type CrumbCtx, type CrumbRenderer, type Decompressed, DirListing, type DirListingProps, FileTree, type FileTreeProps, HEXDUMP_BYTES, MAX_COMPRESSED_BYTES, MAX_DECOMPRESSED_BYTES, MarkdownCtx, type MarkdownRenderer, type MediaKind, MediaViewer, type MediaViewerProps, type ParquetRenderer, Parsed, PdfViewer, type PdfViewerProps, PersistedState, type ReadmeFormat, type ReadmePosition, RowCounter, type TarArchive, type TarEntry, TarEntryList, type TarEntryListProps, type TarEntryType, TarMember, TextViewer, type TextViewerProps, TreeSource, type TreemapRenderer, type TreemapRendererProps, type ViewerActionCtx, ViewerEntry, ViewerProps, ZipEntryList, type ZipEntryListProps, ZipEntryPreview, type ZipEntryPreviewProps, asyncBufferFromStore, bytesStore, decompress, fmtSize, hexdump, looksLikeText, makeMatcher, parseTar, pickArchiveReadme, pickReadme, readTar, readZipEntries, readZipEntry, readmeFormat, tarEntryBytes };
+export { type AsyncBuffer, BinaryView, Breadcrumb, type CellColumn, type CellCtx, type CellRenderer, Codec, CompressedView, type Crumb, type CrumbCtx, type CrumbRenderer, type Decompressed, DirListing, type DirListingProps, FileTree, type FileTreeProps, HEXDUMP_BYTES, MAX_COMPRESSED_BYTES, MAX_DECOMPRESSED_BYTES, MarkdownCtx, type MarkdownRenderer, type MediaKind, MediaViewer, type MediaViewerProps, type ParquetRenderer, Parsed, PdfViewer, type PdfViewerProps, PersistedState, type ReadmeFormat, type ReadmePosition, RowCounter, type TarArchive, type TarEntry, TarEntryList, type TarEntryListProps, type TarEntryType, TarMember, TextViewer, type TextViewerProps, Tip, type TooltipComponent, type TooltipProps, TooltipProvider, TreeSource, type TreemapRenderer, type TreemapRendererProps, type ViewerActionCtx, ViewerEntry, ViewerProps, ZipEntryList, type ZipEntryListProps, ZipEntryPreview, type ZipEntryPreviewProps, asyncBufferFromStore, breakable, bytesStore, decompress, fmtSize, hexdump, looksLikeText, makeMatcher, parseTar, pickArchiveReadme, pickReadme, readTar, readZipEntries, readZipEntry, readmeFormat, tarEntryBytes };

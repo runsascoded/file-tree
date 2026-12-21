@@ -38,17 +38,29 @@ __export(json_exports, {
   useOpenState: () => useOpenState
 });
 module.exports = __toCommonJS(json_exports);
-var import_react2 = require("react");
+var import_react3 = require("react");
 
 // src/react/persistedState.ts
 var import_react = require("react");
 var defaultUseState = (_key, defaultValue) => (0, import_react.useState)(defaultValue);
 
+// src/react/tooltip.tsx
+var import_react2 = require("react");
+var import_jsx_runtime = require("react/jsx-runtime");
+var KEY = /* @__PURE__ */ Symbol.for("@rdub/file-tree/TooltipContext");
+var registry = globalThis;
+var TooltipContext = registry[KEY] ??= (0, import_react2.createContext)(void 0);
+function Tip({ content, children }) {
+  const Tooltip = (0, import_react2.useContext)(TooltipContext);
+  if (!content) return children;
+  return Tooltip ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Tooltip, { content, children }) : (0, import_react2.cloneElement)(children, { title: content });
+}
+
 // src/react/viewerHeight.ts
 var viewerHeight = (otherwise) => `var(--ft-viewer-height, ${otherwise})`;
 
 // src/renderers/json.tsx
-var import_jsx_runtime = require("react/jsx-runtime");
+var import_jsx_runtime2 = require("react/jsx-runtime");
 var COLORS = {
   key: "rgb(180, 200, 240)",
   string: "rgb(220, 180, 130)",
@@ -63,7 +75,7 @@ var FONT = "ui-monospace, monospace";
 var INDENT = "1.4em";
 function makeJsonTreeRenderer({ renderValue, renderKey, initialOpenDepth = 1, parse, label = "JSON", jqDebounceMs = 300, runJq = defaultRunJq } = {}) {
   return function renderJson(source, usePersistedState) {
-    return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+    return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
       JsonViewer,
       {
         source,
@@ -84,9 +96,9 @@ function JsonViewer({ source, usePersistedState, renderValue, renderKey, initial
   const use = usePersistedState ?? defaultUseState;
   const [q, setQ] = use("q", "");
   const [jq, setJq] = use("jq", "");
-  const [jqDraft, setJqDraft] = (0, import_react2.useState)(jq);
-  (0, import_react2.useEffect)(() => setJqDraft(jq), [jq]);
-  (0, import_react2.useEffect)(() => {
+  const [jqDraft, setJqDraft] = (0, import_react3.useState)(jq);
+  (0, import_react3.useEffect)(() => setJqDraft(jq), [jq]);
+  (0, import_react3.useEffect)(() => {
     if (jqDraft === jq) return;
     if (jqDebounceMs <= 0) {
       setJq(jqDraft);
@@ -95,11 +107,11 @@ function JsonViewer({ source, usePersistedState, renderValue, renderKey, initial
     const t = setTimeout(() => setJq(jqDraft), jqDebounceMs);
     return () => clearTimeout(t);
   }, [jqDraft, jqDebounceMs]);
-  const [expandVersion, setExpandVersion] = (0, import_react2.useState)(0);
+  const [expandVersion, setExpandVersion] = (0, import_react3.useState)(0);
   const [forceDepth, setForceDepth] = usePersistedDepth(use);
-  const [copyToast, setCopyToast] = (0, import_react2.useState)(null);
-  const [asyncParsed, setAsyncParsed] = (0, import_react2.useState)(null);
-  (0, import_react2.useEffect)(() => {
+  const [copyToast, setCopyToast] = (0, import_react3.useState)(null);
+  const [asyncParsed, setAsyncParsed] = (0, import_react3.useState)(null);
+  (0, import_react3.useEffect)(() => {
     if (!parse) return;
     let cancelled = false;
     setAsyncParsed(null);
@@ -126,10 +138,10 @@ function JsonViewer({ source, usePersistedState, renderValue, renderKey, initial
       parseError = String(e);
     }
   }
-  const [jqResult, setJqResult] = (0, import_react2.useState)(null);
-  const [jqError, setJqError] = (0, import_react2.useState)(null);
-  const [jqLoading, setJqLoading] = (0, import_react2.useState)(false);
-  (0, import_react2.useEffect)(() => {
+  const [jqResult, setJqResult] = (0, import_react3.useState)(null);
+  const [jqError, setJqError] = (0, import_react3.useState)(null);
+  const [jqLoading, setJqLoading] = (0, import_react3.useState)(false);
+  (0, import_react3.useEffect)(() => {
     if (parseError || parsing || jq.trim() === "") {
       setJqResult(null);
       setJqError(null);
@@ -154,19 +166,19 @@ function JsonViewer({ source, usePersistedState, renderValue, renderKey, initial
     };
   }, [source, jq, parseError, parsing, runJq]);
   const value = jqResult ? jqResult.value : parsed;
-  const matches = (0, import_react2.useMemo)(() => q.trim() === "" || value === void 0 ? null : collectMatchPaths(value, q), [value, q]);
-  if (parsing) return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { style: { opacity: 0.6 }, children: [
+  const matches = (0, import_react3.useMemo)(() => q.trim() === "" || value === void 0 ? null : collectMatchPaths(value, q), [value, q]);
+  if (parsing) return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { style: { opacity: 0.6 }, children: [
     "parsing ",
     label,
     "\u2026"
   ] });
   if (parseError) {
-    return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { style: { color: "salmon", fontSize: "0.85em", marginBottom: "0.4em" }, children: [
+    return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { style: { color: "salmon", fontSize: "0.85em", marginBottom: "0.4em" }, children: [
         parseError,
         " \u2014 showing raw text:"
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(RawPre, { children: source })
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(RawPre, { children: source })
     ] });
   }
   function copyPath(path) {
@@ -177,9 +189,9 @@ function JsonViewer({ source, usePersistedState, renderValue, renderKey, initial
     }).catch(() => {
     });
   }
-  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { style: { fontFamily: FONT, fontSize: "0.85em" }, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { style: { display: "flex", alignItems: "center", gap: "0.5em", marginBottom: "0.5em", flexWrap: "wrap" }, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { style: { fontFamily: FONT, fontSize: "0.85em" }, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { style: { display: "flex", alignItems: "center", gap: "0.5em", marginBottom: "0.5em", flexWrap: "wrap" }, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
         "input",
         {
           type: "search",
@@ -189,7 +201,7 @@ function JsonViewer({ source, usePersistedState, renderValue, renderKey, initial
           style: inputStyle
         }
       ),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
         "input",
         {
           type: "text",
@@ -200,45 +212,42 @@ function JsonViewer({ source, usePersistedState, renderValue, renderKey, initial
           spellCheck: false
         }
       ),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { style: { display: "inline-flex", alignItems: "center", gap: "0.25em" }, children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { style: { opacity: 0.6, fontSize: "0.85em" }, children: "depth" }),
-        [0, 1, 2, 3].map((d) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { style: { display: "inline-flex", alignItems: "center", gap: "0.25em" }, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { style: { opacity: 0.6, fontSize: "0.85em" }, children: "depth" }),
+        [0, 1, 2, 3].map((d) => /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Tip, { content: d === 0 ? "Collapse all" : `Expand to depth ${d}`, children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
           "button",
           {
             onClick: () => {
               setForceDepth(d);
               setExpandVersion((v) => v + 1);
             },
-            title: d === 0 ? "Collapse all" : `Expand to depth ${d}`,
             style: btnStyle,
             children: d
-          },
-          d
-        )),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+          }
+        ) }, d)),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Tip, { content: "Expand all", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
           "button",
           {
             onClick: () => {
               setForceDepth(EXPAND_ALL);
               setExpandVersion((v) => v + 1);
             },
-            title: "Expand all",
             style: btnStyle,
             children: "all"
           }
-        )
+        ) })
       ] }),
-      copyToast !== null && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { style: { opacity: 0.7, fontSize: "0.85em" }, children: [
+      copyToast !== null && /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { style: { opacity: 0.7, fontSize: "0.85em" }, children: [
         "copied ",
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("code", { children: copyToast })
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("code", { children: copyToast })
       ] })
     ] }),
-    jqLoading && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { style: { opacity: 0.6, marginBottom: "0.4em" }, children: "running jq\u2026" }),
-    jqError && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { style: { color: "salmon", fontSize: "0.85em", marginBottom: "0.4em" }, children: [
+    jqLoading && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { style: { opacity: 0.6, marginBottom: "0.4em" }, children: "running jq\u2026" }),
+    jqError && /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { style: { color: "salmon", fontSize: "0.85em", marginBottom: "0.4em" }, children: [
       "jq error: ",
       jqError
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "rdub-file-tree-json-tree", style: { overflowX: "auto", maxHeight: viewerHeight("80vh") }, children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "rdub-file-tree-json-tree", style: { overflowX: "auto", maxHeight: viewerHeight("80vh") }, children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
       Node,
       {
         value,
@@ -277,7 +286,7 @@ var btnStyle = {
   cursor: "pointer"
 };
 function RawPre({ children }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("pre", { style: {
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("pre", { style: {
     background: "rgba(127,127,127,0.08)",
     padding: "0.6em 0.8em",
     borderRadius: 4,
@@ -289,70 +298,70 @@ function RawPre({ children }) {
   }, children });
 }
 function scalarNode(value, q) {
-  if (value === null) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { style: { color: COLORS.null }, children: "null" });
-  if (typeof value === "string") return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(HighlightedString, { value, q });
-  if (typeof value === "number") return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { style: { color: COLORS.number }, children: value });
-  if (typeof value === "boolean") return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { style: { color: COLORS.bool }, children: String(value) });
+  if (value === null) return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { style: { color: COLORS.null }, children: "null" });
+  if (typeof value === "string") return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(HighlightedString, { value, q });
+  if (typeof value === "number") return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { style: { color: COLORS.number }, children: value });
+  if (typeof value === "boolean") return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { style: { color: COLORS.bool }, children: String(value) });
   return null;
 }
 function Node({ value, path, depth, initialOpenDepth, keyName, q, matches, forceDepth, forceOpenVersion, copyPath, renderValue, renderKey, root }) {
   const scalar = scalarNode(value, q);
   if (scalar !== null) {
-    if (!renderValue) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_jsx_runtime.Fragment, { children: scalar });
-    return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_jsx_runtime.Fragment, { children: renderValue({ value, path, key: keyName, defaultNode: scalar }) });
+    if (!renderValue) return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(import_jsx_runtime2.Fragment, { children: scalar });
+    return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(import_jsx_runtime2.Fragment, { children: renderValue({ value, path, key: keyName, defaultNode: scalar }) });
   }
   const rest = { path, depth, initialOpenDepth, q, matches, forceDepth, forceOpenVersion, copyPath, renderValue, renderKey, root, initialOpen: depth < initialOpenDepth };
   if (Array.isArray(value)) {
-    return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ArrayNode, { value, ...rest });
+    return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(ArrayNode, { value, ...rest });
   }
   if (typeof value === "object") {
-    return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ObjectNode, { value, ...rest });
+    return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(ObjectNode, { value, ...rest });
   }
-  return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: String(value) });
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { children: String(value) });
 }
 function ArrayNode({ value, path, depth, initialOpenDepth, q, matches, forceDepth, forceOpenVersion, initialOpen, copyPath, renderValue, renderKey, root }) {
   const matchedHere = matches?.has(path) ?? false;
   const [open, setOpen] = useOpenState(initialOpen, forceDepth === null ? null : depth < forceDepth, forceOpenVersion, matchedHere);
-  if (value.length === 0) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { style: { color: COLORS.punct }, children: "[]" });
-  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
-    /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Toggle, { open, onClick: () => setOpen((o) => !o) }),
-    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { style: { color: COLORS.punct }, children: "[" }),
-    open ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { style: { marginLeft: INDENT }, children: value.map((v, i) => {
+  if (value.length === 0) return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { style: { color: COLORS.punct }, children: "[]" });
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Toggle, { open, onClick: () => setOpen((o) => !o) }),
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { style: { color: COLORS.punct }, children: "[" }),
+    open ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { style: { marginLeft: INDENT }, children: value.map((v, i) => {
       const childPath = `${path}[${i}]`;
-      return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Node, { value: v, path: childPath, depth: depth + 1, initialOpenDepth, q, matches, forceDepth, forceOpenVersion, copyPath, renderValue, renderKey, root }),
-        i < value.length - 1 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { style: { color: COLORS.punct }, children: "," })
+      return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Node, { value: v, path: childPath, depth: depth + 1, initialOpenDepth, q, matches, forceDepth, forceOpenVersion, copyPath, renderValue, renderKey, root }),
+        i < value.length - 1 && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { style: { color: COLORS.punct }, children: "," })
       ] }, i);
-    }) }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { style: { color: COLORS.punct, opacity: 0.7 }, children: [
+    }) }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { style: { color: COLORS.punct, opacity: 0.7 }, children: [
       " ",
       value.length,
       " items "
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { style: { color: COLORS.punct }, children: "]" })
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { style: { color: COLORS.punct }, children: "]" })
   ] });
 }
 function ObjectNode({ value, path, depth, initialOpenDepth, q, matches, forceDepth, forceOpenVersion, initialOpen, copyPath, renderValue, renderKey, root }) {
   const matchedHere = matches?.has(path) ?? false;
   const [open, setOpen] = useOpenState(initialOpen, forceDepth === null ? null : depth < forceDepth, forceOpenVersion, matchedHere);
   const keys = Object.keys(value);
-  if (keys.length === 0) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { style: { color: COLORS.punct }, children: "{}" });
-  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
-    /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Toggle, { open, onClick: () => setOpen((o) => !o) }),
-    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { style: { color: COLORS.punct }, children: "{" }),
-    open ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { style: { marginLeft: INDENT }, children: keys.map((k, i) => {
+  if (keys.length === 0) return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { style: { color: COLORS.punct }, children: "{}" });
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Toggle, { open, onClick: () => setOpen((o) => !o) }),
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { style: { color: COLORS.punct }, children: "{" }),
+    open ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { style: { marginLeft: INDENT }, children: keys.map((k, i) => {
       const childPath = `${path}${jqKeySegment(k)}`;
-      return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
-        renderKey ? renderKey({ key: k, path: childPath, root, defaultNode: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(KeyLabel, { keyName: k, q, path: childPath, copyPath }) }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(KeyLabel, { keyName: k, q, path: childPath, copyPath }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { style: { color: COLORS.punct }, children: ": " }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Node, { value: value[k], path: childPath, depth: depth + 1, initialOpenDepth, keyName: k, q, matches, forceDepth, forceOpenVersion, copyPath, renderValue, renderKey, root }),
-        i < keys.length - 1 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { style: { color: COLORS.punct }, children: "," })
+      return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { children: [
+        renderKey ? renderKey({ key: k, path: childPath, root, defaultNode: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(KeyLabel, { keyName: k, q, path: childPath, copyPath }) }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(KeyLabel, { keyName: k, q, path: childPath, copyPath }),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { style: { color: COLORS.punct }, children: ": " }),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Node, { value: value[k], path: childPath, depth: depth + 1, initialOpenDepth, keyName: k, q, matches, forceDepth, forceOpenVersion, copyPath, renderValue, renderKey, root }),
+        i < keys.length - 1 && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { style: { color: COLORS.punct }, children: "," })
       ] }, k);
-    }) }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { style: { color: COLORS.punct, opacity: 0.7 }, children: [
+    }) }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { style: { color: COLORS.punct, opacity: 0.7 }, children: [
       " ",
       keys.length,
       " keys "
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { style: { color: COLORS.punct }, children: "}" })
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { style: { color: COLORS.punct }, children: "}" })
   ] });
 }
 var EXPAND_ALL = 99;
@@ -361,16 +370,16 @@ function usePersistedDepth(use) {
   return [raw < 0 ? null : raw === 0 ? 0 : raw, setRaw];
 }
 function useOpenState(initialOpen, forceOpen, forceOpenVersion, matchedHere) {
-  const [open, setOpenRaw] = (0, import_react2.useState)(forceOpen ?? initialOpen);
-  const [lastVersion, setLastVersion] = (0, import_react2.useState)(forceOpenVersion);
+  const [open, setOpenRaw] = (0, import_react3.useState)(forceOpen ?? initialOpen);
+  const [lastVersion, setLastVersion] = (0, import_react3.useState)(forceOpenVersion);
   if (forceOpenVersion !== lastVersion) {
     setLastVersion(forceOpenVersion);
     if (forceOpen !== null) setOpenRaw(forceOpen);
   }
-  const openedBySearch = (0, import_react2.useRef)(false);
-  const openRef = (0, import_react2.useRef)(open);
+  const openedBySearch = (0, import_react3.useRef)(false);
+  const openRef = (0, import_react3.useRef)(open);
   openRef.current = open;
-  (0, import_react2.useEffect)(() => {
+  (0, import_react3.useEffect)(() => {
     if (matchedHere) {
       if (!openRef.current) {
         openedBySearch.current = true;
@@ -381,36 +390,35 @@ function useOpenState(initialOpen, forceOpen, forceOpenVersion, matchedHere) {
       setOpenRaw(false);
     }
   }, [matchedHere]);
-  const setOpen = (0, import_react2.useCallback)((v) => {
+  const setOpen = (0, import_react3.useCallback)((v) => {
     openedBySearch.current = false;
     setOpenRaw(v);
   }, []);
   return [open, setOpen];
 }
 function KeyLabel({ keyName, q, path, copyPath }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Tip, { content: `copy ${path || "."}`, children: /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
     "span",
     {
       onClick: () => copyPath(path),
-      title: `copy ${path || "."}`,
       style: { color: COLORS.key, cursor: "pointer" },
       children: [
         '"',
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(HighlightedText, { text: keyName, q }),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(HighlightedText, { text: keyName, q }),
         '"'
       ]
     }
-  );
+  ) });
 }
 function HighlightedString({ value, q }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { style: { color: COLORS.string }, children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { style: { color: COLORS.string }, children: [
     '"',
-    /* @__PURE__ */ (0, import_jsx_runtime.jsx)(HighlightedText, { text: value, q }),
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(HighlightedText, { text: value, q }),
     '"'
   ] });
 }
 function HighlightedText({ text, q }) {
-  if (!q) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_jsx_runtime.Fragment, { children: text });
+  if (!q) return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(import_jsx_runtime2.Fragment, { children: text });
   const lower = text.toLowerCase();
   const needle = q.toLowerCase();
   const parts = [];
@@ -422,13 +430,13 @@ function HighlightedText({ text, q }) {
       break;
     }
     if (found > i) parts.push(text.slice(i, found));
-    parts.push(/* @__PURE__ */ (0, import_jsx_runtime.jsx)("mark", { style: { background: COLORS.match, color: "inherit", padding: 0 }, children: text.slice(found, found + needle.length) }, found));
+    parts.push(/* @__PURE__ */ (0, import_jsx_runtime2.jsx)("mark", { style: { background: COLORS.match, color: "inherit", padding: 0 }, children: text.slice(found, found + needle.length) }, found));
     i = found + needle.length;
   }
-  return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_jsx_runtime.Fragment, { children: parts });
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(import_jsx_runtime2.Fragment, { children: parts });
 }
 function Toggle({ open, onClick }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
     "button",
     {
       onClick,

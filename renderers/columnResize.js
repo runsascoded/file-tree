@@ -5,8 +5,20 @@ import { useCallback, useEffect, useMemo, useRef, useState as useState2 } from "
 import { useState } from "react";
 var defaultUseState = (_key, defaultValue) => useState(defaultValue);
 
-// src/renderers/columnResize.tsx
+// src/react/tooltip.tsx
+import { cloneElement, createContext, useContext } from "react";
 import { jsx } from "react/jsx-runtime";
+var KEY = /* @__PURE__ */ Symbol.for("@rdub/file-tree/TooltipContext");
+var registry = globalThis;
+var TooltipContext = registry[KEY] ??= createContext(void 0);
+function Tip({ content, children }) {
+  const Tooltip = useContext(TooltipContext);
+  if (!content) return children;
+  return Tooltip ? /* @__PURE__ */ jsx(Tooltip, { content, children }) : cloneElement(children, { title: content });
+}
+
+// src/renderers/columnResize.tsx
+import { jsx as jsx2 } from "react/jsx-runtime";
 var MIN_WIDTH = 40;
 var FIT_SLACK = 2;
 var DRAG_THRESHOLD = 3;
@@ -143,13 +155,12 @@ function useColumnWidths({ on, scope, columns, path, usePersistedState }) {
 }
 function ColumnResizeHandle({ col, widths }) {
   const [hot, setHot] = useState2(false);
-  return /* @__PURE__ */ jsx(
+  return /* @__PURE__ */ jsx2(
     "span",
     {
       role: "separator",
       "aria-orientation": "vertical",
       "aria-label": `Resize ${col} column`,
-      title: "Drag to resize \xB7 double-click to fit",
       onPointerEnter: () => setHot(true),
       onPointerLeave: () => setHot(false),
       onPointerDown: (e) => widths.startResize(col, e),
@@ -165,7 +176,8 @@ function ColumnResizeHandle({ col, widths }) {
         touchAction: "none",
         userSelect: "none",
         borderRight: `2px solid ${hot ? "rgba(127,127,127,0.7)" : "transparent"}`
-      }
+      },
+      children: /* @__PURE__ */ jsx2(Tip, { content: "Drag to resize \xB7 double-click to fit", children: /* @__PURE__ */ jsx2("span", { style: { position: "absolute", inset: 0 } }) })
     }
   );
 }
