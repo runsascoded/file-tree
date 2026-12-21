@@ -20,4 +20,25 @@ Viewers scroll in a box of their own, 70vh or 80vh tall at most. Two CSS variabl
 | `--ft-viewer-height` | a file page's viewer | the viewer's own |
 | `--ft-preview-height` | a [preview in a listing](listings.md#previews-in-place) | `22em` |
 
+## Tooltips
+
+The tree's controls explain themselves on hover: the listing's preview toggle, a table's sort arrows, column-resize handles and column picker, the JSON viewer's depth buttons, the PDF toolbar. By default that's the browser's `title`, slow to appear and unstyleable. Pass your own tooltip and they use it instead:
+
+```tsx
+import { FileTree, type TooltipProps } from '@rdub/file-tree/react'
+
+function Tooltip({ content, children }: TooltipProps) {
+  // e.g. floating-ui: attach `getReferenceProps({ ...children.props, ref })`
+  // to `children`, and render `content` in a `FloatingPortal` while open.
+}
+
+<FileTree store={store} routeBase="/files" tooltipRenderer={Tooltip} />
+```
+
+`children` is the control itself, a single DOM element. Merge its own props into what you attach rather than replacing them, since several controls have an `onClick`. The demo site's [`Tooltip`] is a complete floating-ui one.
+
+`tooltipRenderer` reaches every viewer the tree renders, including those from `@rdub/file-tree/renderers/*`. For viewers you render on their own, outside a `<FileTree>`, wrap them (or the whole app) in `<TooltipProvider value={Tooltip}>`. Table cells are separate: a clipped value's tooltip is set by the table's `elide.tooltip` (see the [Elide demo]).
+
 [`color-scheme`]: https://developer.mozilla.org/en-US/docs/Web/CSS/color-scheme
+[`Tooltip`]: https://github.com/runsascoded/file-tree/blob/main/site/src/components/Tooltip.tsx
+[Elide demo]: https://file-tree.rbw.sh/elide

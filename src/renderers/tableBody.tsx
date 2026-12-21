@@ -18,6 +18,7 @@ import { dimPathNode, runRenderer, treeChildNode } from './ditto'
 import { groupHash, parseFolds, tableLayout, type BodyItem, type DittoOption, type GroupRows, type PathsOption, type RowGroup } from './tableRuns'
 import { useStableCallback } from './tableControls'
 import { defaultUseState, type PersistedState } from '../react/persistedState'
+import { Tip } from '../react/tooltip'
 
 export interface TableRowsProps<C extends TableColumn = TableColumn> {
   /** The page, in display order (after sort/filter). */
@@ -379,17 +380,17 @@ export function TableRows<C extends TableColumn = TableColumn>({
       background: 'var(--ft-run-bg, Canvas)', boxShadow: '0 3px 6px -3px rgba(0,0,0,0.5)',
     }}>
       {crumbs.map((g, k) => (
-        <div
-          key={g.key}
-          onClick={() => scrollToGroup(g)}
-          title={g.title ?? (typeof g.label === 'string' ? g.label : undefined)}
-          style={{
-            ...TD_STYLE, maxWidth: 'none', cursor: 'pointer', direction: 'ltr',
-            paddingLeft: `calc(0.6em + ${k * INDENT_EM}em)`, borderBottom: `1px solid ${ROW_LINE}`,
-          }}
-        >
-          {groupLabel(g, false, g.end - g.start, () => toggleFold(g.key))}
-        </div>
+        <Tip key={g.key} content={g.title ?? (typeof g.label === 'string' ? g.label : undefined)}>
+          <div
+            onClick={() => scrollToGroup(g)}
+            style={{
+              ...TD_STYLE, maxWidth: 'none', cursor: 'pointer', direction: 'ltr',
+              paddingLeft: `calc(0.6em + ${k * INDENT_EM}em)`, borderBottom: `1px solid ${ROW_LINE}`,
+            }}
+          >
+            {groupLabel(g, false, g.end - g.start, () => toggleFold(g.key))}
+          </div>
+        </Tip>
       ))}
     </div>,
     crumbHost,
@@ -413,7 +414,11 @@ export function PathNote({ note, onSort }: { note: string | undefined; onSort?: 
     marginLeft: '0.5em', fontSize: '0.8em', fontWeight: 400, opacity: 0.75, padding: '0 0.4em',
     border: '1px dashed currentColor', borderRadius: 3, background: 'transparent', color: 'inherit', font: 'inherit',
   }
-  return onSort
-    ? <button type="button" title={note} onClick={e => { e.stopPropagation(); onSort() }} style={{ ...style, cursor: 'pointer' }}>sort for tree</button>
-    : <span title={note} style={style}>tree needs sort</span>
+  return (
+    <Tip content={note}>
+      {onSort
+        ? <button type="button" onClick={e => { e.stopPropagation(); onSort() }} style={{ ...style, cursor: 'pointer' }}>sort for tree</button>
+        : <span style={style}>tree needs sort</span>}
+    </Tip>
+  )
 }

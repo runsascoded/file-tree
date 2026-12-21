@@ -33,7 +33,8 @@ test.describe('runs demo', () => {
   test('a path tree needs the page sorted by path; its chip sorts', async ({ page }) => {
     await page.goto('/runs?g=p')
     const chip = table(page).getByRole('button', { name: 'sort for tree' })
-    await expect(chip).toHaveAttribute('title', /only when sorted by this column/)
+    await chip.hover()
+    await expect(page.getByRole('tooltip')).toHaveText(/only when sorted by this column/)
     await expect(table(page).locator('tr[data-group]')).toHaveCount(0)
 
     await chip.click()

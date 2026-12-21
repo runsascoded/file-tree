@@ -12,6 +12,7 @@
  *  the user always sees something. */
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { defaultUseState, type PersistedState } from '../react/persistedState'
+import { Tip } from '../react/tooltip'
 import { viewerHeight } from '../react/viewerHeight'
 
 const COLORS = {
@@ -266,18 +267,19 @@ function JsonViewer({ source, usePersistedState, renderValue, renderKey, initial
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25em' }}>
           <span style={{ opacity: 0.6, fontSize: '0.85em' }}>depth</span>
           {([0, 1, 2, 3] as const).map(d => (
-            <button
-              key={d}
-              onClick={() => { setForceDepth(d); setExpandVersion(v => v + 1) }}
-              title={d === 0 ? 'Collapse all' : `Expand to depth ${d}`}
-              style={btnStyle}
-            >{d}</button>
+            <Tip key={d} content={d === 0 ? 'Collapse all' : `Expand to depth ${d}`}>
+              <button
+                onClick={() => { setForceDepth(d); setExpandVersion(v => v + 1) }}
+                style={btnStyle}
+              >{d}</button>
+            </Tip>
           ))}
-          <button
-            onClick={() => { setForceDepth(EXPAND_ALL); setExpandVersion(v => v + 1) }}
-            title="Expand all"
-            style={btnStyle}
-          >all</button>
+          <Tip content="Expand all">
+            <button
+              onClick={() => { setForceDepth(EXPAND_ALL); setExpandVersion(v => v + 1) }}
+              style={btnStyle}
+            >all</button>
+          </Tip>
         </span>
         {copyToast !== null && (
           <span style={{ opacity: 0.7, fontSize: '0.85em' }}>
@@ -520,13 +522,14 @@ export function useOpenState(initialOpen: boolean, forceOpen: boolean | null, fo
 
 function KeyLabel({ keyName, q, path, copyPath }: { keyName: string; q: string; path: string; copyPath: (p: string) => void }) {
   return (
-    <span
-      onClick={() => copyPath(path)}
-      title={`copy ${path || '.'}`}
-      style={{ color: COLORS.key, cursor: 'pointer' }}
-    >
-      "<HighlightedText text={keyName} q={q} />"
-    </span>
+    <Tip content={`copy ${path || '.'}`}>
+      <span
+        onClick={() => copyPath(path)}
+        style={{ color: COLORS.key, cursor: 'pointer' }}
+      >
+        "<HighlightedText text={keyName} q={q} />"
+      </span>
+    </Tip>
   )
 }
 

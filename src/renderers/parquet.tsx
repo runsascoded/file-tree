@@ -34,6 +34,7 @@ export {
 export type { ParquetColumn, ParquetColumnStats, ParquetMeta, RowGroupInfo } from './parquetData'
 import { fmtSize } from '../react/fmt'
 import { defaultUseState } from '../react/persistedState'
+import { Tip } from '../react/tooltip'
 import type { ViewerProps } from '../react/viewers'
 import { formatTemporal, inferColumnFormats, type TemporalColumn, type TemporalFormat } from './temporal'
 import { ColumnPicker, FilterInput, filterRows, useColumnVisibility, useFilter, usePageNotify } from './tableControls'
@@ -447,7 +448,17 @@ export function ParquetViewer({ store, path, usePersistedState, embedded, render
                 // The sort control is *absent* above the threshold, not
                 // disabled: a greyed arrow invites a click and teaches
                 // nothing, while the streaming note explains itself.
-                const label = title ? <span title={title}>{c.name}</span> : c.name
+                const label = title ? <Tip content={title}><span>{c.name}</span></Tip> : c.name
+                // The sort tooltip sits inside the button, not on it: an
+                // app's tooltip may replace the button's own key handler,
+                // and nested ones would open together. With stats on the
+                // name, it's the arrow's; otherwise the whole label's.
+                const glyph = (
+                  <span style={{ opacity: sort.column === c.name ? 0.8 : 0.3, marginLeft: '0.3em', fontSize: '0.85em' }}>
+                    {sortGlyph(c.name, sort)}
+                  </span>
+                )
+                const sortTip = `Sort by ${c.name}`
                 const defaultNode = smallTable
                   ? (
                     <span
@@ -455,13 +466,11 @@ export function ParquetViewer({ store, path, usePersistedState, embedded, render
                       tabIndex={0}
                       onClick={() => { sort.toggle(c.name); setRowPage(0) }}
                       onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); sort.toggle(c.name); setRowPage(0) } }}
-                      title={`Sort by ${c.name}`}
                       style={{ cursor: 'pointer', userSelect: 'none' }}
                     >
-                      {label}
-                      <span style={{ opacity: sort.column === c.name ? 0.8 : 0.3, marginLeft: '0.3em', fontSize: '0.85em' }}>
-                        {sortGlyph(c.name, sort)}
-                      </span>
+                      {title
+                        ? <>{label}<Tip content={sortTip}>{glyph}</Tip></>
+                        : <Tip content={sortTip}><span>{c.name}{glyph}</span></Tip>}
                     </span>
                   )
                   : label

@@ -1,4 +1,6 @@
 import { Link, Route, Routes } from 'react-router-dom'
+import { TooltipProvider } from '@rdub/file-tree/react'
+import { Tooltip } from './components/Tooltip'
 import { OgPreview } from './routes/OgPreview'
 import { Home } from './routes/Home'
 import { MockDemo } from './routes/MockDemo'
@@ -15,7 +17,7 @@ import { SnapshotDemo } from './routes/SnapshotDemo'
 
 export function App() {
   return (
-    <>
+    <TooltipProvider value={Tooltip}>
       <header>
         <h1><Link to="/" style={{ color: 'inherit', textDecoration: 'none' }}>@rdub/file-tree</Link></h1>
         <nav>
@@ -56,6 +58,6 @@ export function App() {
           <Route path="/*" element={<Home />} />
         </Routes>
       </main>
-    </>
+    </TooltipProvider>
   )
 }

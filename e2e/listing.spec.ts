@@ -254,3 +254,43 @@ test.describe('CSV as text', () => {
     await expect(page.locator('main table')).toHaveCount(1)
   })
 })
+
+test.describe('tooltips', () => {
+  // The site hands file-tree a floating-ui tooltip (`TooltipProvider` in
+  // `App`), and its controls use that in place of the browser's `title`:
+  // the listing's own, and a preview's table, which is another bundle
+  // (`/renderers/parquet`) with its own copy of the tooltip context.
+  const tooltip = (page: Page) => page.getByRole('tooltip')
+
+  test("the listing's controls and a preview's table use the app's", async ({ page }) => {
+    await page.goto(`${SAMPLES}&open=events.parquet`)
+    const button = disclosure(page, 'events.parquet')
+    await button.hover()
+    await expect(tooltip(page)).toHaveText('Hide preview')
+    expect(await button.getAttribute('title')).toBe(null)
+
+    const table = preview(page, 'samples/events.parquet')
+    await table.getByRole('button', { name: /^columns / }).hover()
+    await expect(tooltip(page)).toHaveText('Show or hide columns')
+    // Cells keep theirs (`elide`'s, a separate setting), as do the demo's
+    // own format pickers (`renderHeader`).
+    expect(await table.locator('thead [title]:not(select)').count()).toBe(0)
+  })
+
+  test("a column's resize handle has one too", async ({ page }) => {
+    await page.goto('/elide')
+    await page.locator('[data-testid="elide-table"] thead th').first().getByRole('separator').hover()
+    await expect(tooltip(page)).toHaveText('Drag to resize · double-click to fit')
+  })
+
+  test("keep the control's own handlers", async ({ page }) => {
+    await page.goto(`${SAMPLES}&open=events.parquet`)
+    const sort = preview(page, 'samples/events.parquet').getByRole('button', { name: /^value/ })
+    await sort.hover()
+    await expect(tooltip(page)).toHaveCount(1)
+    await sort.focus()
+    await page.keyboard.press('Enter')
+    await expect(pager(preview(page, 'samples/events.parquet'))).toHaveText('rows 1–20 / 240 · page 1/12')
+    await expect(sort).toContainText('▲')
+  })
+})

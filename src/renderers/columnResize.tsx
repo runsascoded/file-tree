@@ -17,6 +17,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent } from 'react'
 import type { PersistedState } from '../react/persistedState'
 import { defaultUseState } from '../react/persistedState'
+import { Tip } from '../react/tooltip'
 import type { TableColumn } from './table'
 
 /** A column can't be dragged narrower than this (px) — below it the
@@ -240,7 +241,9 @@ export function useColumnWidths({ on, scope, columns, path, usePersistedState }:
 
 /** The drag target at a header's right edge. Invisible until hovered
  *  (then a grip line), `col-resize` cursor throughout. `stopPropagation`
- *  on click keeps a drag from also toggling the header's sort. */
+ *  on click keeps a drag from also toggling the header's sort. The
+ *  tooltip is on an inner span filling it, so an app's tooltip can't
+ *  replace the pointer handlers the drag needs. */
 export function ColumnResizeHandle({ col, widths }: { col: string; widths: ColumnWidths }) {
   const [hot, setHot] = useState(false)
   return (
@@ -248,7 +251,6 @@ export function ColumnResizeHandle({ col, widths }: { col: string; widths: Colum
       role="separator"
       aria-orientation="vertical"
       aria-label={`Resize ${col} column`}
-      title="Drag to resize · double-click to fit"
       onPointerEnter={() => setHot(true)}
       onPointerLeave={() => setHot(false)}
       onPointerDown={e => widths.startResize(col, e)}
@@ -259,6 +261,10 @@ export function ColumnResizeHandle({ col, widths }: { col: string; widths: Colum
         cursor: 'col-resize', touchAction: 'none', userSelect: 'none',
         borderRight: `2px solid ${hot ? 'rgba(127,127,127,0.7)' : 'transparent'}`,
       }}
-    />
+    >
+      <Tip content="Drag to resize · double-click to fit">
+        <span style={{ position: 'absolute', inset: 0 }} />
+      </Tip>
+    </span>
   )
 }

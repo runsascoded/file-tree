@@ -14,6 +14,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import type { PersistedState } from '../react/persistedState'
 import { defaultUseState } from '../react/persistedState'
+import { Tip } from '../react/tooltip'
 import type { TableColumn } from './table'
 
 export const BTN: CSSProperties = {
@@ -79,10 +80,11 @@ export function ColumnPicker({ columns, vis }: { columns: readonly TableColumn[]
     // item of that line, so it paints in the line's place in the root
     // stacking order, which is before the table.
     <span style={{ position: 'relative', display: 'inline-block' }}>
-      <button type="button" onClick={() => setOpen(o => !o)} style={BTN} aria-expanded={open}
-        title="Show or hide columns">
-        columns {visible.length}/{columns.length}
-      </button>
+      <Tip content="Show or hide columns">
+        <button type="button" onClick={() => setOpen(o => !o)} style={BTN} aria-expanded={open}>
+          columns {visible.length}/{columns.length}
+        </button>
+      </Tip>
       {open && (
         <span
           role="group"

@@ -24,6 +24,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { Store } from '../types'
 import type { PersistedState } from '../react/persistedState'
+import { Tip } from '../react/tooltip'
 import { SqliteDb, type SqliteRuntime, type SqliteWasmSource } from '../sqlite/db'
 import { sqliteCatalog, type SqliteTableSourceOptions } from '../sqlite/tableSource'
 import { rangeReaderFromStore, type StoreVFSOptions } from '../sqlite/vfs'
@@ -112,9 +113,11 @@ export function SqliteViewer({
       {...(showStats && db
         ? {
             status: (
-              <span style={{ opacity: 0.5, fontSize: '0.9em' }} title="ranged reads / cache hits">
-                {db.stats.reads} reads · {db.stats.hits} cached
-              </span>
+              <Tip content="ranged reads / cache hits">
+                <span style={{ opacity: 0.5, fontSize: '0.9em' }}>
+                  {db.stats.reads} reads · {db.stats.hits} cached
+                </span>
+              </Tip>
             ),
           }
         : {})}

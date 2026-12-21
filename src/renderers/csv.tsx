@@ -22,6 +22,7 @@ import { pathModes } from './tableRuns'
 import { useColumnPins } from './columnPin'
 import { ColumnResizeHandle, useColumnWidths } from './columnResize'
 import { TextViewer } from '../react/TextViewer'
+import { Tip } from '../react/tooltip'
 import type { ViewerProps } from '../react/viewers'
 import { TableOrText, useTableOrText } from './tableOrText'
 import { viewerHeight } from '../react/viewerHeight'
@@ -204,13 +205,17 @@ function CsvTable({ store, path, delimiter, usePersistedState, embedded, renderC
                       tabIndex={0}
                       onClick={() => sort.toggle(c.name)}
                       onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); sort.toggle(c.name) } }}
-                      title={`Sort by ${c.name}`}
                       style={{ cursor: 'pointer', userSelect: 'none' }}
                     >
-                      {c.name}
-                      <span style={{ opacity: sort.column === c.name ? 0.8 : 0.3, marginLeft: '0.3em', fontSize: '0.85em' }}>
-                        {sortGlyph(c.name, sort)}
-                      </span>
+                      {/* Inside the button: an app's tooltip may replace its key handler. */}
+                      <Tip content={`Sort by ${c.name}`}>
+                        <span>
+                          {c.name}
+                          <span style={{ opacity: sort.column === c.name ? 0.8 : 0.3, marginLeft: '0.3em', fontSize: '0.85em' }}>
+                            {sortGlyph(c.name, sort)}
+                          </span>
+                        </span>
+                      </Tip>
                     </span>
                   )
                   : c.name

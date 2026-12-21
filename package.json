@@ -311,7 +311,7 @@
     "react-markdown": "^7 || ^8 || ^9 || ^10",
     "react-router-dom": "^6 || ^7",
     "remark-gfm": "^3 || ^4",
-    "use-kbd": "^0.13",
+    "use-kbd": "^0.12 || ^0.13",
     "use-prms": "^0.5.0",
     "wa-sqlite": "^1",
     "yaml": "^2"

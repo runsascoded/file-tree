@@ -21,6 +21,7 @@ import {
 } from 'react'
 import type { PersistedState } from '../react/persistedState'
 import { defaultUseState } from '../react/persistedState'
+import { Tip } from '../react/tooltip'
 import {
   PREVIEW_ROWS,
   resolveColStyles, resolveElide, TD_STYLE, TH_STYLE,
@@ -255,16 +256,17 @@ export function TableBrowser({
                 const styles = colStyles.get(c.name)
                 const label = can?.sort
                   ? (
-                    <span
-                      onClick={() => sort.toggle(c.name)}
-                      style={{ cursor: 'pointer', userSelect: 'none' }}
-                      title={`Sort by ${c.name}`}
-                    >
-                      {c.name}{' '}
-                      <span style={{ opacity: sort.column === c.name ? 0.9 : 0.3 }}>
-                        {sortGlyph(c.name, sort)}
+                    <Tip content={`Sort by ${c.name}`}>
+                      <span
+                        onClick={() => sort.toggle(c.name)}
+                        style={{ cursor: 'pointer', userSelect: 'none' }}
+                      >
+                        {c.name}{' '}
+                        <span style={{ opacity: sort.column === c.name ? 0.9 : 0.3 }}>
+                          {sortGlyph(c.name, sort)}
+                        </span>
                       </span>
-                    </span>
+                    </Tip>
                   )
                   : <span>{c.name}</span>
                 return (

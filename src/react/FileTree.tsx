@@ -28,6 +28,7 @@ import { BinaryView } from './BinaryView'
 import { TarEntryList } from './TarEntryList'
 import { CompressedView, TarMember } from './VirtualFile'
 import { defaultUseState, type PersistedState } from './persistedState'
+import { Tip, TooltipProvider, type TooltipComponent } from './tooltip'
 import { findViewer, RegistryViewer, type ViewerEntry, type ViewerProps } from './viewers'
 import { viewerHeight } from './viewerHeight'
 
@@ -250,6 +251,11 @@ export interface FileTreeProps<R extends ParquetRenderer = ParquetRenderer> {
    *  custom `URLSearchParams` hook, etc.) by passing a function that
    *  matches the `PersistedState` signature. */
   usePersistedState?: PersistedState
+  /** Tooltip for the tree's controls (the listing's preview toggle, sort
+   *  and resize handles, the PDF toolbar, …), e.g. an app's floating-ui
+   *  one; see `TooltipProps`. Default: the browser's `title`. Covers
+   *  viewers from every `@rdub/file-tree/renderers/*` entry too. */
+  tooltipRenderer?: TooltipComponent
 }
 
 export interface ViewerActionCtx {
@@ -260,7 +266,7 @@ export interface ViewerActionCtx {
   entry?: string
 }
 
-export function FileTree<R extends ParquetRenderer = ParquetRenderer>({ store, routeBase, rootPrefix = '', extraTexty, title, titleHref, home, className, style, markdownRenderer, readmePosition, countRows, expandable, parquetRenderer, parquetOptions, viewers, jsonRenderer, jsonlRenderer, csvRenderer, notebookRenderer, pdfRenderer, codeRenderer, viewerActions, renderCell, renderCrumb, filterPlaceholder, usePersistedState, treeSource, treemapRenderer }: FileTreeProps<R>) {
+export function FileTree<R extends ParquetRenderer = ParquetRenderer>({ store, routeBase, rootPrefix = '', extraTexty, title, titleHref, home, className, style, markdownRenderer, readmePosition, countRows, expandable, parquetRenderer, parquetOptions, viewers, jsonRenderer, jsonlRenderer, csvRenderer, notebookRenderer, pdfRenderer, codeRenderer, viewerActions, renderCell, renderCrumb, filterPlaceholder, usePersistedState, treeSource, treemapRenderer, tooltipRenderer }: FileTreeProps<R>) {
   const location = useLocation()
   const baseRe = new RegExp(`^${routeBase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/?`)
   const splat = location.pathname.replace(baseRe, '')
@@ -294,26 +300,28 @@ export function FileTree<R extends ParquetRenderer = ParquetRenderer>({ store, r
     : undefined
 
   return (
-    <div className={className} style={style}>
-      {title && (
-        <h1 style={{ fontSize: '1.4em', margin: '0 0 0.3em' }}>
-          {titleHref
-            ? (
-                <a
-                  href={titleHref}
-                  style={{ color: 'inherit', textDecoration: 'none' }}
-                  onMouseEnter={e => { e.currentTarget.style.textDecoration = 'underline' }}
-                  onMouseLeave={e => { e.currentTarget.style.textDecoration = 'none' }}
-                >
-                  {title}
-                </a>
-              )
-            : title}
-        </h1>
-      )}
-      <Breadcrumb crumbs={crumbs} rightSlot={right} renderCrumb={renderCrumb} />
-      <Body store={store} parsed={parsed} texty={texty} routeBase={routeBase} rootPrefix={rootPrefix} markdownRenderer={markdownRenderer} readmePosition={readmePosition} countRows={countRows} expandable={expandable} parquetRenderer={parquetRenderer} parquetOptions={parquetOptions} viewers={viewers} jsonRenderer={jsonRenderer} jsonlRenderer={jsonlRenderer} csvRenderer={csvRenderer} notebookRenderer={notebookRenderer} pdfRenderer={pdfRenderer} codeRenderer={codeRenderer} renderCell={renderCell} filterPlaceholder={filterPlaceholder} usePersistedState={usePersistedState} treeSource={treeSource} treemapRenderer={treemapRenderer} />
-    </div>
+    <TooltipProvider value={tooltipRenderer}>
+      <div className={className} style={style}>
+        {title && (
+          <h1 style={{ fontSize: '1.4em', margin: '0 0 0.3em' }}>
+            {titleHref
+              ? (
+                  <a
+                    href={titleHref}
+                    style={{ color: 'inherit', textDecoration: 'none' }}
+                    onMouseEnter={e => { e.currentTarget.style.textDecoration = 'underline' }}
+                    onMouseLeave={e => { e.currentTarget.style.textDecoration = 'none' }}
+                  >
+                    {title}
+                  </a>
+                )
+              : title}
+          </h1>
+        )}
+        <Breadcrumb crumbs={crumbs} rightSlot={right} renderCrumb={renderCrumb} />
+        <Body store={store} parsed={parsed} texty={texty} routeBase={routeBase} rootPrefix={rootPrefix} markdownRenderer={markdownRenderer} readmePosition={readmePosition} countRows={countRows} expandable={expandable} parquetRenderer={parquetRenderer} parquetOptions={parquetOptions} viewers={viewers} jsonRenderer={jsonRenderer} jsonlRenderer={jsonlRenderer} csvRenderer={csvRenderer} notebookRenderer={notebookRenderer} pdfRenderer={pdfRenderer} codeRenderer={codeRenderer} renderCell={renderCell} filterPlaceholder={filterPlaceholder} usePersistedState={usePersistedState} treeSource={treeSource} treemapRenderer={treemapRenderer} />
+      </div>
+    </TooltipProvider>
   )
 }
 
@@ -528,23 +536,24 @@ function DirView({ treeSource, treemapRenderer: Map, prefix, routeBase, rootPref
  *  `currentColor` so they track the theme. */
 function ViewToggle({ view, setView }: { view: DirViewMode; setView: (v: DirViewMode) => void }) {
   const btn = (v: DirViewMode, label: string, path: ReactNode) => (
-    <button
-      type="button"
-      onClick={() => setView(v)}
-      aria-pressed={view === v}
-      aria-label={label}
-      title={label}
-      style={{
-        display: 'inline-flex', alignItems: 'center', padding: '0.15em 0.45em',
-        background: view === v ? 'var(--ft-toggle-on, #e0e0e0)' : 'transparent',
-        border: '1px solid var(--ft-border, #ccc)', cursor: 'pointer', color: 'inherit',
-        lineHeight: 1,
-      }}
-    >
-      <svg viewBox="0 0 24 24" width="1.15em" height="1.15em" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        {path}
-      </svg>
-    </button>
+    <Tip content={label}>
+      <button
+        type="button"
+        onClick={() => setView(v)}
+        aria-pressed={view === v}
+        aria-label={label}
+        style={{
+          display: 'inline-flex', alignItems: 'center', padding: '0.15em 0.45em',
+          background: view === v ? 'var(--ft-toggle-on, #e0e0e0)' : 'transparent',
+          border: '1px solid var(--ft-border, #ccc)', cursor: 'pointer', color: 'inherit',
+          lineHeight: 1,
+        }}
+      >
+        <svg viewBox="0 0 24 24" width="1.15em" height="1.15em" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          {path}
+        </svg>
+      </button>
+    </Tip>
   )
   return (
     <div style={{ display: 'inline-flex', gap: 0, marginBottom: '0.5em' }} role="group" aria-label="View">
@@ -586,29 +595,30 @@ function useDownloadHref(store: Store, path: string | null): string | null {
  *  uses `currentColor` so it inherits theme/link color. */
 function DownloadIcon({ href, name }: { href: string; name: string }) {
   return (
-    <a
-      href={href}
-      download={name}
-      title={`Download ${name}`}
-      aria-label={`Download ${name}`}
-      style={{ textDecoration: 'none', display: 'inline-block', lineHeight: 1, verticalAlign: 'middle' }}
-    >
-      <svg
-        viewBox="0 0 24 24"
-        width="1.15em"
-        height="1.15em"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
+    <Tip content={`Download ${name}`}>
+      <a
+        href={href}
+        download={name}
+        aria-label={`Download ${name}`}
+        style={{ textDecoration: 'none', display: 'inline-block', lineHeight: 1, verticalAlign: 'middle' }}
       >
-        <path d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5" />
-        <path d="M16.5 12 12 16.5 7.5 12" />
-        <path d="M12 3v13.5" />
-      </svg>
-    </a>
+        <svg
+          viewBox="0 0 24 24"
+          width="1.15em"
+          height="1.15em"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5" />
+          <path d="M16.5 12 12 16.5 7.5 12" />
+          <path d="M12 3v13.5" />
+        </svg>
+      </a>
+    </Tip>
   )
 }
 

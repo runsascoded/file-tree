@@ -194,11 +194,11 @@ test.describe('MockDemo', () => {
     // All-or-nothing is the wrong shape for a big document: "expand" is
     // unusable and "collapse" hides everything, while the level you
     // want is usually 2 or 3.
-    await page.getByTitle('Expand to depth 2').click()
+    await page.getByRole('button', { name: '2', exact: true }).click()
     expect(await jsonTree(page)).toBe(
       '▾{"version": "0.0.1","demo": true,"server": ▾{"host": "localhost","tls": ▸{ 2 keys }}}',
     )
-    await page.getByTitle('Expand to depth 3').click()
+    await page.getByRole('button', { name: '3', exact: true }).click()
     expect(await jsonTree(page)).toBe(
       '▾{"version": "0.0.1","demo": true,"server": ▾{"host": "localhost",'
       + '"tls": ▾{"enabled": false,"ciphers": ▸[ 2 items ]}}}',
@@ -236,7 +236,7 @@ test.describe('MockDemo', () => {
     // Depth 2 resolves the anchor: `defaults` is `&defaults`, and both
     // `servers` entries merged it (the second has 3 keys, having
     // overridden `timeout`).
-    await page.getByTitle('Expand to depth 2').click()
+    await page.getByRole('button', { name: '2', exact: true }).click()
     const at2 = await jsonTree(page)
     // Both servers have 3 keys: `<<: *defaults` merged `retries` and
     // `timeout` in, and the second overrode `timeout`. Merge keys are a
@@ -249,7 +249,7 @@ test.describe('MockDemo', () => {
 
   test('expand-all reaches every level in one click', async ({ page }) => {
     await page.goto('/mock/config.json')
-    await page.getByTitle('Expand all').click()
+    await page.getByRole('button', { name: 'all', exact: true }).click()
     // Regression: nodes that mount *because of* the expand used to
     // ignore it, so this took one click per level of nesting.
     expect(await jsonTree(page)).toBe(
@@ -260,7 +260,7 @@ test.describe('MockDemo', () => {
 
   test('collapse-all closes the root', async ({ page }) => {
     await page.goto('/mock/config.json')
-    await page.getByTitle('Collapse all').click()
+    await page.getByRole('button', { name: '0', exact: true }).click()
     expect(await jsonTree(page)).toBe('▸{ 3 keys }')
   })
 
@@ -347,7 +347,7 @@ test.describe('MockDemo', () => {
 
   test('columns can be hidden, and the choice is in the URL', async ({ page }) => {
     await page.goto('/mock/samples/events.parquet')
-    await page.getByTitle('Show or hide columns').click()
+    await page.getByRole('button', { name: /^columns \d+\/\d+$/ }).click()
 
     const group = page.getByRole('group', { name: 'Columns' })
     await group.getByRole('checkbox', { name: 'id' }).uncheck()
@@ -355,7 +355,7 @@ test.describe('MockDemo', () => {
 
     // Shareable: the point of routing this through `usePersistedState`.
     await expect(page).toHaveURL(/[?&]hide=id%2Crecorded/)
-    await expect(page.getByTitle('Show or hide columns')).toHaveText('columns 5/7')
+    await expect(page.getByRole('button', { name: /^columns \d+\/\d+$/ })).toHaveText('columns 5/7')
 
     const names = await page.locator('table').last().locator('thead th').evaluateAll(ths =>
       ths.map(th => {
@@ -374,11 +374,11 @@ test.describe('MockDemo', () => {
     await expect(page.getByText('56 B — streaming byte ranges; sorting needs the whole file.')).toBeVisible()
     // Absent, not disabled: a greyed arrow invites a click and teaches
     // nothing.
-    await expect(page.getByTitle('Sort by value')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /^value/ })).toHaveCount(0)
 
     // The parquet table is under the threshold, so it *does* sort.
     await page.goto('/mock/samples/events.parquet')
-    await expect(page.getByTitle('Sort by value')).toHaveCount(1)
+    await expect(page.getByRole('button', { name: /^value/ })).toHaveCount(1)
   })
 
   test('hiding a csv column does not shift the others', async ({ page }) => {
@@ -398,19 +398,19 @@ test.describe('MockDemo', () => {
     // file is loaded and every column is sortable. Above the threshold
     // these controls are absent — sorting needs the whole table, and on
     // a large file that isn't a trade-off, it's a hang.
-    await page.getByTitle('Sort by value').click()
+    await page.getByRole('button', { name: /^value/ }).click()
     await expect(page).toHaveURL(/[?&]sort=value/)
 
     // Ascending: `value` cycles 0…999, so the smallest come first — and
     // the sort is over *every* row, not just the visible page.
     expect((await parquetRow(page, 0))[6]).toBe('$0.00')
 
-    await page.getByTitle('Sort by value').click()
+    await page.getByRole('button', { name: /^value/ }).click()
     await expect(page).toHaveURL(/[?&]sort=-value/)
     expect((await parquetRow(page, 0))[6]).toBe('$999.00')
 
     // Third click clears it, back to file order.
-    await page.getByTitle('Sort by value').click()
+    await page.getByRole('button', { name: /^value/ }).click()
     expect((await parquetRow(page, 0))[0]).toBe('2026-04-25')
   })
 
@@ -600,7 +600,7 @@ test.describe('MockDemo', () => {
     // a view, browsed with a handful of ranged reads rather than a
     // download. Asserting a bound rather than an exact count — the
     // number depends on where SQLite's B-tree pages happen to land.
-    const stats = (await page.locator('span[title="ranged reads / cache hits"]').textContent()) ?? ''
+    const stats = (await page.getByText(/^\d+ reads · \d+ cached$/).textContent()) ?? ''
     const reads = Number(/^(\d+) reads/.exec(stats)?.[1])
     expect(reads).toBeGreaterThan(0)
     expect(reads).toBeLessThan(6)
@@ -666,7 +666,7 @@ test.describe('MockDemo', () => {
 
     // The browser made no ranged reads of its own — there is no
     // database in this tab to read.
-    await expect(page.locator('span[title="ranged reads / cache hits"]')).toHaveCount(0)
+    await expect(page.getByText(/^\d+ reads · \d+ cached$/)).toHaveCount(0)
 
     // Sort and filter are the server's `ORDER BY` and `WHERE`.
     await page.getByPlaceholder('filter').fill('2026-01-05 11')

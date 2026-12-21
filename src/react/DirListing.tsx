@@ -13,6 +13,7 @@ import { pickReadme } from './readme'
 import { ReadmePanel, type ReadmePosition } from './ReadmePanel'
 import { defaultUseState, type PersistedState } from './persistedState'
 import { useRowCounts, type RowCounter } from './rowCounts'
+import { Tip } from './tooltip'
 import { PREVIEW_HEIGHT } from './viewerHeight'
 
 /** Columns rendered by the default `<DirListing>` table. `rows` shows only
@@ -330,17 +331,18 @@ export function DirListing({ store, prefix, routeBase, rootPrefix = '', q: qExte
                   {showDisclosure && (
                     <td style={{ padding: 0 }}>
                       {canOpen && (
-                        <button
-                          type="button"
-                          aria-expanded={isOpen}
-                          {...(isOpen ? { 'aria-controls': previewId } : {})}
-                          aria-label={`Preview ${name}`}
-                          title={isOpen ? 'Hide preview' : 'Preview'}
-                          onClick={() => setOpenText(toggleOpen(openText, name))}
-                          style={DISCLOSURE}
-                        >
-                          {isOpen ? '▾' : '▸'}
-                        </button>
+                        <Tip content={isOpen ? 'Hide preview' : 'Preview'}>
+                          <button
+                            type="button"
+                            aria-expanded={isOpen}
+                            {...(isOpen ? { 'aria-controls': previewId } : {})}
+                            aria-label={`Preview ${name}`}
+                            onClick={() => setOpenText(toggleOpen(openText, name))}
+                            style={DISCLOSURE}
+                          >
+                            {isOpen ? '▾' : '▸'}
+                          </button>
+                        </Tip>
                       )}
                     </td>
                   )}

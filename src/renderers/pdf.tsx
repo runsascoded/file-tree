@@ -17,6 +17,7 @@ import {
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask, TextLayer } from 'pdfjs-dist'
 import { basename } from '../react/parsePath'
 import { defaultUseState, type PersistedState } from '../react/persistedState'
+import { Tip } from '../react/tooltip'
 import { viewerHeight } from '../react/viewerHeight'
 import type { Store } from '../types'
 import {
@@ -210,7 +211,9 @@ function PdfDocument(props: PdfJsViewerProps) {
   const name = props.url === undefined ? props.path : basename(new URL(props.url, 'http://_').pathname)
   const nativeUrl = props.url ?? props.store.getUrl?.(props.path, { inline: true })
   const native = nativeUrl && isLinkable(nativeUrl) && (
-    <a href={`${nativeUrl}#page=${page}`} target="_blank" rel="noreferrer" title="Open in the browser's own viewer">open ↗</a>
+    <Tip content="Open in the browser's own viewer">
+      <a href={`${nativeUrl}#page=${page}`} target="_blank" rel="noreferrer">open ↗</a>
+    </Tip>
   )
   if (error) return <div style={{ color: 'salmon' }}>{describeError(error)} {native}</div>
 
@@ -434,7 +437,11 @@ function describeError(e: unknown): string {
 const GROUP: CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: '0.4em' }
 
 function ToolButton({ label, ...props }: { label: string; disabled?: boolean; onClick: () => void; children: ReactNode }) {
-  return <button type="button" aria-label={label} title={label} style={{ minWidth: '2.2em', padding: '0.2em 0.5em' }} {...props} />
+  return (
+    <Tip content={label}>
+      <button type="button" aria-label={label} style={{ minWidth: '2.2em', padding: '0.2em 0.5em' }} {...props} />
+    </Tip>
+  )
 }
 
 function CopyLink({ href, disabled }: { href: () => string; disabled: boolean }) {
