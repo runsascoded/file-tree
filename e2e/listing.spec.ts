@@ -272,9 +272,8 @@ test.describe('tooltips', () => {
     const table = preview(page, 'samples/events.parquet')
     await table.getByRole('button', { name: /^columns / }).hover()
     await expect(tooltip(page)).toHaveText('Show or hide columns')
-    // Cells keep theirs (`elide`'s, a separate setting), as do the demo's
-    // own format pickers (`renderHeader`).
-    expect(await table.locator('thead [title]:not(select)').count()).toBe(0)
+    // Cells keep theirs (`elide`'s, a separate setting).
+    expect(await table.locator('thead [title]').count()).toBe(0)
   })
 
   test("a column's resize handle has one too", async ({ page }) => {
@@ -285,7 +284,7 @@ test.describe('tooltips', () => {
 
   test("keep the control's own handlers", async ({ page }) => {
     await page.goto(`${SAMPLES}&open=events.parquet`)
-    const sort = preview(page, 'samples/events.parquet').getByRole('button', { name: /^value/ })
+    const sort = preview(page, 'samples/events.parquet').getByRole('button', { name: /^value\s*[↕▲▼]$/ })
     await sort.hover()
     await expect(tooltip(page)).toHaveCount(1)
     await sort.focus()

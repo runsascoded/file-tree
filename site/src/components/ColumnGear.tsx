@@ -3,8 +3,12 @@ import {
   autoUpdate, flip, FloatingPortal, offset, shift,
   useClick, useDismiss, useFloating, useInteractions, useRole,
 } from '@floating-ui/react'
+import { Tooltip } from './Tooltip'
 
-/** A ⚙️ in a column header, opening a small menu of modes for that column. */
+/** A ⚙️ in a column header, opening a small menu of modes for that column.
+ *  The current mode is in its tooltip, not beside it, so the header stays
+ *  as narrow as its name. The tooltip sits on the glyph, not the button:
+ *  the button's ref anchors the menu. */
 export function ColumnGear<K extends string>({ column, label, value, options, onChange, active = false }: {
   column: string
   /** Highlight the gear: this column departs from the page-wide setting. */
@@ -39,7 +43,7 @@ export function ColumnGear<K extends string>({ column, label, value, options, on
           font: 'inherit', fontSize: '0.85em', opacity: open || active ? 0.95 : 0.4, filter: active ? 'none' : 'grayscale(1)',
         }}
       >
-        ⚙️
+        <Tooltip content={`${column} ${label}: ${options.find(o => o.key === value)?.label ?? value}`}><span>⚙️</span></Tooltip>
       </button>
       {open && (
         <FloatingPortal>

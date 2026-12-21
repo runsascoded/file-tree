@@ -18,6 +18,7 @@ import { useUrlPersistedState } from '@rdub/file-tree/url-state'
 import { renderViewerActions } from '../viewerActions'
 import { isS2Cell, S2Cell } from '../components/S2CellPreview'
 import { PageAside, type AsideState } from '../components/PageAside'
+import { ColumnGear } from '../components/ColumnGear'
 import { PathSearch } from '../components/PathSearch'
 import { HelpFab } from '../components/HelpFab'
 
@@ -202,18 +203,14 @@ function useParquetOptions(aside: (s: Partial<AsideState>) => void): ParquetView
         {defaultNode}
         {stats?.nullCount ? <span style={{ opacity: 0.5, fontWeight: 400 }}>∅</span> : null}
         {choices && (
-          <select
-            value={formats[column.name] ?? choices[0]}
-            onChange={e => pick(column.name, e.target.value)}
-            title={`${column.name} format`}
-            style={{
-              font: 'inherit', fontSize: '0.85em', padding: '0 0.1em',
-              background: 'transparent', color: 'inherit',
-              border: '1px solid rgba(127,127,127,0.4)', borderRadius: 3,
-            }}
-          >
-            {choices.map(c => <option key={c} value={c}>{c}</option>)}
-          </select>
+          <ColumnGear
+            column={column.name}
+            label="format"
+            value={formats[column.name] ?? choices[0]!}
+            options={choices.map(c => ({ key: c, label: c }))}
+            onChange={f => pick(column.name, f)}
+            active={(formats[column.name] ?? choices[0]) !== choices[0]}
+          />
         )}
       </span>
     )

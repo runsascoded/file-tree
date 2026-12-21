@@ -8,6 +8,13 @@ async function parquetRow(page: Page, which: 'header' | number): Promise<string[
   return (await row.locator(which === 'header' ? 'th' : 'td').allTextContents()).map(t => t.trim())
 }
 
+/** Parquet header names, minus the sort glyph small-table mode adds
+ *  and the demo's ⚙️ format control. */
+async function headerNames(page: Page): Promise<string[]> {
+  const ths = page.locator('table').last().locator('thead th')
+  return (await ths.allTextContents()).map(t => t.replace(/[↕▲▼]|⚙️/gu, '').trim())
+}
+
 /** Whole JSON tree as one normalized line — carets included, so
  *  open/closed state is part of the assertion. Collapsed containers
  *  show as `{ N keys }` / `[ N items ]`. */
@@ -269,23 +276,12 @@ test.describe('MockDemo', () => {
 
     await expect(page.getByText('240 rows · 7 columns · 1 row group · 6.4 KB')).toBeVisible()
 
-    // Header names, with the per-column raw/formatted toggle stripped —
-    // `renderHeader` is gated on `path`, so this is also the assertion
-    // that `path` reaches the ctx.
-    // Header text minus the per-column format control. Only four
-    // columns have one: an id is what it is, and `region`/`s2_cell` are
-    // already a link and a widget.
-    // Header names with the format control excised — `textContent` on a
-    // `<select>` concatenates every option, not the selected one.
-    const names = await page.locator('table').last().locator('thead th').evaluateAll(ths =>
-      ths.map(th => {
-        const c = th.cloneNode(true) as HTMLElement
-        c.querySelectorAll('select').forEach(sel => sel.remove())
-        // …and the sort glyph, which small-table mode adds to every header.
-        return c.textContent!.replace(/[↕▲▼]/g, '').trim()
-      }))
-    expect(names).toEqual(['dt', 'event_ts', 'recorded', 'id', 'region', 's2_cell', 'value'])
-    expect(await page.locator('thead select').count()).toBe(4)
+    expect(await headerNames(page)).toEqual(['dt', 'event_ts', 'recorded', 'id', 'region', 's2_cell', 'value'])
+    // Only four columns get a format control: an id is what it is, and
+    // `region`/`s2_cell` are already a link and a widget. `renderHeader`
+    // is gated on `path`, so this is also the assertion that `path`
+    // reaches the ctx.
+    expect(await page.locator('thead').getByRole('button', { name: /: format$/ }).allInnerTexts()).toEqual(['⚙️', '⚙️', '⚙️', '⚙️'])
 
     // `dt` / `event_ts` are bare INT64s read as epochs; `recorded` is
     // annotated. `id` stays a *number* — it's a bare INT64 sitting
@@ -306,7 +302,8 @@ test.describe('MockDemo', () => {
     await expect(pager).toHaveText('rows 101\u2013200 / 240 \u00b7 page 2/3')
 
     // `dt` renders as an inferred epoch; `epoch` puts the integer back.
-    await page.getByTitle('dt format').selectOption('epoch')
+    await page.getByRole('button', { name: 'dt: format', exact: true }).click()
+    await page.getByRole('menuitemradio', { name: 'epoch', exact: true }).click()
     expect((await parquetRow(page, 0))[0]).toBe('1777420800000')
 
     // The point of `parquetOptions`: options arrive as props on a stable
@@ -357,14 +354,7 @@ test.describe('MockDemo', () => {
     await expect(page).toHaveURL(/[?&]hide=id%2Crecorded/)
     await expect(page.getByRole('button', { name: /^columns \d+\/\d+$/ })).toHaveText('columns 5/7')
 
-    const names = await page.locator('table').last().locator('thead th').evaluateAll(ths =>
-      ths.map(th => {
-        const c = th.cloneNode(true) as HTMLElement
-        c.querySelectorAll('select').forEach(sel => sel.remove())
-        // …and the sort glyph, which small-table mode adds to every header.
-        return c.textContent!.replace(/[↕▲▼]/g, '').trim()
-      }))
-    expect(names).toEqual(['dt', 'event_ts', 'region', 's2_cell', 'value'])
+    expect(await headerNames(page)).toEqual(['dt', 'event_ts', 'region', 's2_cell', 'value'])
   })
 
   test('above the threshold, sort controls are absent and say why', async ({ page }) => {
@@ -374,11 +364,11 @@ test.describe('MockDemo', () => {
     await expect(page.getByText('56 B — streaming byte ranges; sorting needs the whole file.')).toBeVisible()
     // Absent, not disabled: a greyed arrow invites a click and teaches
     // nothing.
-    await expect(page.getByRole('button', { name: /^value/ })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /^value\s*[↕▲▼]$/ })).toHaveCount(0)
 
     // The parquet table is under the threshold, so it *does* sort.
     await page.goto('/mock/samples/events.parquet')
-    await expect(page.getByRole('button', { name: /^value/ })).toHaveCount(1)
+    await expect(page.getByRole('button', { name: /^value\s*[↕▲▼]$/ })).toHaveCount(1)
   })
 
   test('hiding a csv column does not shift the others', async ({ page }) => {
@@ -398,19 +388,19 @@ test.describe('MockDemo', () => {
     // file is loaded and every column is sortable. Above the threshold
     // these controls are absent — sorting needs the whole table, and on
     // a large file that isn't a trade-off, it's a hang.
-    await page.getByRole('button', { name: /^value/ }).click()
+    await page.getByRole('button', { name: /^value\s*[↕▲▼]$/ }).click()
     await expect(page).toHaveURL(/[?&]sort=value/)
 
     // Ascending: `value` cycles 0…999, so the smallest come first — and
     // the sort is over *every* row, not just the visible page.
     expect((await parquetRow(page, 0))[6]).toBe('$0.00')
 
-    await page.getByRole('button', { name: /^value/ }).click()
+    await page.getByRole('button', { name: /^value\s*[↕▲▼]$/ }).click()
     await expect(page).toHaveURL(/[?&]sort=-value/)
     expect((await parquetRow(page, 0))[6]).toBe('$999.00')
 
     // Third click clears it, back to file order.
-    await page.getByRole('button', { name: /^value/ }).click()
+    await page.getByRole('button', { name: /^value\s*[↕▲▼]$/ }).click()
     expect((await parquetRow(page, 0))[0]).toBe('2026-04-25')
   })
 
