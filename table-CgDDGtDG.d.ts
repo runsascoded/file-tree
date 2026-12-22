@@ -1,6 +1,6 @@
-import * as react_jsx_runtime from 'react/jsx-runtime';
-import { ReactNode, CSSProperties, MouseEvent, PointerEvent } from 'react';
+import { CSSProperties, PointerEvent, MouseEvent, ReactNode } from 'react';
 import { P as PersistedState } from './persistedState-CB_wfbcb.js';
+import * as react_jsx_runtime from 'react/jsx-runtime';
 
 /** Load the whole table at or below this many bytes.
  *
@@ -42,6 +42,76 @@ declare function useSortedRows<R extends Record<string, unknown>>(rows: R[] | nu
 /** `▲` / `▼` / a low-contrast `↕` placeholder, so the affordance is
  *  visible before you've used it. */
 declare function sortGlyph(column: string, sort: Pick<SortState, 'column' | 'dir'>): string;
+
+/** `"name:220,dir:480"` → `{ name: 220, dir: 480 }`. Tolerant: skips
+ *  empty / malformed pairs rather than throwing on a hand-edited URL. */
+declare function parseWidths(raw: string): Map<string, number>;
+/** Inverse of {@link parseWidths}; widths rounded to whole px. Order is
+ *  insertion order, so the string is stable across writes that don't
+ *  change the set. */
+declare function serializeWidths(m: ReadonlyMap<string, number>): string;
+/** What identity a pinned width is remembered under — the ladder from
+ *  narrow to broad sharing:
+ *   - `'path'` (default): this exact file. Rides `usePersistedState`, so a
+ *     consumer on `useUrlPersistedState` gets a shareable `?cw=…`.
+ *   - `'schema'`: every file with the same column *set* (a fingerprint of
+ *     the sorted names) shares — so sibling parquets carry widths, but an
+ *     unrelated table doesn't bleed. Stored in `localStorage`.
+ *   - `'column'`: by column *name*, across every table — one global map,
+ *     so a `name` column keeps its width everywhere (at the cost of two
+ *     unrelated `name` columns sharing). Stored in `localStorage`.
+ *   - a function `(columns, path) => string`: your own identity.
+ *
+ *  `'schema'`/`'column'`/fn use `localStorage` (not the URL), since the
+ *  point is to carry a width *across* paths, which a per-URL param can't. */
+type ResizeScope = 'path' | 'schema' | 'column' | ((columns: readonly TableColumn[], path: string) => string);
+/** Stable fingerprint of a column *set* (order-independent), for
+ *  `'schema'` scope. A djb2 hash keeps the `localStorage` key short. */
+declare function columnFingerprint(columns: readonly TableColumn[]): string;
+/** The `localStorage` sub-key for a non-`path` scope (`path` never hits
+ *  `localStorage`; its widths live in `usePersistedState`). */
+declare function scopeKey(scope: ResizeScope, columns: readonly TableColumn[], path: string): string;
+interface UseColumnWidthsArgs {
+    /** Whether resizing is on — off short-circuits to no pinned widths and
+     *  inert gestures, so a viewer with the feature disabled ignores any
+     *  stored widths entirely. */
+    on: boolean;
+    scope: ResizeScope;
+    /** The full column set (not the visible subset — hiding a column
+     *  shouldn't change a `'schema'` fingerprint). */
+    columns: readonly TableColumn[];
+    path: string;
+    usePersistedState?: PersistedState;
+}
+interface ColumnWidths {
+    /** Style to pin one column's `<th>`/`<td>` — `width`+`min`+`max` so it
+     *  holds against content and overrides the elide cap — or `{}` when the
+     *  column has no pinned width. Reflects the live drag for the column
+     *  being dragged. */
+    styleFor(col: string): CSSProperties;
+    /** Begin a drag from a handle's `pointerdown`. Tracks the pointer on
+     *  `document` (so it keeps working past the handle's edge) and commits
+     *  on release. */
+    startResize(col: string, e: PointerEvent): void;
+    /** Auto-fit a column to its widest rendered cell (a handle's
+     *  `dblclick`), measured via `scrollWidth` so a clipped cell still
+     *  reports its full content width. */
+    autoFit(col: string, e: MouseEvent): void;
+}
+/** Per-column pinned widths, drag/auto-fit gestures, and the style each
+ *  contributes. Backed by `usePersistedState` for `'path'` scope (so the
+ *  URL stays the shareable store) and by `localStorage` for the broader
+ *  scopes. See {@link ColumnWidths} and {@link ResizeScope}. */
+declare function useColumnWidths({ on, scope, columns, path, usePersistedState }: UseColumnWidthsArgs): ColumnWidths;
+/** The drag target at a header's right edge. Invisible until hovered
+ *  (then a grip line), `col-resize` cursor throughout. `stopPropagation`
+ *  on click keeps a drag from also toggling the header's sort. The
+ *  tooltip is on an inner span filling it, so an app's tooltip can't
+ *  replace the pointer handlers the drag needs. */
+declare function ColumnResizeHandle({ col, widths }: {
+    col: string;
+    widths: ColumnWidths;
+}): react_jsx_runtime.JSX.Element;
 
 /** Pinned table columns: they stay put while the rest of the table scrolls
  *  right, so a number keeps the key that says what it's for.
@@ -662,74 +732,4 @@ interface ColStyle {
     headerClass?: string;
 }
 
-/** `"name:220,dir:480"` → `{ name: 220, dir: 480 }`. Tolerant: skips
- *  empty / malformed pairs rather than throwing on a hand-edited URL. */
-declare function parseWidths(raw: string): Map<string, number>;
-/** Inverse of {@link parseWidths}; widths rounded to whole px. Order is
- *  insertion order, so the string is stable across writes that don't
- *  change the set. */
-declare function serializeWidths(m: ReadonlyMap<string, number>): string;
-/** What identity a pinned width is remembered under — the ladder from
- *  narrow to broad sharing:
- *   - `'path'` (default): this exact file. Rides `usePersistedState`, so a
- *     consumer on `useUrlPersistedState` gets a shareable `?cw=…`.
- *   - `'schema'`: every file with the same column *set* (a fingerprint of
- *     the sorted names) shares — so sibling parquets carry widths, but an
- *     unrelated table doesn't bleed. Stored in `localStorage`.
- *   - `'column'`: by column *name*, across every table — one global map,
- *     so a `name` column keeps its width everywhere (at the cost of two
- *     unrelated `name` columns sharing). Stored in `localStorage`.
- *   - a function `(columns, path) => string`: your own identity.
- *
- *  `'schema'`/`'column'`/fn use `localStorage` (not the URL), since the
- *  point is to carry a width *across* paths, which a per-URL param can't. */
-type ResizeScope = 'path' | 'schema' | 'column' | ((columns: readonly TableColumn[], path: string) => string);
-/** Stable fingerprint of a column *set* (order-independent), for
- *  `'schema'` scope. A djb2 hash keeps the `localStorage` key short. */
-declare function columnFingerprint(columns: readonly TableColumn[]): string;
-/** The `localStorage` sub-key for a non-`path` scope (`path` never hits
- *  `localStorage`; its widths live in `usePersistedState`). */
-declare function scopeKey(scope: ResizeScope, columns: readonly TableColumn[], path: string): string;
-interface UseColumnWidthsArgs {
-    /** Whether resizing is on — off short-circuits to no pinned widths and
-     *  inert gestures, so a viewer with the feature disabled ignores any
-     *  stored widths entirely. */
-    on: boolean;
-    scope: ResizeScope;
-    /** The full column set (not the visible subset — hiding a column
-     *  shouldn't change a `'schema'` fingerprint). */
-    columns: readonly TableColumn[];
-    path: string;
-    usePersistedState?: PersistedState;
-}
-interface ColumnWidths {
-    /** Style to pin one column's `<th>`/`<td>` — `width`+`min`+`max` so it
-     *  holds against content and overrides the elide cap — or `{}` when the
-     *  column has no pinned width. Reflects the live drag for the column
-     *  being dragged. */
-    styleFor(col: string): CSSProperties;
-    /** Begin a drag from a handle's `pointerdown`. Tracks the pointer on
-     *  `document` (so it keeps working past the handle's edge) and commits
-     *  on release. */
-    startResize(col: string, e: PointerEvent): void;
-    /** Auto-fit a column to its widest rendered cell (a handle's
-     *  `dblclick`), measured via `scrollWidth` so a clipped cell still
-     *  reports its full content width. */
-    autoFit(col: string, e: MouseEvent): void;
-}
-/** Per-column pinned widths, drag/auto-fit gestures, and the style each
- *  contributes. Backed by `usePersistedState` for `'path'` scope (so the
- *  URL stays the shareable store) and by `localStorage` for the broader
- *  scopes. See {@link ColumnWidths} and {@link ResizeScope}. */
-declare function useColumnWidths({ on, scope, columns, path, usePersistedState }: UseColumnWidthsArgs): ColumnWidths;
-/** The drag target at a header's right edge. Invisible until hovered
- *  (then a grip line), `col-resize` cursor throughout. `stopPropagation`
- *  on click keeps a drag from also toggling the header's sort. The
- *  tooltip is on an inner span filling it, so an app's tooltip can't
- *  replace the pointer handlers the drag needs. */
-declare function ColumnResizeHandle({ col, widths }: {
-    col: string;
-    widths: ColumnWidths;
-}): react_jsx_runtime.JSX.Element;
-
-export { PREVIEW_ROWS as $, groupHash as A, type BodyItem as B, isSortedBy as C, type DittoOption as D, normalizeDitto as E, normalizePaths as F, type GroupRows as G, parseFolds as H, pathModes as I, runKey as J, schemeLength as K, sharedPathPrefix as L, splitParent as M, tableLayout as N, type ColStyle as O, type PathMode as P, type ColumnResizeConfig as Q, type RowGroup as R, type SortComparators as S, type TableViewerOptions as T, ELIDE_DEFAULTS as U, type ElideCell as V, type ElideConfig as W, type ElideCtx as X, type EllipsisMode as Y, MIDDLE_TAIL as Z, NUMERIC_ALIGN as _, type TableColumn as a, type ResolvedElide as a0, type RunCellCtx as a1, TD_STYLE as a2, TH_STYLE as a3, type TablePageCtx as a4, applyElide as a5, cellClipped as a6, cellTitle as a7, elideCellStyle as a8, resolveColStyles as a9, resolveElide as aa, tableCellCtx as ab, ColumnResizeHandle as ac, type ColumnWidths as ad, type ResizeScope as ae, type UseColumnWidthsArgs as af, columnFingerprint as ag, parseWidths as ah, scopeKey as ai, serializeWidths as aj, useColumnWidths as ak, type PathsOption as b, type RunMode as c, type RunSpec as d, type TableCellCtx as e, type TableCellRenderer as f, type TableRun as g, chainCellRenderers as h, runGroups as i, type TableColumnProps as j, type TableHeaderCtx as k, type TableHeaderRenderer as l, type RunRenderer as m, DEFAULT_FULL_LOAD_MAX_BYTES as n, type SortDir as o, pathGroups as p, type SortState as q, repeatsAbove as r, compareValues as s, sortGlyph as t, useSort as u, useSortedRows as v, type ResolvedRunSpec as w, TREE_FALLBACK_NOTE as x, type TableLayout as y, computeRuns as z };
+export { type ColStyle as $, scopeKey as A, serializeWidths as B, ColumnResizeHandle as C, type DittoOption as D, useColumnWidths as E, type BodyItem as F, type GroupRows as G, type ResolvedRunSpec as H, TREE_FALLBACK_NOTE as I, type TableLayout as J, computeRuns as K, groupHash as L, isSortedBy as M, normalizeDitto as N, normalizePaths as O, type PathMode as P, parseFolds as Q, type RowGroup as R, type SortComparators as S, type TableViewerOptions as T, type UseColumnWidthsArgs as U, pathModes as V, runKey as W, schemeLength as X, sharedPathPrefix as Y, splitParent as Z, tableLayout as _, type TableColumn as a, type ColumnResizeConfig as a0, ELIDE_DEFAULTS as a1, type ElideCell as a2, type ElideConfig as a3, type ElideCtx as a4, type EllipsisMode as a5, MIDDLE_TAIL as a6, NUMERIC_ALIGN as a7, PREVIEW_ROWS as a8, type ResolvedElide as a9, type RunCellCtx as aa, TD_STYLE as ab, TH_STYLE as ac, type TablePageCtx as ad, applyElide as ae, cellClipped as af, cellTitle as ag, elideCellStyle as ah, resolveColStyles as ai, resolveElide as aj, tableCellCtx as ak, type PathsOption as b, type RunMode as c, type RunSpec as d, type TableCellCtx as e, type TableCellRenderer as f, type TableRun as g, chainCellRenderers as h, runGroups as i, type TableColumnProps as j, type TableHeaderCtx as k, type TableHeaderRenderer as l, type RunRenderer as m, DEFAULT_FULL_LOAD_MAX_BYTES as n, type SortDir as o, pathGroups as p, type SortState as q, repeatsAbove as r, compareValues as s, sortGlyph as t, useSort as u, useSortedRows as v, type ColumnWidths as w, type ResizeScope as x, columnFingerprint as y, parseWidths as z };

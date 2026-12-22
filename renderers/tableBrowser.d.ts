@@ -1,7 +1,7 @@
 import * as react_jsx_runtime from 'react/jsx-runtime';
 import { ReactNode } from 'react';
 import { P as PersistedState } from '../persistedState-CB_wfbcb.js';
-import { T as TableViewerOptions } from '../columnResize-DApnd5tc.js';
+import { T as TableViewerOptions } from '../table-CgDDGtDG.js';
 import { TableCatalog, TableObject } from './tableSource.js';
 
 /** Rows per page.

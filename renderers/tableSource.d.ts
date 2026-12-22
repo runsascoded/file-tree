@@ -1,7 +1,7 @@
-import { a as TableColumn } from '../columnResize-DApnd5tc.js';
-import 'react/jsx-runtime';
+import { a as TableColumn } from '../table-CgDDGtDG.js';
 import 'react';
 import '../persistedState-CB_wfbcb.js';
+import 'react/jsx-runtime';
 
 /** Where a table's rows come from.
  *

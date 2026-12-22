@@ -1,8 +1,8 @@
-import { a as TableColumn, S as SortComparators } from '../columnResize-b-tIgHYX.cjs';
+import { a as TableColumn, S as SortComparators } from '../table-9WbUBrhx.cjs';
 import { TableSource, TableCatalog } from './tableSource.cjs';
-import 'react/jsx-runtime';
 import 'react';
 import '../persistedState-CB_wfbcb.cjs';
+import 'react/jsx-runtime';
 
 /** A `TableSource` over rows already in memory — a consumer's own
  *  `Record<string, unknown>[]` — so they get the table viewers' sort, page,
