@@ -1,8 +1,8 @@
 import { TableSourceCapabilities, TableCatalog } from './tableSource.cjs';
-import '../table-9WbUBrhx.cjs';
+import '../columnResize-b-tIgHYX.cjs';
+import 'react/jsx-runtime';
 import 'react';
 import '../persistedState-CB_wfbcb.cjs';
-import 'react/jsx-runtime';
 
 interface HttpTableCatalogOptions {
     /** Base URL the endpoints hang off, e.g. `https://api.example.com/tables`.

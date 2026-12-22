@@ -1,9 +1,9 @@
 import { TableCatalog, TableSource } from '../renderers/tableSource.js';
 import { SqliteDb } from './db.js';
-import '../table-CgDDGtDG.js';
+import '../columnResize-DApnd5tc.js';
+import 'react/jsx-runtime';
 import 'react';
 import '../persistedState-CB_wfbcb.js';
-import 'react/jsx-runtime';
 import './vfs.js';
 import '../index.js';
 

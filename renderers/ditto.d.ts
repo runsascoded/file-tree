@@ -1,7 +1,7 @@
 import { ReactNode } from 'react';
-import { a as TableColumn, D as DittoOption, f as TableCellRenderer, c as RunMode, m as RunRenderer } from '../table-CgDDGtDG.js';
-import '../persistedState-CB_wfbcb.js';
+import { a as TableColumn, D as DittoOption, f as TableCellRenderer, c as RunMode, m as RunRenderer } from '../columnResize-DApnd5tc.js';
 import 'react/jsx-runtime';
+import '../persistedState-CB_wfbcb.js';
 
 /** The ditto mark a collapsed repeated value renders instead of its text.
  *  Dimmed and centered so a run reads as one block and the changes stand
