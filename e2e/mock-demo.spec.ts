@@ -351,7 +351,7 @@ test.describe('MockDemo', () => {
     await group.getByRole('checkbox', { name: 'recorded' }).uncheck()
 
     // Shareable: the point of routing this through `usePersistedState`.
-    await expect(page).toHaveURL(/[?&]hide=id%2Crecorded/)
+    await expect(page).toHaveURL(/[?&]hide=id,recorded(&|$)/)
     await expect(page.getByRole('button', { name: /^columns \d+\/\d+$/ })).toHaveText('columns 5/7')
 
     expect(await headerNames(page)).toEqual(['dt', 'event_ts', 'region', 's2_cell', 'value'])

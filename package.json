@@ -376,7 +376,7 @@
     "tsup": "^8.5.0",
     "typescript": "^5.9.0",
     "use-kbd": "^0.13.0",
-    "use-prms": "^0.5.0",
+    "use-prms": "github:runsascoded/use-prms#edf43e14f12ccc861cebb0db9d63d1335784452d",
     "vitest": "^2.1.8",
     "wa-sqlite": "^1.0.0",
     "yaml": "^2.9.0"

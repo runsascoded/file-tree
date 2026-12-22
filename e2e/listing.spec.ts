@@ -114,6 +114,13 @@ test.describe('expandable rows', () => {
     await expect(pager(page.locator('main'))).toHaveText('rows 1–100 / 240 · page 1/3')
   })
 
+  test('several open rows are a plain comma list in the URL', async ({ page }) => {
+    await page.goto(SAMPLES)
+    await disclosure(page, 'events.parquet').click()
+    await disclosure(page, 'events.pqt').click()
+    await expect(page).toHaveURL(/\?view=list&open=events\.parquet,events\.pqt$/)
+  })
+
   test('two page, sort and filter independently, without touching the URL', async ({ page }) => {
     await page.goto(`${SAMPLES}&open=events.parquet,path-2013.parquet`)
     const [a, b] = [preview(page, EVENTS), preview(page, PATH)]
