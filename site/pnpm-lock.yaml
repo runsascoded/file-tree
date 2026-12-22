@@ -42,8 +42,8 @@ importers:
         specifier: ^1.44.0
         version: 1.44.0
       use-kbd:
-        specifier: ^0.13.0
-        version: 0.13.0(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+        specifier: github:runsascoded/use-kbd#33f79f442deb8de2a2e1e525fe7a687c6d7b757e
+        version: https://codeload.github.com/runsascoded/use-kbd/tar.gz/33f79f442deb8de2a2e1e525fe7a687c6d7b757e(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       wa-sqlite:
         specifier: ^1.0.0
         version: 1.0.0
@@ -1011,8 +1011,9 @@ packages:
     peerDependencies:
       browserslist: '>= 4.21.0'
 
-  use-kbd@0.13.0:
-    resolution: {integrity: sha512-36/ALKDhSTtwAc0luTXwA3pGlmIvb505XJ2aRkOKB3cevDyaiHbvW126XuPgfiLzya8r3B6E2qm6H/tS6RyKEQ==}
+  use-kbd@https://codeload.github.com/runsascoded/use-kbd/tar.gz/33f79f442deb8de2a2e1e525fe7a687c6d7b757e:
+    resolution: {tarball: https://codeload.github.com/runsascoded/use-kbd/tar.gz/33f79f442deb8de2a2e1e525fe7a687c6d7b757e}
+    version: 0.13.0-dist.c5abd94
     peerDependencies:
       react: '>=18.0.0'
       react-dom: '>=18.0.0'
@@ -2207,7 +2208,7 @@ snapshots:
       escalade: 3.2.0
       picocolors: 1.1.1
 
-  use-kbd@0.13.0(react-dom@18.3.1(react@18.3.1))(react@18.3.1):
+  use-kbd@https://codeload.github.com/runsascoded/use-kbd/tar.gz/33f79f442deb8de2a2e1e525fe7a687c6d7b757e(react-dom@18.3.1(react@18.3.1))(react@18.3.1):
     dependencies:
       react: 18.3.1
       react-dom: 18.3.1(react@18.3.1)

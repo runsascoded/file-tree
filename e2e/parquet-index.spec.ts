@@ -51,7 +51,7 @@ test.describe('a parquet file pandas wrote', () => {
   })
 
   test('the outer index level restates after a sort breaks its runs', async ({ page }) => {
-    await page.goto(`${PATH}?sort=-total`)
+    await page.goto(`${PATH}?s=-total`)
     await expect(page.getByText(/^rows /)).toHaveText('rows 1–100 / 204 · page 1/3')
     const months = await grid(page).locator('tbody tr td:first-child').evaluateAll(
       tds => tds.slice(0, 12).map(td => td.textContent!.trim()))
@@ -59,19 +59,19 @@ test.describe('a parquet file pandas wrote', () => {
     expect([...months].sort()).toEqual(Array.from({ length: 12 }, (_, i) => `2013-${String(i + 1).padStart(2, '0')}`))
   })
 
-  test('`?page=` is the page the pager shows', async ({ page }) => {
-    await page.goto(`${PATH}?page=3`)
+  test('`?p=` is the page the pager shows', async ({ page }) => {
+    await page.goto(`${PATH}?p=3`)
     const pager = page.getByText(/^rows /)
     await expect(pager).toHaveText('rows 201–204 / 204 · page 3/3')
     await page.getByRole('button', { name: '‹', exact: true }).first().click()
     await expect(pager).toHaveText('rows 101–200 / 204 · page 2/3')
-    await expect(page).toHaveURL(/\?page=2$/)
+    await expect(page).toHaveURL(/\?p=2$/)
     await page.getByRole('button', { name: '‹', exact: true }).first().click()
     await expect(page).toHaveURL(/path-2013\.parquet$/)
   })
 
-  test('a `?page=` past the end falls back to the first', async ({ page }) => {
-    await page.goto(`${PATH}?page=9`)
+  test('a `?p=` past the end falls back to the first', async ({ page }) => {
+    await page.goto(`${PATH}?p=9`)
     await expect(page.getByText(/^rows /)).toHaveText('rows 1–100 / 204 · page 1/3')
     await expect(page).toHaveURL(/path-2013\.parquet$/)
   })
@@ -121,7 +121,7 @@ test.describe('listings at phone width', () => {
   })
 
   test('sizes stay on one line, and the page doesn\'t scroll sideways', async ({ page }) => {
-    await page.goto('/mock/samples/?view=list')
+    await page.goto('/mock/samples/?v=l')
     const rows = page.locator('table').first().locator('tbody tr')
     await expect(rows).toHaveCount(4)
     // One line box per size cell.

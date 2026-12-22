@@ -77,14 +77,27 @@ test.describe('MockDemo', () => {
     await expect(regionsRow.getByRole('cell').nth(2)).toHaveText('742 B')
   })
 
+  test('the treemap brush picker shows only when a treemap does', async ({ page }) => {
+    const brush = page.getByText('treemap brush:')
+    await page.goto('/mock/samples/')
+    await expect(brush).toBeVisible()
+    await page.goto('/mock/samples/?v=l')
+    await expect(page.getByText('4 entries')).toBeVisible()
+    await expect(brush).toHaveCount(0)
+    // The long form, from before the demo golfed its keys, reads the same.
+    await page.goto('/mock/samples/?view=list')
+    await expect(page.getByText('4 entries')).toBeVisible()
+    await expect(brush).toHaveCount(0)
+  })
+
   test('the treemap toggle renders the tree as area, and a dir tile navigates', async ({ page }) => {
     await page.goto('/mock')
     // The list↔map toggle only appears when both a treeSource and a
     // treemapRenderer are wired. Switching to the map persists to
-    // ?view=tree and renders @rdub/treemap's <Treemap> over the same
+    // ?v=t and renders @rdub/treemap's <Treemap> over the same
     // walked source that fills the dir-size cells.
     await page.getByRole('button', { name: 'Treemap view' }).click()
-    await expect(page).toHaveURL(/\?view=tree$/)
+    await expect(page).toHaveURL(/\?v=t$/)
     // The map's own crumb bar reports the rooted node + its recursive
     // total (125.1 KB = samples 100.4K + formats 14.2K + logs 4.4K + docs 4.8K + the rest).
     await expect(page.getByText('root').first()).toBeVisible()
@@ -351,7 +364,7 @@ test.describe('MockDemo', () => {
     await group.getByRole('checkbox', { name: 'recorded' }).uncheck()
 
     // Shareable: the point of routing this through `usePersistedState`.
-    await expect(page).toHaveURL(/[?&]hide=id,recorded(&|$)/)
+    await expect(page).toHaveURL(/[?&]h=id,recorded(&|$)/)
     await expect(page.getByRole('button', { name: /^columns \d+\/\d+$/ })).toHaveText('columns 5/7')
 
     expect(await headerNames(page)).toEqual(['dt', 'event_ts', 'region', 's2_cell', 'value'])
@@ -375,10 +388,23 @@ test.describe('MockDemo', () => {
     // The regression this guards: cells are indexed by position in the
     // *source* row, so dropping a column from the render must not slide
     // the rest left. `value` has to still be `value`.
-    await page.goto('/mock/data/2024/q1.csv?hide=date')
+    await page.goto('/mock/data/2024/q1.csv?h=date')
     const t = page.locator('table').last()
     expect(await t.locator('thead th').allTextContents()).toEqual(['value'])
     expect(await t.locator('tbody tr td').allTextContents()).toEqual(['$100.00', '$150.00', '$200.00'])
+  })
+
+  test('use-kbd\'s "URL parameters" lists file-tree\'s params, labeled', async ({ page }) => {
+    await page.goto('/mock/samples/events.parquet?p=2&s=-value&h=id')
+    await expect(page.getByRole('button', { name: /^columns \d+\/\d+$/ })).toHaveText('columns 6/7')
+    await page.getByRole('button', { name: 'Search paths (⌘K)' }).click()
+    await page.keyboard.type('URL parameters')
+    await page.keyboard.press('Enter')
+    const dialog = page.getByRole('dialog', { name: 'URL parameters' })
+    // The ones set, as label + URL value; unset ones list too, as `absent`.
+    const set = await dialog.locator('.kbd-url-param:not([data-state="absent"]) .kbd-url-param-head').evaluateAll(heads =>
+      heads.map(h => [h.querySelector('.kbd-url-param-label')!.textContent, h.querySelector('.kbd-url-param-value')!.textContent]))
+    expect(set.sort()).toEqual([['Hidden columns', 'h=id'], ['Page', 'p=2'], ['Sort', 's=-value']])
   })
 
   test('a small table sorts, and the sort is in the URL', async ({ page }) => {
@@ -389,14 +415,14 @@ test.describe('MockDemo', () => {
     // these controls are absent — sorting needs the whole table, and on
     // a large file that isn't a trade-off, it's a hang.
     await page.getByRole('button', { name: /^value\s*[↕▲▼]$/ }).click()
-    await expect(page).toHaveURL(/[?&]sort=value/)
+    await expect(page).toHaveURL(/[?&]s=value/)
 
     // Ascending: `value` cycles 0…999, so the smallest come first — and
     // the sort is over *every* row, not just the visible page.
     expect((await parquetRow(page, 0))[6]).toBe('$0.00')
 
     await page.getByRole('button', { name: /^value\s*[↕▲▼]$/ }).click()
-    await expect(page).toHaveURL(/[?&]sort=-value/)
+    await expect(page).toHaveURL(/[?&]s=-value/)
     expect((await parquetRow(page, 0))[6]).toBe('$999.00')
 
     // Third click clears it, back to file order.
@@ -443,7 +469,7 @@ test.describe('MockDemo', () => {
     await page.getByRole('button', { name: '»', exact: true }).click()
     await expect(footer).toHaveText('row group 4 / 4 · rows 181–240 / 240 · 1.8 KB')
     await expect.poll(firstId).toBe('1777075201260')
-    await expect(page).toHaveURL(/[?&]page=2(&|$)/)
+    await expect(page).toHaveURL(/[?&]p=2(&|$)/)
     await expect(page.getByRole('button', { name: '»', exact: true })).toBeDisabled()
   })
 
@@ -535,7 +561,7 @@ test.describe('MockDemo', () => {
     // Regression: `jq.wasm` resolved against the *page* URL, so it
     // 404'd into the SPA fallback on every route and jq never worked at
     // all. Nothing asserted it, so it stayed broken.
-    await page.goto('/mock/config.json?jq=.server.tls')
+    await page.goto('/mock/config.json?j=.server.tls')
     // Retrying: jq is a ~2.8 MB wasm module fetched on first use.
     await expect.poll(() => jsonTree(page)).toBe('▾{"enabled": false,"ciphers": ▸[ 2 items ]}')
   })
@@ -546,7 +572,7 @@ test.describe('MockDemo', () => {
     // "Unsupported data type". Both `servers` show 3 keys because
     // `<<: *defaults` merged — which needs `merge: true`, off by default
     // in YAML 1.2.
-    await page.goto('/mock/config.yaml?jq=.servers')
+    await page.goto('/mock/config.yaml?j=.servers')
     await expect.poll(() => jsonTree(page)).toBe('▾[▸{ 3 keys },▸{ 3 keys }]')
   })
 
@@ -597,7 +623,7 @@ test.describe('MockDemo', () => {
   })
 
   test('sqlite pushes sort, filter and paging down to the engine', async ({ page }) => {
-    await page.goto('/mock/samples/catalog.sqlite?table=rides&sort=-duration_s')
+    await page.goto('/mock/samples/catalog.sqlite?t=rides&s=-duration_s')
 
     await expect(page.locator('table tbody tr').first()).toBeVisible()
     expect(await sqliteRow(page, 'header')).toEqual(
@@ -616,7 +642,7 @@ test.describe('MockDemo', () => {
   })
 
   test('a sqlite cell can link to another table', async ({ page }) => {
-    await page.goto('/mock/samples/catalog.sqlite?table=rides')
+    await page.goto('/mock/samples/catalog.sqlite?t=rides')
 
     // `station_id` is a foreign key, rendered as a real link — the whole
     // viewer state is query params, so cross-table navigation is a URL.
@@ -624,20 +650,20 @@ test.describe('MockDemo', () => {
     await expect(fk).toHaveText('14')
     await fk.click()
 
-    await expect(page).toHaveURL(/\?table=stations&q=Station\+014$/)
+    await expect(page).toHaveURL(/\?t=stations&q=Station\+014$/)
     expect(await sqliteRow(page, 0)).toEqual(
       ['14', 'Station 014', 'lax', '26', '37.14', '-121.86'])
     await expect(page.getByText('1 row · 1–1')).toBeVisible()
   })
 
-  test('sqlite keeps a shared ?page=', async ({ page }) => {
+  test('sqlite keeps a shared ?p=', async ({ page }) => {
     // The page-reset effect has to fire on a *change* of table/filter/
     // sort, not on mount — otherwise a pasted link opens at page 1.
-    await page.goto('/mock/samples/catalog.sqlite?table=stations&q=lax&page=2')
+    await page.goto('/mock/samples/catalog.sqlite?t=stations&q=lax&p=2')
     await expect(page.getByText('page 2 / 2')).toBeVisible()
     expect(await sqliteRow(page, 0)).toEqual(
       ['77', 'Station 077', 'lax', '27', '37.77', '-121.23'])
-    await expect(page).toHaveURL(/page=2/)
+    await expect(page).toHaveURL(/[?&]p=2(&|$)/)
   })
 
   test('the same view renders against a remote engine', async ({ page }) => {
@@ -645,7 +671,7 @@ test.describe('MockDemo', () => {
     // `httpTableCatalog` (wasm in a Vite middleware, which is what a
     // Cloudflare Worker would run). Everything below the catalog is the
     // same component, so the assertion is that nothing visibly changes.
-    await page.goto('/mock/samples/catalog.sqlite?engine=server&table=rides&sort=-duration_s')
+    await page.goto('/mock/samples/catalog.sqlite?engine=server&t=rides&s=-duration_s')
 
     await expect(page.locator('table tbody tr').first()).toBeVisible({ timeout: 15_000 })
     expect(await sqliteRow(page, 'header')).toEqual(

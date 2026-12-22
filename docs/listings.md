@@ -2,7 +2,7 @@
 
 What a directory's table shows: row counts, previews in place, the README, and your own cells.
 
-Live: [a directory of tables](https://file-tree.rbw.sh/mock/samples/?view=list&open=events.parquet), with counts and one preview open.
+Live: [a directory of tables](https://file-tree.rbw.sh/mock/samples/?v=l&o=events.parquet), with counts and one preview open.
 
 ## Row counts
 

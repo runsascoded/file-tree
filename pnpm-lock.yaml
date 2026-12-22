@@ -61,11 +61,11 @@ importers:
         specifier: ^5.9.0
         version: 5.9.3
       use-kbd:
-        specifier: ^0.13.0
-        version: 0.13.0(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+        specifier: github:runsascoded/use-kbd#33f79f442deb8de2a2e1e525fe7a687c6d7b757e
+        version: https://codeload.github.com/runsascoded/use-kbd/tar.gz/33f79f442deb8de2a2e1e525fe7a687c6d7b757e(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       use-prms:
-        specifier: github:runsascoded/use-prms#edf43e14f12ccc861cebb0db9d63d1335784452d
-        version: https://codeload.github.com/runsascoded/use-prms/tar.gz/edf43e14f12ccc861cebb0db9d63d1335784452d(react@18.3.1)
+        specifier: github:runsascoded/use-prms#2b758393145d57c690f545e9892cadf201009e75
+        version: https://codeload.github.com/runsascoded/use-prms/tar.gz/2b758393145d57c690f545e9892cadf201009e75(react@18.3.1)
       vitest:
         specifier: ^2.1.8
         version: 2.1.9
@@ -1285,15 +1285,16 @@ packages:
   unist-util-visit@5.1.0:
     resolution: {integrity: sha512-m+vIdyeCOpdr/QeQCu2EzxX/ohgS8KbnPDgFni4dQsfSCtpz8UqDyY5GjRru8PDKuYn7Fq19j1CQ+nJSsGKOzg==}
 
-  use-kbd@0.13.0:
-    resolution: {integrity: sha512-36/ALKDhSTtwAc0luTXwA3pGlmIvb505XJ2aRkOKB3cevDyaiHbvW126XuPgfiLzya8r3B6E2qm6H/tS6RyKEQ==}
+  use-kbd@https://codeload.github.com/runsascoded/use-kbd/tar.gz/33f79f442deb8de2a2e1e525fe7a687c6d7b757e:
+    resolution: {tarball: https://codeload.github.com/runsascoded/use-kbd/tar.gz/33f79f442deb8de2a2e1e525fe7a687c6d7b757e}
+    version: 0.13.0-dist.c5abd94
     peerDependencies:
       react: '>=18.0.0'
       react-dom: '>=18.0.0'
 
-  use-prms@https://codeload.github.com/runsascoded/use-prms/tar.gz/edf43e14f12ccc861cebb0db9d63d1335784452d:
-    resolution: {tarball: https://codeload.github.com/runsascoded/use-prms/tar.gz/edf43e14f12ccc861cebb0db9d63d1335784452d}
-    version: 0.5.0-dist.95858de
+  use-prms@https://codeload.github.com/runsascoded/use-prms/tar.gz/2b758393145d57c690f545e9892cadf201009e75:
+    resolution: {tarball: https://codeload.github.com/runsascoded/use-prms/tar.gz/2b758393145d57c690f545e9892cadf201009e75}
+    version: 0.5.0-dist.b227204
     peerDependencies:
       react: ^18.0.0 || ^19.0.0
       vue: ^3.3.0
@@ -2649,12 +2650,12 @@ snapshots:
       unist-util-is: 6.0.1
       unist-util-visit-parents: 6.0.2
 
-  use-kbd@0.13.0(react-dom@18.3.1(react@18.3.1))(react@18.3.1):
+  use-kbd@https://codeload.github.com/runsascoded/use-kbd/tar.gz/33f79f442deb8de2a2e1e525fe7a687c6d7b757e(react-dom@18.3.1(react@18.3.1))(react@18.3.1):
     dependencies:
       react: 18.3.1
       react-dom: 18.3.1(react@18.3.1)
 
-  use-prms@https://codeload.github.com/runsascoded/use-prms/tar.gz/edf43e14f12ccc861cebb0db9d63d1335784452d(react@18.3.1):
+  use-prms@https://codeload.github.com/runsascoded/use-prms/tar.gz/2b758393145d57c690f545e9892cadf201009e75(react@18.3.1):
     optionalDependencies:
       react: 18.3.1
 

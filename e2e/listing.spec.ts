@@ -4,7 +4,7 @@ import { MockStore, type MockStoreInput } from '../src/stores/mock'
 import type { Store } from '../src/types'
 import { serveStore } from './storeRoutes'
 
-const SAMPLES = '/mock/samples/?view=list'
+const SAMPLES = '/mock/samples/?v=l'
 
 /** The listing's own rows, leaving out the previews' tables. */
 const listing = (page: Page) => page.locator('table').first()
@@ -54,7 +54,7 @@ test.describe('row counts', () => {
   })
 
   test('have no column in a listing with nothing to count', async ({ page }) => {
-    await page.goto('/mock/formats/?view=list')
+    await page.goto('/mock/formats/?v=l')
     await expect(rows(page)).toHaveCount(9)
     expect(await header(page)).toEqual(['', 'name', 'size', 'modified'])
   })
@@ -105,10 +105,10 @@ test.describe('expandable rows', () => {
     await page.keyboard.press('Enter')
     await expect(button).toHaveAttribute('aria-expanded', 'true')
     await expect(pager(preview(page, EVENTS))).toHaveText('rows 1–20 / 240 · page 1/12')
-    await expect(page).toHaveURL(/\?view=list&open=events\.parquet$/)
+    await expect(page).toHaveURL(/\?v=l&o=events\.parquet$/)
     await page.keyboard.press('Space')
     await expect(preview(page, EVENTS)).toBeHidden()
-    await expect(page).toHaveURL(/\?view=list$/)
+    await expect(page).toHaveURL(/\?v=l$/)
     await page.getByRole('link', { name: 'events.parquet' }).click()
     await expect(page).toHaveURL(/\/samples\/events\.parquet$/)
     await expect(pager(page.locator('main'))).toHaveText('rows 1–100 / 240 · page 1/3')
@@ -118,11 +118,17 @@ test.describe('expandable rows', () => {
     await page.goto(SAMPLES)
     await disclosure(page, 'events.parquet').click()
     await disclosure(page, 'events.pqt').click()
-    await expect(page).toHaveURL(/\?view=list&open=events\.parquet,events\.pqt$/)
+    await expect(page).toHaveURL(/\?v=l&o=events\.parquet,events\.pqt$/)
+  })
+
+  test('links from before the demo golfed its keys still open, and are rewritten', async ({ page }) => {
+    await page.goto('/mock/samples/?view=list&open=events.parquet')
+    await expect(pager(preview(page, EVENTS))).toHaveText('rows 1–20 / 240 · page 1/12')
+    await expect.poll(() => [...new URL(page.url()).searchParams].sort()).toEqual([['o', 'events.parquet'], ['v', 'l']])
   })
 
   test('two page, sort and filter independently, without touching the URL', async ({ page }) => {
-    await page.goto(`${SAMPLES}&open=events.parquet,path-2013.parquet`)
+    await page.goto(`${SAMPLES}&o=events.parquet,path-2013.parquet`)
     const [a, b] = [preview(page, EVENTS), preview(page, PATH)]
     await expect(pager(a)).toHaveText('rows 1–20 / 240 · page 1/12')
     await expect(pager(b)).toHaveText('rows 1–20 / 204 · page 1/11')
@@ -160,7 +166,7 @@ test.describe('expandable rows', () => {
   test('a CSV pages by rows', async ({ page }) => {
     const csv = ['n,square', ...Array.from({ length: 50 }, (_, i) => `${i + 1},${(i + 1) ** 2}`)].join('\n')
     await serveStore(page, MockStore({ 't/squares.csv': csv }))
-    await page.goto('/http/t/?open=squares.csv')
+    await page.goto('/http/t/?o=squares.csv')
     const open = preview(page, 't/squares.csv')
     const firstCells = open.locator('tbody tr td:first-child')
     const numbers = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => String(from + i))
@@ -175,7 +181,7 @@ test.describe('expandable rows', () => {
   })
 
   test('a PDF starts at its first page, whatever the listing\'s URL', async ({ page }) => {
-    await page.goto('/mock/formats/?view=list&open=pages.pdf#page=7')
+    await page.goto('/mock/formats/?v=l&o=pages.pdf#page=7')
     const open = preview(page, 'formats/pages.pdf')
     await expect(open.getByRole('status')).toHaveText('1 / 12')
     await expect(open.getByRole('button')).toHaveText(['‹', '›', '−', 'fit', '+'])
@@ -184,7 +190,7 @@ test.describe('expandable rows', () => {
   test('no preview widens the listing, or grows past its share of the page', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     const files = ['bundle.tar.gz', 'blob.bin', 'metrics.csv.zst', 'pages.pdf', 'runs.jsonl', 'README.txt']
-    await page.goto(`/mock/formats/?view=list&open=${files.join()}`)
+    await page.goto(`/mock/formats/?v=l&o=${files.join()}`)
     for (const f of files) await expect(preview(page, `formats/${f}`)).not.toContainText(/loading|reading/)
     await expect(preview(page, 'formats/pages.pdf').locator('canvas').first()).toBeVisible()
     const sizes = await listing(page).evaluate(table => ({
@@ -198,10 +204,10 @@ test.describe('expandable rows', () => {
 
 test.describe('links to a filtered listing', () => {
   test('keep their filter on load, and drop it on the way to another directory', async ({ page }) => {
-    await page.goto('/mock/data/?view=list&q=2024')
+    await page.goto('/mock/data/?v=l&q=2024')
     await expect(page.getByPlaceholder('filter')).toHaveValue('2024')
     await expect(rows(page)).toHaveCount(1)
-    await expect(page).toHaveURL(/\?view=list&q=2024$/)
+    await expect(page).toHaveURL(/\?v=l&q=2024$/)
     await page.getByRole('link', { name: '2024' }).click()
     await expect(page).toHaveURL(/\/data\/2024\/$/)
     await expect(page.getByPlaceholder('filter')).toHaveValue('')
@@ -221,7 +227,7 @@ test.describe('README placement', () => {
   })
 
   test('below it by default', async ({ page }) => {
-    await page.goto('/mock/formats/?view=list')
+    await page.goto('/mock/formats/?v=l')
     await expect(page.locator('.rdub-file-tree-default-readme')).toBeVisible()
     expect(await isAbove(page)).toBe(false)
   })
@@ -249,7 +255,7 @@ test.describe('CSV as text', () => {
     await expect(view.getByRole('button', { pressed: true })).toHaveText(['Table'])
     await expect(page.locator('main table')).toHaveCount(1)
     await view.getByRole('button', { name: 'Text' }).click()
-    await expect(page).toHaveURL(/q1\.csv\?view=text$/)
+    await expect(page).toHaveURL(/q1\.csv\?v=x$/)
     await expect(page.locator('main table')).toHaveCount(0)
     const text = () => page.locator('main pre').first().textContent()
     const bytes = 'date,value\n2024-01-01,100\n2024-02-01,150\n2024-03-01,200\n'
@@ -270,7 +276,7 @@ test.describe('tooltips', () => {
   const tooltip = (page: Page) => page.getByRole('tooltip')
 
   test("the listing's controls and a preview's table use the app's", async ({ page }) => {
-    await page.goto(`${SAMPLES}&open=events.parquet`)
+    await page.goto(`${SAMPLES}&o=events.parquet`)
     const button = disclosure(page, 'events.parquet')
     await button.hover()
     await expect(tooltip(page)).toHaveText('Hide preview')
@@ -290,7 +296,7 @@ test.describe('tooltips', () => {
   })
 
   test("keep the control's own handlers", async ({ page }) => {
-    await page.goto(`${SAMPLES}&open=events.parquet`)
+    await page.goto(`${SAMPLES}&o=events.parquet`)
     const sort = preview(page, 'samples/events.parquet').getByRole('button', { name: /^value\s*[↕▲▼]$/ })
     await sort.hover()
     await expect(tooltip(page)).toHaveCount(1)

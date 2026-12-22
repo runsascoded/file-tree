@@ -32,5 +32,5 @@ Every entry point, and the optional peer each one needs.
 | `@rdub/file-tree/renderers/code` | `renderCode` (peer: `highlight.js`) |
 | `@rdub/file-tree/renderers/json` | `renderJsonTree` — search, jq filter (optional `jq-web` peer), expand/collapse-all, copy-jq-path on key click |
 | `@rdub/file-tree/omnibar` | `treePathEndpoint` (⌘K path search over a `TreeSource`, as a `use-kbd` omnibar endpoint), `treePathIndex`, `scorePath` (optional peer: `use-kbd`) |
-| `@rdub/file-tree/url-state` | `useUrlPersistedState` — opt-in URL-state hook (binds `?q=`, `?page=`, `?json-q=`, `?jq=` via `use-prms`) |
+| `@rdub/file-tree/url-state` | `useUrlPersistedState` — opt-in URL-state hook via `use-prms` (`?q=`, `?open=`, `?view=`, `?page=`, …); `makeUrlPersistedState` to rename keys and code values; `FILE_TREE_PARAMS` (labels for reflection) |
 | `@rdub/file-tree/test/conformance` | `runStoreConformance(makeStore)` — vitest battery any new Store impl can opt into |

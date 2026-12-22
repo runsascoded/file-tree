@@ -231,7 +231,7 @@ export const DEMO_FIXTURE = {
   'formats/metrics.csv.zst': zstdRaw(METRICS_CSV),
   'formats/bundle.tar.gz': gzipStored(BUNDLE_TAR),
   'formats/blob.bin': BLOB,
-  // Twelve pages, each naming itself; `?page=7` opens the seventh.
+  // Twelve pages, each naming itself; `?p=7` opens the seventh.
   'formats/pages.pdf': numberedPdf(12),
   'formats/Makefile': 'demo:\n\tpnpm dev\n\ntest:\n\tpnpm test\n',
   'formats/2026-01-08.log.gz': gzipStored('[INFO] Rotated and gzipped\n[INFO] Opened in place, no download\n'),

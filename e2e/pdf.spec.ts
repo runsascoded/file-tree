@@ -16,51 +16,51 @@ const offsetOf = (page: Page, n: number) => viewer(page).evaluate((box, i) =>
 const expectAtTop = (page: Page, n: number) => expect.poll(() => offsetOf(page, n)).toBe(9)
 
 test.describe('pdf.js viewer', () => {
-  test('`?page=3` opens at page 3', async ({ page }) => {
-    await page.goto(`${PDF}?page=3`)
+  test('`?p=3` opens at page 3', async ({ page }) => {
+    await page.goto(`${PDF}?p=3`)
     await expect(status(page)).toHaveText('3 / 12')
     await expect(pdfPage(page, 3).locator('canvas')).toBeVisible()
     await expectAtTop(page, 3)
-    await expect(page).toHaveURL(/pages\.pdf\?page=3$/)
+    await expect(page).toHaveURL(/pages\.pdf\?p=3$/)
   })
 
-  test('scrolling moves `?page=` without adding history', async ({ page }) => {
+  test('scrolling moves `?p=` without adding history', async ({ page }) => {
     await page.goto(PDF)
     await expect(status(page)).toHaveText('1 / 12')
     const entries = await page.evaluate(() => history.length)
     await pdfPage(page, 5).evaluate(el => { el.parentElement!.parentElement!.scrollTop = el.offsetTop })
     await expect(status(page)).toHaveText('5 / 12')
-    await expect(page).toHaveURL(/pages\.pdf\?page=5$/)
+    await expect(page).toHaveURL(/pages\.pdf\?p=5$/)
     await viewer(page).evaluate(box => { box.scrollTop = 0 })
     await expect(page).toHaveURL(/pages\.pdf$/)
     expect(await page.evaluate(() => history.length)).toBe(entries)
   })
 
-  test('`#page=7`, as browsers\' own viewers take it, becomes `?page=7`', async ({ page }) => {
+  test('`#page=7`, as browsers\' own viewers take it, becomes `?p=7`', async ({ page }) => {
     await page.goto(`${PDF}#page=7`)
     await expect(status(page)).toHaveText('7 / 12')
     await expectAtTop(page, 7)
-    await expect(page).toHaveURL(/pages\.pdf\?page=7$/)
+    await expect(page).toHaveURL(/pages\.pdf\?p=7$/)
     // …and typed into the address bar of the open page.
     await page.evaluate(() => { location.hash = 'page=2' })
     await expect(status(page)).toHaveText('2 / 12')
-    await expect(page).toHaveURL(/pages\.pdf\?page=2$/)
+    await expect(page).toHaveURL(/pages\.pdf\?p=2$/)
   })
 
   test('the last page counts as in view, though it can\'t reach the top', async ({ page }) => {
     await page.setViewportSize({ width: 600, height: 1600 })
-    await page.goto(`${PDF}?page=12`)
+    await page.goto(`${PDF}?p=12`)
     await expect(status(page)).toHaveText('12 / 12')
     await expect(page.getByRole('button', { name: 'Next page' })).toBeDisabled()
     await page.getByRole('button', { name: 'Previous page' }).click()
     await expect(status(page)).toHaveText('11 / 12')
-    await expect(page).toHaveURL(/\?page=11$/)
+    await expect(page).toHaveURL(/\?p=11$/)
   })
 
   test('a page past the end is the last one', async ({ page }) => {
-    await page.goto(`${PDF}?page=99`)
+    await page.goto(`${PDF}?p=99`)
     await expect(status(page)).toHaveText('12 / 12')
-    await expect(page).toHaveURL(/\?page=12$/)
+    await expect(page).toHaveURL(/\?p=12$/)
   })
 
   test('text is laid over the page, for pages not scrolled to as well', async ({ page }) => {
@@ -84,7 +84,7 @@ test.describe('pdf.js viewer', () => {
   })
 
   test('zooming keeps the page', async ({ page }) => {
-    await page.goto(`${PDF}?page=6`)
+    await page.goto(`${PDF}?p=6`)
     await expectAtTop(page, 6)
     const width = () => pdfPage(page, 6).evaluate(el => el.getBoundingClientRect().width)
     const fit = await width()
@@ -99,12 +99,12 @@ test.describe('pdf.js viewer', () => {
 
   test('copies a link to the page in view', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write'])
-    await page.goto(`${PDF}?page=4`)
+    await page.goto(`${PDF}?p=4`)
     await expect(status(page)).toHaveText('4 / 12')
     await page.getByRole('button', { name: 'Next page' }).click()
     await page.getByRole('button', { name: 'Copy link to this page' }).click()
     await expect(page.getByRole('button', { name: 'Copy link to this page' })).toHaveText('copied')
-    expect(new URL(await page.evaluate(() => navigator.clipboard.readText())).search).toBe('?page=5')
+    expect(new URL(await page.evaluate(() => navigator.clipboard.readText())).search).toBe('?p=5')
   })
 })
 
@@ -130,7 +130,7 @@ test.describe('by URL, outside a store', () => {
     await page.route(URL_PDF, route => route.fulfill({
       contentType: 'application/pdf', headers: { 'Access-Control-Allow-Origin': '*' }, body: Buffer.from(numberedPdf(12)),
     }))
-    await page.goto(`/pdf?url=${encodeURIComponent(URL_PDF)}&page=3`)
+    await page.goto(`/pdf?url=${encodeURIComponent(URL_PDF)}&p=3`)
     await expect(status(page)).toHaveText('3 / 12')
     await expect(pdfPage(page, 3).locator('[data-ft-pdf-text]')).toHaveText('page 3')
     await expect(page.getByRole('link', { name: 'open ↗' })).toHaveAttribute('href', `${URL_PDF}#page=3`)
@@ -163,7 +163,7 @@ test.describe('a file too big to read whole', () => {
       asked.push(body.length)
       return route.fulfill({ status: 206, headers: { ...cors, 'Content-Range': `bytes ${range[1]}-${range[2]}/${pdf.length}` }, body })
     })
-    await page.goto('/http/big.pdf?page=6')
+    await page.goto('/http/big.pdf?p=6')
     await expect(pdfPage(page, 6).locator('[data-ft-pdf-text]')).toHaveText('page 6')
     await expect(status(page)).toHaveText('6 / 12')
     await expectAtTop(page, 6)

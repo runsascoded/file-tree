@@ -1,7 +1,8 @@
 import { PdfJsViewer } from '@rdub/file-tree/renderers/pdf'
 import { useUrlPersistedState } from '@rdub/file-tree/url-state'
+import { usePersisted } from '../urlState'
 
-/** `/pdf?url=…&page=N`: the PDF viewer on its own, over a URL rather than a
+/** `/pdf?url=…&p=N`: the PDF viewer on its own, over a URL rather than a
  *  store. Links to a page of a PDF that lives somewhere else. */
 export function PdfDemo() {
   const [url, setUrl] = useUrlPersistedState<string>('url', '')
@@ -19,7 +20,7 @@ export function PdfDemo() {
         <button>Open</button>
       </form>
       {url
-        ? <PdfJsViewer url={url} usePersistedState={useUrlPersistedState} />
+        ? <PdfJsViewer url={url} usePersistedState={usePersisted} />
         : <p style={{ opacity: 0.7 }}>The PDF's server has to allow this page to read it (CORS); many don't.</p>}
     </div>
   )

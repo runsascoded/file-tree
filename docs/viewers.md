@@ -54,7 +54,7 @@ Without a `pdfRenderer`, a `.pdf` is embedded in an `<iframe>`, in the browser's
 
 `PdfJsViewer` draws the pages itself, with [pdf.js], so it works on phones, and the page in view is part of the URL: `?page=7` opens at page 7 and follows the scroll (given `usePersistedState`). A link written for a browser's viewer (`#page=7`) works too. Text can be selected, and the browser's find reaches it.
 
-Live: [a 12-page PDF, at page 7](https://file-tree.rbw.sh/mock/formats/pages.pdf?page=7).
+Live: [a 12-page PDF, at page 7](https://file-tree.rbw.sh/mock/formats/pages.pdf?p=7).
 
 pdf.js loads when the first PDF opens: a 560 KB chunk (170 KB gzipped), and its worker (1.3 MB). Options go through `makePdfViewer`:
 

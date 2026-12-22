@@ -37,7 +37,42 @@ import { useUrlPersistedState } from '@rdub/file-tree/url-state'
 />
 ```
 
-The shipped helper binds: `?q=…` (dir filter), `?open=a,b` (listing rows [previewed in place](listings.md#previews-in-place)), `?view=…` (list / treemap / split; `text` for a CSV or JSONL shown as text), `?page=N` (tables and PDFs; 1-based, as the pager shows it), `?json-q=…` + `?jq=…` (JSON viewer). Defaults are omitted from the URL.
+The shipped helper binds:
+
+| Key | Holds |
+|-----|-------|
+| `q` | filter text: the dir listing's, a table's, or the JSON viewer's search |
+| `open` | listing rows [previewed in place](listings.md#previews-in-place), `a,b` |
+| `view` | `list` / `tree` / `split` on a folder; `text` for a CSV or JSONL shown as text |
+| `page` | page of a table or PDF, 1-based, as the pager shows it |
+| `sort` | sort column, `-` prefix for descending |
+| `hide` | hidden columns, `a,b` |
+| `table` | SQLite table or view |
+| `fold` | collapsed row groups |
+| `depth`, `jq` | JSON viewer: expansion depth, jq filter |
+| `cw` | resized column widths |
+
+Defaults are omitted from the URL.
+
+### Your own keys
+
+An app with its own params picks file-tree's keys and value codes with `makeUrlPersistedState`, at module scope:
+
+```tsx
+import { makeUrlPersistedState } from '@rdub/file-tree/url-state'
+
+export const usePersisted = makeUrlPersistedState({
+  keys: { view: 'v', open: 'o', page: 'p', table: 't' },
+  codes: { view: { list: 'l', tree: 't', split: 's', text: 'x' } },
+})
+// ?view=list&open=a.pqt,b.pqt → ?v=l&o=a.pqt,b.pqt
+```
+
+- **Old links**, with `aliases: true`: a renamed key's original name is still read, and rewritten to the new one on load. Off by default, and only for renames that shorten keys the app doesn't use itself: an app that renames `q` to `fq` to free its own `?q=` would otherwise have file-tree read the app's `?q=` and move it to `?fq=`.
+- **Collisions throw** when the hook is made: two of file-tree's keys on one URL key, or a rename whose old name another key now uses. Collisions with the app's own keys aren't caught yet; `use-prms` doesn't know which library owns a key.
+- **`codecs`** takes `{ encode, decode }` for values that aren't a fixed set; the [Runs demo] golfs sort and hidden-column lists to one character per column.
+- **Links:** `usePersisted.params({ table: 'stations', q: 'x' })` builds query params with the same keys and codes, and `usePersisted.urlKey('page')` names one key.
+- **Reflection:** each key registers a label and description with `use-prms` (`FILE_TREE_PARAMS`), so [`use-kbd`]'s "URL parameters" view (⌘K → "URL parameters") lists them as "Page `p=2`", "Sort `s=-value`", rather than bare keys.
 
 `@rdub/file-tree/url-state` is the only path in the lib that imports `use-prms` — consumers who don't import it tree-shake the dep out. Bring-your-own (nuqs, your own `URLSearchParams` hook, etc.) by passing a function matching the `PersistedState` signature:
 
@@ -49,3 +84,4 @@ type PersistedState = <T extends string | number>(
 ```
 
 [`use-kbd`]: https://github.com/runsascoded/use-kbd
+[Runs demo]: https://file-tree.rbw.sh/runs

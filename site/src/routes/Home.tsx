@@ -4,7 +4,7 @@ import { MockStore } from '@rdub/file-tree/stores/mock'
 import { renderMarkdown } from '@rdub/file-tree/renderers/markdown'
 import { renderCode } from '@rdub/file-tree/renderers/code'
 import { renderJsonTree } from '@rdub/file-tree/renderers/json'
-import { useUrlPersistedState } from '@rdub/file-tree/url-state'
+import { usePersisted } from '../urlState'
 import { DOCS_FIXTURE } from '../fixtures/docs'
 import { PathSearch } from '../components/PathSearch'
 
@@ -25,7 +25,7 @@ export function Home() {
           markdownRenderer={renderMarkdown}
           codeRenderer={renderCode}
           jsonRenderer={renderJsonTree}
-          usePersistedState={useUrlPersistedState}
+          usePersistedState={usePersisted}
         />
       </PathSearch>
     </div>

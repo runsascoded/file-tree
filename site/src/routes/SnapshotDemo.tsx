@@ -11,7 +11,7 @@ import { FileTree, fmtSize, type DiffLevel, type Snapshot } from '@rdub/file-tre
 import { MockStore } from '@rdub/file-tree/stores/mock'
 import { snapshotTreeSource } from '@rdub/file-tree/renderers/snapshotTreeSource'
 import { TreeMapView } from '@rdub/file-tree/renderers/treemap'
-import { useUrlPersistedState } from '@rdub/file-tree/url-state'
+import { usePersisted } from '../urlState'
 import { DEMO_FIXTURE } from '../fixtures/demo'
 import { SNAPSHOT_LIBRARY } from '../fixtures/snapshots'
 
@@ -59,7 +59,7 @@ export function SnapshotDemo() {
         title="Snapshot library"
         treeSource={treeSource}
         treemapRenderer={TreeMapView}
-        usePersistedState={useUrlPersistedState}
+        usePersistedState={usePersisted}
       />
       {diff && (
         <section style={{ marginTop: '1.5em' }}>

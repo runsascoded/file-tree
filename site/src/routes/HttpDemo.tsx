@@ -10,7 +10,7 @@ import { NotebookViewer } from '@rdub/file-tree/renderers/notebook'
 import { PdfJsViewer } from '@rdub/file-tree/renderers/pdf'
 import { parquetRows } from '@rdub/file-tree/renderers/parquetRows'
 import { renderCode } from '@rdub/file-tree/renderers/code'
-import { useUrlPersistedState } from '@rdub/file-tree/url-state'
+import { usePersisted } from '../urlState'
 import { renderViewerActions } from '../viewerActions'
 import { HelpFab } from '../components/HelpFab'
 
@@ -49,7 +49,7 @@ export function HttpDemo() {
         pdfRenderer={PdfJsViewer}
         codeRenderer={renderCode}
         viewerActions={renderViewerActions}
-        usePersistedState={useUrlPersistedState}
+        usePersistedState={usePersisted}
       />
       {atVirtualRoot && (
         <aside style={{ marginTop: '1em', fontSize: '0.9em', opacity: 0.85 }}>

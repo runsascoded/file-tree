@@ -14,7 +14,7 @@ import { PdfJsViewer } from '@rdub/file-tree/renderers/pdf'
 import { parquetRows } from '@rdub/file-tree/renderers/parquetRows'
 import { renderCode } from '@rdub/file-tree/renderers/code'
 import { TreeMapView, brushRing, brushSpotlight, brushBold, type BrushStyle } from '@rdub/file-tree/renderers/treemap'
-import { useUrlPersistedState } from '@rdub/file-tree/url-state'
+import { usePersisted } from '../urlState'
 import { renderViewerActions } from '../viewerActions'
 import { isS2Cell, S2Cell } from '../components/S2CellPreview'
 import { PageAside, type AsideState } from '../components/PageAside'
@@ -390,9 +390,11 @@ export function MockDemo() {
   const aside = useCallback((s: Partial<AsideState>) => setAsideState(prev => ({ ...prev, ...s })), [])
   const parquetOptions = useParquetOptions(aside)
   // The brush only styles the treemap, which only a folder page draws (in
-  // `tree` / `split` view; `?view=` absent means the `split` default).
-  const { pathname, search } = useLocation()
-  const showBrush = (pathname === '/mock' || pathname.endsWith('/')) && new URLSearchParams(search).get('view') !== 'list'
+  // `tree` / `split` view). Read through the same hook as the tree, so
+  // `?v=l` and an old `?view=list` both count.
+  const { pathname } = useLocation()
+  const [view] = usePersisted<string>('view', 'split')
+  const showBrush = (pathname === '/mock' || pathname.endsWith('/')) && view !== 'list'
   return (
     <div style={{ maxWidth: 1100, margin: '0 auto', padding: '1.5em' }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1em', alignItems: 'flex-start' }}>
@@ -424,7 +426,7 @@ export function MockDemo() {
         pdfRenderer={PdfJsViewer}
         codeRenderer={renderCode}
         viewerActions={renderViewerActions}
-        usePersistedState={useUrlPersistedState}
+        usePersistedState={usePersisted}
       />
       </BrushContext.Provider>
       </PathSearch>

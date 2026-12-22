@@ -7,7 +7,7 @@ import { useMemo } from 'react'
 import { RowsTable } from '@rdub/file-tree/renderers/rowsTable'
 import { runGroups, type DittoOption, type GroupRows, type PathsOption, type RunMode, type RunSpec } from '@rdub/file-tree/renderers/tableRuns'
 import type { TableCellRenderer, TableHeaderRenderer } from '@rdub/file-tree/renderers/table'
-import { useUrlPersistedState, type PersistedState } from '@rdub/file-tree/url-state'
+import { makeUrlPersistedState, useUrlPersistedState } from '@rdub/file-tree/url-state'
 import { ColumnGear } from '../components/ColumnGear'
 import { HelpFab } from '../components/HelpFab'
 import { Segmented } from '../components/Segmented'
@@ -115,21 +115,19 @@ const invert = <V extends string>(o: Record<string, V>) => Object.fromEntries(Ob
 const CH_MODE = invert<string>(MODE_CH) as Record<string, Mode>
 const CH_COL = invert(COL_CH)
 const CH_GROUP = invert(GROUP_CH) as Record<string, GroupBy>
-const TABLE_KEYS: Record<string, string> = { sort: 's', page: 'n', fold: 'f', hide: 'h', table: 't' }
 
 const encSort = (v: string) => (v ? (v.startsWith('-') ? '-' : '') + (COL_CH[v.replace(/^-/, '')] ?? v.replace(/^-/, '')) : '')
 const decSort = (v: string) => (v ? (v.startsWith('-') ? '-' : '') + (CH_COL[v.replace(/^-/, '')] ?? v.replace(/^-/, '')) : '')
 const encHide = (v: string) => (v ? v.split(',').map(c => COL_CH[c] ?? '').join('') : '')
 const decHide = (v: string) => [...v].map(ch => CH_COL[ch]).filter(Boolean).join(',')
 
-/** The table's `usePersistedState`, with its keys and values golfed. */
-const useGolfedState: PersistedState = <T extends string | number>(key: string, def: T): [T, (v: T) => void] => {
-  const k = TABLE_KEYS[key] ?? key
-  const codec = key === 'sort' ? [encSort, decSort] : key === 'hide' ? [encHide, decHide] : null
-  const [v, set] = useUrlPersistedState<T>(k, (codec && typeof def === 'string' ? codec[0](def) : def) as T)
-  if (!codec || typeof v !== 'string') return [v, set]
-  return [codec[1](v) as T, x => set(codec[0](x as string) as T)]
-}
+/** The table's `usePersistedState`, with its keys and values golfed.
+ *  No `aliases`: these keys were never long, and `decHide` would misread
+ *  a long-form `?hide=who,owner`. */
+const useGolfedState = makeUrlPersistedState({
+  keys: { sort: 's', page: 'n', fold: 'f', hide: 'h', table: 't' },
+  codecs: { sort: { encode: encSort, decode: decSort }, hide: { encode: encHide, decode: decHide } },
+})
 
 function parseOverrides(raw: string): Map<string, Mode> {
   const out = new Map<string, Mode>()

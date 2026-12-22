@@ -17,7 +17,7 @@ import { NotebookViewer } from '@rdub/file-tree/renderers/notebook'
 import { PdfJsViewer } from '@rdub/file-tree/renderers/pdf'
 import { parquetRows } from '@rdub/file-tree/renderers/parquetRows'
 import { renderCode } from '@rdub/file-tree/renderers/code'
-import { useUrlPersistedState } from '@rdub/file-tree/url-state'
+import { usePersisted } from '../urlState'
 import { renderViewerActions } from '../viewerActions'
 import type { BucketEntry } from './BucketsPage'
 
@@ -102,7 +102,7 @@ export function BucketBrowser({ seeds, lsKey, routeBase, buildStore }: BucketBro
         pdfRenderer={PdfJsViewer}
         codeRenderer={renderCode}
         viewerActions={renderViewerActions}
-        usePersistedState={useUrlPersistedState}
+        usePersistedState={usePersisted}
       />
     </div>
   )

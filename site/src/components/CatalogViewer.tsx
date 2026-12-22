@@ -29,6 +29,7 @@ import wasmUrl from 'wa-sqlite/dist/wa-sqlite-async.wasm?url'
 import SqliteViewer from '@rdub/file-tree/renderers/sqlite'
 import RemoteTableViewer from '@rdub/file-tree/renderers/remoteTable'
 import { useUrlPersistedState } from '@rdub/file-tree/url-state'
+import { usePersisted } from '../urlState'
 import type { TableCellCtx } from '@rdub/file-tree/renderers/table'
 import type { Store } from '@rdub/file-tree'
 import type { PersistedState } from '@rdub/file-tree/react'
@@ -49,10 +50,10 @@ export default function CatalogViewer(props: {
    *  A real `<a href>`, not a click handler on a span: the viewer's
    *  whole state lives in query params, so cross-table navigation *is*
    *  a URL — which means it opens in a new tab, works from the
-   *  keyboard, and can be copied. That it needs no API from the library
-   *  is the point.  */
+   *  keyboard, and can be copied. `usePersisted.params` writes it with
+   *  the keys and codes the viewer reads (`?t=`, not `?table=`).  */
   const stationHref = (id: unknown) => {
-    const params = new URLSearchParams({
+    const params = usePersisted.params({
       table: 'stations',
       q: `Station ${String(id).padStart(3, '0')}`,
     })

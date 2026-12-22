@@ -21,7 +21,7 @@
     "react-router-dom": "^6.30.0",
     "remark-gfm": "^4.0.1",
     "s2js": "^1.44.0",
-    "use-kbd": "^0.13.0",
+    "use-kbd": "github:runsascoded/use-kbd#33f79f442deb8de2a2e1e525fe7a687c6d7b757e",
     "wa-sqlite": "^1.0.0",
     "yaml": "^2.9.0"
   },
