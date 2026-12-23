@@ -33,10 +33,45 @@ var NotFoundError = class extends Error {
 };
 
 // src/stores/http.ts
+function metaOf(res) {
+  const out = {};
+  const ct = res.headers.get("Content-Type");
+  if (ct) out.contentType = ct;
+  const etag = res.headers.get("ETag");
+  if (etag) out.etag = etag.replace(/^W\//, "").replace(/^"(.*)"$/, "$1");
+  const lm = res.headers.get("Last-Modified");
+  if (lm) {
+    const t = Date.parse(lm);
+    if (!isNaN(t)) out.lastModified = new Date(t).toISOString();
+  }
+  return out;
+}
 function HttpStore(apiBase, opts = {}) {
   const base = apiBase.replace(/\/+$/, "");
   const f = opts.fetch ?? globalThis.fetch.bind(globalThis);
   const headers = opts.headers ?? {};
+  async function fetchGet(path, range) {
+    const params = new URLSearchParams({ path });
+    const reqHeaders = { ...headers };
+    if (range) {
+      reqHeaders["Range"] = `bytes=${range.offset}-${range.offset + range.length - 1}`;
+    }
+    const res = await f(`${base}/get?${params}`, { headers: reqHeaders });
+    if (res.status === 404) throw new NotFoundError(path);
+    if (!res.ok && res.status !== 206) {
+      throw new Error(`get ${path}: ${res.status} ${await res.text()}`);
+    }
+    return res;
+  }
+  async function get(path, range) {
+    const res = await fetchGet(path, range);
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    const out = { bytes, ...metaOf(res) };
+    const cr = res.headers.get("Content-Range");
+    const totalSize = cr ? parseInt(cr.split("/")[1], 10) : res.status === 200 ? bytes.byteLength : void 0;
+    if (totalSize != null && Number.isFinite(totalSize)) out.totalSize = totalSize;
+    return out;
+  }
   return {
     async list(prefix, listOpts = {}) {
       const params = new URLSearchParams({ prefix });
@@ -50,25 +85,41 @@ function HttpStore(apiBase, opts = {}) {
     describe() {
       return opts.describe;
     },
-    async get(path, range) {
-      const params = new URLSearchParams({ path });
-      const reqHeaders = { ...headers };
-      if (range) {
-        reqHeaders["Range"] = `bytes=${range.offset}-${range.offset + range.length - 1}`;
-      }
-      const res = await f(`${base}/get?${params}`, { headers: reqHeaders });
+    get,
+    /** `HEAD /get`. A proxy that compresses may drop `Content-Length`;
+     *  then a 1-byte ranged read gives the size from `Content-Range`. */
+    async head(path) {
+      const res = await f(`${base}/get?${new URLSearchParams({ path })}`, { method: "HEAD", headers });
       if (res.status === 404) throw new NotFoundError(path);
-      if (!res.ok && res.status !== 206) {
-        throw new Error(`get ${path}: ${res.status} ${await res.text()}`);
-      }
+      if (!res.ok) throw new Error(`head ${path}: ${res.status}`);
+      const size = parseInt(res.headers.get("Content-Length") ?? "", 10);
+      if (Number.isFinite(size)) return { size, ...metaOf(res) };
+      const probe = await get(path, { offset: 0, length: 1 });
+      if (probe.totalSize === void 0) throw new Error(`head ${path}: no Content-Length or Content-Range`);
+      return { size: probe.totalSize, ...metaOf(res) };
+    },
+    /** The `/get` body, unbuffered when its length is known; buffered (then
+     *  re-streamed) when a proxy dropped `Content-Length`. */
+    async getStream(path, range) {
+      const res = await fetchGet(path, range);
+      const length = parseInt(res.headers.get("Content-Length") ?? "", 10);
       const cr = res.headers.get("Content-Range");
-      const totalSize = cr ? parseInt(cr.split("/")[1], 10) : void 0;
-      const contentType = res.headers.get("Content-Type") ?? void 0;
+      const fromRange = cr ? parseInt(cr.split("/")[1], 10) : NaN;
+      if (res.body && Number.isFinite(length) && (Number.isFinite(fromRange) || res.status === 200)) {
+        return { body: res.body, size: length, totalSize: Number.isFinite(fromRange) ? fromRange : length, ...metaOf(res) };
+      }
       const bytes = new Uint8Array(await res.arrayBuffer());
-      const out = { bytes };
-      if (totalSize != null && Number.isFinite(totalSize)) out.totalSize = totalSize;
-      if (contentType) out.contentType = contentType;
-      return out;
+      const totalSize = Number.isFinite(fromRange) ? fromRange : res.status === 200 ? bytes.byteLength : void 0;
+      if (totalSize === void 0) throw new Error(`getStream ${path}: 206 without Content-Range`);
+      return {
+        body: new ReadableStream({ start(c) {
+          c.enqueue(bytes);
+          c.close();
+        } }),
+        size: bytes.byteLength,
+        totalSize,
+        ...metaOf(res)
+      };
     },
     capabilities: { range: true },
     getUrl(path, urlOpts) {

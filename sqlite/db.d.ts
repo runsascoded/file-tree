@@ -1,5 +1,5 @@
 import { StoreVFSOptions, RangeReader, VFSStats } from './vfs.js';
-import '../index.js';
+import '../types-DsBnwET7.js';
 
 /** Where the SQLite wasm comes from. Exactly one is required. */
 interface SqliteWasmSource {

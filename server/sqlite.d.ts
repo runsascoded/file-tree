@@ -1,7 +1,7 @@
 import { SqliteWasmSource } from '../sqlite/db.js';
 import { StoreVFSOptions } from '../sqlite/vfs.js';
 import { BlockCache } from '../sqlite/blockCache.js';
-import { Store } from '../index.js';
+import { S as Store } from '../types-DsBnwET7.js';
 import { Handlers } from './index.js';
 
 /** Server half of the remote table protocol: run SQLite next to the

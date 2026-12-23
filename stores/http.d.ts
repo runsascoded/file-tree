@@ -1,4 +1,4 @@
-import { Store } from '../index.js';
+import { S as Store } from '../types-DsBnwET7.js';
 
 /** HTTP client Store: hits a server that exposes the file-tree HTTP API
  *  (see `@rdub/file-tree/server`). Used by browser-side code where you

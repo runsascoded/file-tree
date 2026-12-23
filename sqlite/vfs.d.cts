@@ -1,4 +1,4 @@
-import { Store } from '../index.cjs';
+import { S as Store } from '../types-DsBnwET7.cjs';
 
 /** The only thing the VFS needs: a size, and ranged reads. */
 interface RangeReader {

@@ -1,5 +1,5 @@
 import * as react_jsx_runtime from 'react/jsx-runtime';
-import { Store } from '../index.cjs';
+import { S as Store } from '../types-DsBnwET7.cjs';
 
 declare function NotebookViewer({ store, path }: {
     store: Store;

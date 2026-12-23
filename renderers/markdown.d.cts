@@ -1,7 +1,7 @@
 import * as react_jsx_runtime from 'react/jsx-runtime';
-import { M as MarkdownCtx } from '../markdownLinks-D-g_0glm.cjs';
+import { M as MarkdownCtx } from '../markdownLinks-CVHyYMMy.cjs';
 import 'react';
-import '../index.cjs';
+import '../types-DsBnwET7.cjs';
 
 /** With `ctx` (passed by `<FileTree>`), relative links resolve against the
  *  file's place in the tree and navigate in-app on a plain click (keeping a

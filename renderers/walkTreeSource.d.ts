@@ -1,4 +1,4 @@
-import { Store } from '../index.js';
+import { S as Store } from '../types-DsBnwET7.js';
 import { TreeSource } from './treeSource.js';
 
 /** Layer 0: a `TreeSource` that recursively walks a `Store` and rolls

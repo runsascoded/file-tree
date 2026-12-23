@@ -100,7 +100,14 @@ function outputScale(width, height, devicePixelRatio2) {
 // src/react/asyncBuffer.ts
 async function asyncBufferFromStore(store, path) {
   let byteLength;
-  if (typeof store.getUrl === "function") {
+  if (store.head) {
+    try {
+      const { size } = await store.head(path);
+      if (size > 0) byteLength = size;
+    } catch {
+    }
+  }
+  if (byteLength === void 0 && typeof store.getUrl === "function") {
     try {
       const r = await fetch(store.getUrl(path), { method: "HEAD" });
       if (r.ok) {

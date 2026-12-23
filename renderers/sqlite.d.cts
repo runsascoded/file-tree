@@ -1,5 +1,5 @@
 import * as react_jsx_runtime from 'react/jsx-runtime';
-import { Store } from '../index.cjs';
+import { S as Store } from '../types-DsBnwET7.cjs';
 import { P as PersistedState } from '../persistedState-CB_wfbcb.cjs';
 import { SqliteWasmSource, SqliteRuntime } from '../sqlite/db.cjs';
 import { SqliteTableSourceOptions } from '../sqlite/tableSource.cjs';

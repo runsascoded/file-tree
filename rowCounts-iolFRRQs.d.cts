@@ -1,4 +1,4 @@
-import { Entry, Store } from './index.cjs';
+import { E as Entry, S as Store } from './types-DsBnwET7.cjs';
 
 /** The listing's `rows` column, for stores that don't say: each file's
  *  count is read when its row scrolls near, a few at a time. */

@@ -1,6 +1,6 @@
 import { ScanRequest, ScanJob, TreeSource } from '../renderers/treeSource.js';
 import { Handlers } from './index.js';
-import '../index.js';
+import '../types-DsBnwET7.js';
 
 /** Server half of file-tree's remote tree protocol: serve any
  *  `TreeSource` over HTTP, for `httpTreeSource` to read.

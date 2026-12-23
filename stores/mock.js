@@ -1,3 +1,24 @@
+// src/keys.ts
+function compareKeys(a, b) {
+  if (a === b) return 0;
+  const n = Math.min(a.length, b.length);
+  for (let i = 0; i < n; i++) {
+    const x = a.charCodeAt(i), y = b.charCodeAt(i);
+    if (x !== y) return fixup(x) - fixup(y);
+  }
+  return a.length - b.length;
+}
+function fixup(u) {
+  if (u >= 57344) return u - 2048;
+  if (u >= 55296) return u + 8192;
+  return u;
+}
+function maxKey(a, b) {
+  if (a === void 0) return b;
+  if (b === void 0) return a;
+  return compareKeys(a, b) >= 0 ? a : b;
+}
+
 // src/types.ts
 var NotFoundError = class extends Error {
   constructor(path) {
@@ -14,6 +35,16 @@ function toFile(v, defaultLM) {
   if (typeof v === "string") return { bytes: TEXT.encode(v), lastModified: defaultLM };
   if (v instanceof Uint8Array) return { bytes: v, lastModified: defaultLM };
   return { ...v, lastModified: v.lastModified ?? defaultLM };
+}
+function fileEntry(key, file) {
+  const e = { key, size: file.bytes.byteLength, isDir: false };
+  if (file.lastModified) e.lastModified = file.lastModified;
+  return e;
+}
+function slice(file, range) {
+  if (!range) return file.bytes;
+  const total = file.bytes.byteLength;
+  return file.bytes.slice(Math.max(0, range.offset), Math.min(total, range.offset + range.length));
 }
 function MockStore(input, opts = {}) {
   const pageSize = opts.pageSize ?? DEFAULT_PAGE_SIZE;
@@ -35,34 +66,65 @@ function MockStore(input, opts = {}) {
         if (slashIdx >= 0) {
           dirs.add(p + rest.slice(0, slashIdx) + "/");
         } else {
-          const e = { key, size: file.bytes.byteLength, isDir: false };
-          if (file.lastModified) e.lastModified = file.lastModified;
-          fileEntries.push(e);
+          fileEntries.push(fileEntry(key, file));
         }
       }
       const all = [
-        ...Array.from(dirs).sort().map((key) => ({ key, isDir: true })),
-        ...fileEntries.sort((a, b) => a.key.localeCompare(b.key))
-      ];
+        ...Array.from(dirs).map((key) => ({ key, isDir: true })),
+        ...fileEntries
+      ].sort((a, b) => compareKeys(a.key, b.key));
       const offset = listOpts.cursor ? parseInt(atob(listOpts.cursor), 10) : 0;
       const limit = listOpts.limit ?? pageSize;
       const page = all.slice(offset, offset + limit);
       const nextOffset = offset + page.length;
-      const result = { entries: page };
+      const result = {
+        entries: [
+          ...page.filter((e) => e.isDir),
+          ...page.filter((e) => !e.isDir).sort((a, b) => a.key.localeCompare(b.key))
+        ]
+      };
       if (nextOffset < all.length) result.cursor = btoa(String(nextOffset));
+      return result;
+    },
+    async listAll(prefix, listOpts = {}) {
+      const after = maxKey(listOpts.startAfter, listOpts.cursor);
+      const keys = Array.from(files.keys()).filter((k) => k.startsWith(prefix) && !k.endsWith("/") && (after === void 0 || compareKeys(k, after) > 0)).sort(compareKeys);
+      const limit = listOpts.limit ?? pageSize;
+      const entries = keys.slice(0, limit).map((key) => fileEntry(key, files.get(key)));
+      const result = { entries };
+      if (keys.length > limit) result.cursor = entries[entries.length - 1].key;
       return result;
     },
     async get(path, range) {
       const file = files.get(path);
       if (!file) throw new NotFoundError(path);
-      const total = file.bytes.byteLength;
-      const out = { bytes: file.bytes, totalSize: total };
+      const out = { bytes: slice(file, range), totalSize: file.bytes.byteLength };
       if (file.contentType) out.contentType = file.contentType;
-      if (range) {
-        const start = Math.max(0, range.offset);
-        const end = Math.min(total, range.offset + range.length);
-        out.bytes = file.bytes.slice(start, end);
-      }
+      if (file.lastModified) out.lastModified = file.lastModified;
+      return out;
+    },
+    async head(path) {
+      const file = files.get(path);
+      if (!file) throw new NotFoundError(path);
+      const out = { size: file.bytes.byteLength };
+      if (file.contentType) out.contentType = file.contentType;
+      if (file.lastModified) out.lastModified = file.lastModified;
+      return out;
+    },
+    async getStream(path, range) {
+      const file = files.get(path);
+      if (!file) throw new NotFoundError(path);
+      const bytes = slice(file, range);
+      const out = {
+        body: new ReadableStream({ start(c) {
+          c.enqueue(bytes);
+          c.close();
+        } }),
+        size: bytes.byteLength,
+        totalSize: file.bytes.byteLength
+      };
+      if (file.contentType) out.contentType = file.contentType;
+      if (file.lastModified) out.lastModified = file.lastModified;
       return out;
     },
     capabilities: { range: true }

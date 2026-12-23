@@ -1,4 +1,4 @@
-import { Store } from '../index.js';
+import { S as Store } from '../types-DsBnwET7.js';
 
 declare const PAGE_BYTES: number;
 declare const HEADER_PROBE_BYTES: number;

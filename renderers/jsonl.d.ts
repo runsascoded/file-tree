@@ -1,8 +1,8 @@
 import * as react_jsx_runtime from 'react/jsx-runtime';
-import { V as ViewerProps } from '../viewers-mZBaVGOU.js';
+import { V as ViewerProps } from '../viewers-Dj_UDNSA.js';
 import { RowsTableOptions } from './rowsTable.js';
 import 'react';
-import '../index.js';
+import '../types-DsBnwET7.js';
 import '../persistedState-CB_wfbcb.js';
 import './tableBrowser.js';
 import '../columnResize-Djqgt2Js.js';

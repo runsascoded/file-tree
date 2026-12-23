@@ -1554,9 +1554,9 @@ import { isatty as r } from "tty";
 var p2 = p(r(1));
 
 // node_modules/.pnpm/@vitest+pretty-format@2.1.9/node_modules/@vitest/pretty-format/dist/index.js
-function getKeysOfEnumerableProperties(object2, compareKeys) {
+function getKeysOfEnumerableProperties(object2, compareKeys2) {
   const rawKeys = Object.keys(object2);
-  const keys2 = compareKeys === null ? rawKeys : rawKeys.sort(compareKeys);
+  const keys2 = compareKeys2 === null ? rawKeys : rawKeys.sort(compareKeys2);
   if (Object.getOwnPropertySymbols) {
     for (const symbol of Object.getOwnPropertySymbols(object2)) {
       if (Object.getOwnPropertyDescriptor(object2, symbol).enumerable) {
@@ -5138,8 +5138,8 @@ function getDefaultOptions() {
     truncateAnnotationColor: noColor
   };
 }
-function getCompareKeys(compareKeys) {
-  return compareKeys && typeof compareKeys === "function" ? compareKeys : void 0;
+function getCompareKeys(compareKeys2) {
+  return compareKeys2 && typeof compareKeys2 === "function" ? compareKeys2 : void 0;
 }
 function getContextLines(contextLines) {
   return typeof contextLines === "number" && Number.isSafeInteger(contextLines) && contextLines >= 0 ? contextLines : DIFF_CONTEXT_DEFAULT;
@@ -5659,10 +5659,10 @@ ${difference}`;
   return difference;
 }
 function getFormatOptions(formatOptions, options) {
-  const { compareKeys } = normalizeDiffOptions(options);
+  const { compareKeys: compareKeys2 } = normalizeDiffOptions(options);
   return {
     ...formatOptions,
-    compareKeys
+    compareKeys: compareKeys2
   };
 }
 function getObjectsDifference(a3, b, formatOptions, options) {
@@ -18169,6 +18169,22 @@ function getImporter(name) {
 // node_modules/.pnpm/vitest@2.1.9/node_modules/vitest/dist/index.js
 var import_expect_type = __toESM(require_dist(), 1);
 
+// src/keys.ts
+function compareKeys(a3, b) {
+  if (a3 === b) return 0;
+  const n2 = Math.min(a3.length, b.length);
+  for (let i = 0; i < n2; i++) {
+    const x2 = a3.charCodeAt(i), y2 = b.charCodeAt(i);
+    if (x2 !== y2) return fixup(x2) - fixup(y2);
+  }
+  return a3.length - b.length;
+}
+function fixup(u2) {
+  if (u2 >= 57344) return u2 - 2048;
+  if (u2 >= 55296) return u2 + 8192;
+  return u2;
+}
+
 // src/test/conformance.ts
 var CONFORMANCE_FIXTURE = {
   "README.md": "# fixture\n\nTop-level readme.\n",
@@ -18180,6 +18196,7 @@ var CONFORMANCE_FIXTURE = {
   "data/2025/q1.csv": "a,b\n5,6\n",
   "binary.bin": new Uint8Array(Array.from({ length: 256 }, (_, i) => i))
 };
+var FIXTURE_KEYS = Object.keys(CONFORMANCE_FIXTURE).sort(compareKeys);
 
 // src/test/treeConformance.ts
 var TEXT = new TextEncoder();

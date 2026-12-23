@@ -15,6 +15,76 @@ var ForbiddenPathError = class extends Error {
   }
 };
 
+// src/keys.ts
+function compareKeys(a, b) {
+  if (a === b) return 0;
+  const n = Math.min(a.length, b.length);
+  for (let i = 0; i < n; i++) {
+    const x = a.charCodeAt(i), y = b.charCodeAt(i);
+    if (x !== y) return fixup(x) - fixup(y);
+  }
+  return a.length - b.length;
+}
+function fixup(u) {
+  if (u >= 57344) return u - 2048;
+  if (u >= 55296) return u + 8192;
+  return u;
+}
+function maxKey(a, b) {
+  if (a === void 0) return b;
+  if (b === void 0) return a;
+  return compareKeys(a, b) >= 0 ? a : b;
+}
+
+// src/stores/_listAll.ts
+function encodeCursor(key) {
+  return `k:${key}`;
+}
+function decodeCursor(cursor) {
+  if (cursor === void 0) return void 0;
+  if (!cursor.startsWith("k:")) throw new Error(`listAll: bad cursor ${JSON.stringify(cursor)}`);
+  return cursor.slice(2);
+}
+async function concatListAll(segments, opts, defaultLimit) {
+  const after = maxKey(opts.startAfter, decodeCursor(opts.cursor));
+  const limit = opts.limit ?? defaultLimit;
+  const entries = [];
+  let more = false;
+  for (let i = 0; i < segments.length; i++) {
+    const s = segments[i];
+    if (after !== void 0 && compareKeys(s.base, after) < 0 && !after.startsWith(s.base)) continue;
+    const startAfter = after !== void 0 && after.startsWith(s.base) ? after : void 0;
+    let cursor;
+    do {
+      const r = await s.listAll({
+        limit: limit - entries.length,
+        ...startAfter !== void 0 ? { startAfter } : {},
+        ...cursor ? { cursor } : {}
+      });
+      entries.push(...r.entries);
+      cursor = r.cursor;
+    } while (cursor && entries.length < limit);
+    if (entries.length >= limit) {
+      more = cursor !== void 0 || i < segments.length - 1;
+      break;
+    }
+  }
+  const out = { entries };
+  if (more && entries.length) out.cursor = encodeCursor(entries[entries.length - 1].key);
+  return out;
+}
+function roots(prefixes) {
+  return prefixes.filter((p) => !prefixes.some((q) => q !== p && p.startsWith(q))).filter((p, i, a) => a.indexOf(p) === i).sort(compareKeys);
+}
+function scopedListAll(allowed, prefix, opts, defaultLimit, inner) {
+  if (!allowed || allowed.length === 0 || allowed.some((a) => prefix.startsWith(a))) {
+    return inner(prefix, opts);
+  }
+  const under = roots(allowed).filter((a) => a.startsWith(prefix));
+  if (under.length === 0) return Promise.reject(new ForbiddenPathError("listAll prefix", prefix));
+  return concatListAll(under.map((a) => ({ base: a, listAll: (o) => inner(a, o) })), opts, defaultLimit);
+}
+
 // src/stores/r2.ts
 function R2Store(bucket, opts = {}) {
   const allowedPrefixes = opts.prefixes;
@@ -44,12 +114,7 @@ function R2Store(bucket, opts = {}) {
       }
       for (const obj of result.objects ?? []) {
         if (obj.key === p) continue;
-        entries.push({
-          key: obj.key,
-          size: obj.size,
-          lastModified: obj.uploaded.toISOString(),
-          isDir: false
-        });
+        entries.push(fileEntry(obj.key, obj));
       }
       entries.sort((a, b) => {
         if (a.isDir !== b.isDir) return a.isDir ? -1 : 1;
@@ -59,15 +124,42 @@ function R2Store(bucket, opts = {}) {
       if (result.truncated && result.cursor) out.cursor = result.cursor;
       return out;
     },
+    async listAll(prefix, opts2 = {}) {
+      return scopedListAll(allowedPrefixes, prefix, opts2, 1e3, async (p, o) => {
+        const result = await bucket.list({
+          prefix: p,
+          limit: o.limit ?? 1e3,
+          ...o.cursor ? { cursor: o.cursor } : {},
+          ...o.startAfter !== void 0 ? { startAfter: o.startAfter } : {}
+        });
+        const entries = (result.objects ?? []).filter((obj) => !obj.key.endsWith("/")).map((obj) => fileEntry(obj.key, obj));
+        const out = { entries };
+        if (result.truncated && result.cursor) out.cursor = result.cursor;
+        return out;
+      });
+    },
     async get(path, range) {
       checkPrefix(path, "get path");
       const obj = await bucket.get(path, range ? { range: { offset: range.offset, length: range.length } } : void 0);
       if (!obj) throw new NotFoundError(path);
       const bytes = new Uint8Array(await obj.arrayBuffer());
-      const out = { bytes, totalSize: obj.size };
-      if (obj.httpMetadata?.contentType) out.contentType = obj.httpMetadata.contentType;
-      return out;
+      return { bytes, totalSize: obj.size, ...meta(obj) };
     },
+    async getStream(path, range) {
+      checkPrefix(path, "get path");
+      const obj = await bucket.get(path, range ? { range: { offset: range.offset, length: range.length } } : void 0);
+      if (!obj) throw new NotFoundError(path);
+      const size = range ? Math.max(0, Math.min(range.length, obj.size - range.offset)) : obj.size;
+      return { body: obj.body, size, totalSize: obj.size, ...meta(obj) };
+    },
+    ...bucket.head ? {
+      async head(path) {
+        checkPrefix(path, "head path");
+        const obj = await bucket.head(path);
+        if (!obj) throw new NotFoundError(path);
+        return { size: obj.size, ...meta(obj) };
+      }
+    } : {},
     capabilities: { range: true },
     ...opts.publicBaseUrl ? {
       getUrl(path) {
@@ -83,6 +175,19 @@ function R2Store(bucket, opts = {}) {
       }
     } : {}
   };
+}
+function fileEntry(key, obj) {
+  const e = { key, size: obj.size, isDir: false };
+  if (obj.uploaded) e.lastModified = obj.uploaded.toISOString();
+  if (obj.etag) e.etag = obj.etag;
+  return e;
+}
+function meta(obj) {
+  const out = {};
+  if (obj.httpMetadata?.contentType) out.contentType = obj.httpMetadata.contentType;
+  if (obj.etag) out.etag = obj.etag;
+  if (obj.uploaded) out.lastModified = obj.uploaded.toISOString();
+  return out;
 }
 async function presignR2Url(presign, path, expiresIn) {
   const endpoint = presign.endpoint.replace(/\/+$/, "");
@@ -107,10 +212,45 @@ async function presignR2Url(presign, path, expiresIn) {
 }
 
 // src/stores/http.ts
+function metaOf(res) {
+  const out = {};
+  const ct = res.headers.get("Content-Type");
+  if (ct) out.contentType = ct;
+  const etag = res.headers.get("ETag");
+  if (etag) out.etag = etag.replace(/^W\//, "").replace(/^"(.*)"$/, "$1");
+  const lm = res.headers.get("Last-Modified");
+  if (lm) {
+    const t = Date.parse(lm);
+    if (!isNaN(t)) out.lastModified = new Date(t).toISOString();
+  }
+  return out;
+}
 function HttpStore(apiBase, opts = {}) {
   const base = apiBase.replace(/\/+$/, "");
   const f = opts.fetch ?? globalThis.fetch.bind(globalThis);
   const headers = opts.headers ?? {};
+  async function fetchGet(path, range) {
+    const params = new URLSearchParams({ path });
+    const reqHeaders = { ...headers };
+    if (range) {
+      reqHeaders["Range"] = `bytes=${range.offset}-${range.offset + range.length - 1}`;
+    }
+    const res = await f(`${base}/get?${params}`, { headers: reqHeaders });
+    if (res.status === 404) throw new NotFoundError(path);
+    if (!res.ok && res.status !== 206) {
+      throw new Error(`get ${path}: ${res.status} ${await res.text()}`);
+    }
+    return res;
+  }
+  async function get(path, range) {
+    const res = await fetchGet(path, range);
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    const out = { bytes, ...metaOf(res) };
+    const cr = res.headers.get("Content-Range");
+    const totalSize = cr ? parseInt(cr.split("/")[1], 10) : res.status === 200 ? bytes.byteLength : void 0;
+    if (totalSize != null && Number.isFinite(totalSize)) out.totalSize = totalSize;
+    return out;
+  }
   return {
     async list(prefix, listOpts = {}) {
       const params = new URLSearchParams({ prefix });
@@ -124,25 +264,41 @@ function HttpStore(apiBase, opts = {}) {
     describe() {
       return opts.describe;
     },
-    async get(path, range) {
-      const params = new URLSearchParams({ path });
-      const reqHeaders = { ...headers };
-      if (range) {
-        reqHeaders["Range"] = `bytes=${range.offset}-${range.offset + range.length - 1}`;
-      }
-      const res = await f(`${base}/get?${params}`, { headers: reqHeaders });
+    get,
+    /** `HEAD /get`. A proxy that compresses may drop `Content-Length`;
+     *  then a 1-byte ranged read gives the size from `Content-Range`. */
+    async head(path) {
+      const res = await f(`${base}/get?${new URLSearchParams({ path })}`, { method: "HEAD", headers });
       if (res.status === 404) throw new NotFoundError(path);
-      if (!res.ok && res.status !== 206) {
-        throw new Error(`get ${path}: ${res.status} ${await res.text()}`);
-      }
+      if (!res.ok) throw new Error(`head ${path}: ${res.status}`);
+      const size = parseInt(res.headers.get("Content-Length") ?? "", 10);
+      if (Number.isFinite(size)) return { size, ...metaOf(res) };
+      const probe = await get(path, { offset: 0, length: 1 });
+      if (probe.totalSize === void 0) throw new Error(`head ${path}: no Content-Length or Content-Range`);
+      return { size: probe.totalSize, ...metaOf(res) };
+    },
+    /** The `/get` body, unbuffered when its length is known; buffered (then
+     *  re-streamed) when a proxy dropped `Content-Length`. */
+    async getStream(path, range) {
+      const res = await fetchGet(path, range);
+      const length = parseInt(res.headers.get("Content-Length") ?? "", 10);
       const cr = res.headers.get("Content-Range");
-      const totalSize = cr ? parseInt(cr.split("/")[1], 10) : void 0;
-      const contentType = res.headers.get("Content-Type") ?? void 0;
+      const fromRange = cr ? parseInt(cr.split("/")[1], 10) : NaN;
+      if (res.body && Number.isFinite(length) && (Number.isFinite(fromRange) || res.status === 200)) {
+        return { body: res.body, size: length, totalSize: Number.isFinite(fromRange) ? fromRange : length, ...metaOf(res) };
+      }
       const bytes = new Uint8Array(await res.arrayBuffer());
-      const out = { bytes };
-      if (totalSize != null && Number.isFinite(totalSize)) out.totalSize = totalSize;
-      if (contentType) out.contentType = contentType;
-      return out;
+      const totalSize = Number.isFinite(fromRange) ? fromRange : res.status === 200 ? bytes.byteLength : void 0;
+      if (totalSize === void 0) throw new Error(`getStream ${path}: 206 without Content-Range`);
+      return {
+        body: new ReadableStream({ start(c) {
+          c.enqueue(bytes);
+          c.close();
+        } }),
+        size: bytes.byteLength,
+        totalSize,
+        ...metaOf(res)
+      };
     },
     capabilities: { range: true },
     getUrl(path, urlOpts) {
@@ -178,6 +334,16 @@ function toFile(v, defaultLM) {
   if (v instanceof Uint8Array) return { bytes: v, lastModified: defaultLM };
   return { ...v, lastModified: v.lastModified ?? defaultLM };
 }
+function fileEntry2(key, file) {
+  const e = { key, size: file.bytes.byteLength, isDir: false };
+  if (file.lastModified) e.lastModified = file.lastModified;
+  return e;
+}
+function slice(file, range) {
+  if (!range) return file.bytes;
+  const total = file.bytes.byteLength;
+  return file.bytes.slice(Math.max(0, range.offset), Math.min(total, range.offset + range.length));
+}
 function MockStore(input, opts = {}) {
   const pageSize = opts.pageSize ?? DEFAULT_PAGE_SIZE;
   const defaultLM = opts.defaultLastModified === null ? void 0 : opts.defaultLastModified ?? DEFAULT_LM;
@@ -198,34 +364,65 @@ function MockStore(input, opts = {}) {
         if (slashIdx >= 0) {
           dirs.add(p + rest.slice(0, slashIdx) + "/");
         } else {
-          const e = { key, size: file.bytes.byteLength, isDir: false };
-          if (file.lastModified) e.lastModified = file.lastModified;
-          fileEntries.push(e);
+          fileEntries.push(fileEntry2(key, file));
         }
       }
       const all = [
-        ...Array.from(dirs).sort().map((key) => ({ key, isDir: true })),
-        ...fileEntries.sort((a, b) => a.key.localeCompare(b.key))
-      ];
+        ...Array.from(dirs).map((key) => ({ key, isDir: true })),
+        ...fileEntries
+      ].sort((a, b) => compareKeys(a.key, b.key));
       const offset = listOpts.cursor ? parseInt(atob(listOpts.cursor), 10) : 0;
       const limit = listOpts.limit ?? pageSize;
       const page = all.slice(offset, offset + limit);
       const nextOffset = offset + page.length;
-      const result = { entries: page };
+      const result = {
+        entries: [
+          ...page.filter((e) => e.isDir),
+          ...page.filter((e) => !e.isDir).sort((a, b) => a.key.localeCompare(b.key))
+        ]
+      };
       if (nextOffset < all.length) result.cursor = btoa(String(nextOffset));
+      return result;
+    },
+    async listAll(prefix, listOpts = {}) {
+      const after = maxKey(listOpts.startAfter, listOpts.cursor);
+      const keys = Array.from(files.keys()).filter((k) => k.startsWith(prefix) && !k.endsWith("/") && (after === void 0 || compareKeys(k, after) > 0)).sort(compareKeys);
+      const limit = listOpts.limit ?? pageSize;
+      const entries = keys.slice(0, limit).map((key) => fileEntry2(key, files.get(key)));
+      const result = { entries };
+      if (keys.length > limit) result.cursor = entries[entries.length - 1].key;
       return result;
     },
     async get(path, range) {
       const file = files.get(path);
       if (!file) throw new NotFoundError(path);
-      const total = file.bytes.byteLength;
-      const out = { bytes: file.bytes, totalSize: total };
+      const out = { bytes: slice(file, range), totalSize: file.bytes.byteLength };
       if (file.contentType) out.contentType = file.contentType;
-      if (range) {
-        const start = Math.max(0, range.offset);
-        const end = Math.min(total, range.offset + range.length);
-        out.bytes = file.bytes.slice(start, end);
-      }
+      if (file.lastModified) out.lastModified = file.lastModified;
+      return out;
+    },
+    async head(path) {
+      const file = files.get(path);
+      if (!file) throw new NotFoundError(path);
+      const out = { size: file.bytes.byteLength };
+      if (file.contentType) out.contentType = file.contentType;
+      if (file.lastModified) out.lastModified = file.lastModified;
+      return out;
+    },
+    async getStream(path, range) {
+      const file = files.get(path);
+      if (!file) throw new NotFoundError(path);
+      const bytes = slice(file, range);
+      const out = {
+        body: new ReadableStream({ start(c) {
+          c.enqueue(bytes);
+          c.close();
+        } }),
+        size: bytes.byteLength,
+        totalSize: file.bytes.byteLength
+      };
+      if (file.contentType) out.contentType = file.contentType;
+      if (file.lastModified) out.lastModified = file.lastModified;
       return out;
     },
     capabilities: { range: true }
@@ -241,6 +438,7 @@ function MultiStore(children) {
     }
   }
   const sortedNames = [...names].sort();
+  const every = (has) => names.length > 0 && names.every((n) => has(children[n]));
   function split(path) {
     const slashIdx = path.indexOf("/");
     const name = slashIdx < 0 ? path : path.slice(0, slashIdx);
@@ -274,8 +472,50 @@ function MultiStore(children) {
       return s.child.get(s.rest, range);
     },
     capabilities: {
-      range: names.length > 0 && names.every((n) => children[n].capabilities?.range === true)
+      range: every((s) => s.capabilities?.range === true)
     },
+    // `listAll`, `head` and `getStream` follow the same all-or-nothing rule
+    // as `getUrl` below: a server checks for each once, not per path.
+    ...every((s) => typeof s.listAll === "function") ? {
+      async listAll(prefix, opts = {}) {
+        const slash = prefix.indexOf("/");
+        const targets = slash >= 0 ? children[prefix.slice(0, slash)] ? [{ name: prefix.slice(0, slash), rest: prefix.slice(slash + 1) }] : [] : names.filter((n) => `${n}/`.startsWith(prefix)).sort((a, b) => compareKeys(`${a}/`, `${b}/`)).map((name) => ({ name, rest: "" }));
+        return concatListAll(
+          targets.map(({ name, rest }) => {
+            const base = `${name}/`;
+            return {
+              base,
+              async listAll(o) {
+                const r = await children[name].listAll(rest, {
+                  limit: o.limit,
+                  ...o.cursor ? { cursor: o.cursor } : {},
+                  ...o.startAfter !== void 0 ? { startAfter: o.startAfter.slice(base.length) } : {}
+                });
+                const out = { entries: r.entries.map((e) => ({ ...e, key: base + e.key })) };
+                if (r.cursor) out.cursor = r.cursor;
+                return out;
+              }
+            };
+          }),
+          opts,
+          1e3
+        );
+      }
+    } : {},
+    ...every((s) => typeof s.head === "function") ? {
+      async head(path) {
+        const s = split(path);
+        if (!s) throw new NotFoundError(path);
+        return s.child.head(s.rest);
+      }
+    } : {},
+    ...every((s) => typeof s.getStream === "function") ? {
+      async getStream(path, range) {
+        const s = split(path);
+        if (!s) throw new NotFoundError(path);
+        return s.child.getStream(s.rest, range);
+      }
+    } : {},
     // Only expose `getUrl` if *every* child can produce one — that way
     // the UI's "is download supported here?" check is a simple
     // `typeof store.getUrl === 'function'` instead of a per-path probe.
@@ -331,10 +571,34 @@ function parseContents(xml) {
     const key = extractFirst(block, "Key");
     if (!key) continue;
     const sizeStr = extractFirst(block, "Size") ?? "0";
-    const lastModified = extractFirst(block, "LastModified") ?? "";
-    out.push({ key, size: parseInt(sizeStr, 10), lastModified });
+    const e = { key, size: parseInt(sizeStr, 10), lastModified: extractFirst(block, "LastModified") ?? "", isDir: false };
+    const etag = unquoteEtag(extractFirst(block, "ETag"));
+    if (etag) e.etag = etag;
+    out.push(e);
   }
   return out;
+}
+function unquoteEtag(etag) {
+  if (!etag) return void 0;
+  return etag.replace(/^W\//, "").replace(/^"(.*)"$/, "$1");
+}
+function metaOf2(res) {
+  const out = {};
+  const ct = res.headers.get("Content-Type");
+  if (ct) out.contentType = ct;
+  const etag = unquoteEtag(res.headers.get("ETag"));
+  if (etag) out.etag = etag;
+  const lm = res.headers.get("Last-Modified");
+  if (lm) {
+    const d = new Date(lm);
+    if (!isNaN(d.getTime())) out.lastModified = d.toISOString();
+  }
+  return out;
+}
+function totalSizeOf(res) {
+  const cr = res.headers.get("Content-Range");
+  const n = cr ? parseInt(cr.split("/")[1], 10) : res.status === 200 ? parseInt(res.headers.get("Content-Length") ?? "", 10) : NaN;
+  return Number.isFinite(n) ? n : void 0;
 }
 function parseCommonPrefixes(xml) {
   const out = [];
@@ -352,6 +616,17 @@ function xmlObjectStore(opts) {
     if (allowedPrefixes.some((p) => path === p || path.startsWith(p))) return;
     throw new ForbiddenPathError(label, path);
   };
+  async function fetchObject(path, range) {
+    checkPrefix(path, "get path");
+    const headers = {};
+    if (range) headers["Range"] = `bytes=${range.offset}-${range.offset + range.length - 1}`;
+    const res = await opts.request(buildUrl(urlOpts, path), { headers });
+    if (res.status === 404) throw new NotFoundError(path);
+    if (!res.ok && res.status !== 206) {
+      throw new Error(`get ${path}: ${res.status} ${await res.text()}`);
+    }
+    return res;
+  }
   return {
     buildUrl: (key, search) => buildUrl(urlOpts, key, search),
     checkPrefix,
@@ -371,16 +646,7 @@ function xmlObjectStore(opts) {
       if (!res.ok) throw new Error(`list ${p}: ${res.status} ${await res.text()}`);
       const xml = await res.text();
       const dirs = parseCommonPrefixes(xml).map((prefix2) => ({ key: prefix2, isDir: true }));
-      const files = [];
-      for (const o of parseContents(xml)) {
-        if (o.key === p) continue;
-        files.push({
-          key: o.key,
-          size: o.size,
-          lastModified: o.lastModified,
-          isDir: false
-        });
-      }
+      const files = parseContents(xml).filter((o) => o.key !== p);
       const entries = [...dirs, ...files];
       entries.sort((a, b) => {
         if (a.isDir !== b.isDir) return a.isDir ? -1 : 1;
@@ -392,24 +658,48 @@ function xmlObjectStore(opts) {
       if (isTruncated && nextToken) out.cursor = nextToken;
       return out;
     },
+    async listAll(prefix, listOpts = {}) {
+      return scopedListAll(allowedPrefixes, prefix, listOpts, 1e3, async (p, o) => {
+        const params = new URLSearchParams({ "list-type": "2" });
+        if (p) params.set("prefix", p);
+        if (o.cursor) params.set("continuation-token", o.cursor);
+        if (o.startAfter !== void 0) params.set("start-after", o.startAfter);
+        params.set("max-keys", String(o.limit ?? 1e3));
+        const res = await opts.request(buildUrl(urlOpts, "", params.toString()));
+        if (!res.ok) throw new Error(`listAll ${p}: ${res.status} ${await res.text()}`);
+        const xml = await res.text();
+        const out = { entries: parseContents(xml).filter((o2) => !o2.key.endsWith("/")) };
+        const isTruncated = (extractFirst(xml, "IsTruncated") ?? "false").trim() === "true";
+        const nextToken = extractFirst(xml, "NextContinuationToken");
+        if (isTruncated && nextToken) out.cursor = nextToken;
+        return out;
+      });
+    },
     async get(path, range) {
-      checkPrefix(path, "get path");
-      const url = buildUrl(urlOpts, path);
-      const headers = {};
-      if (range) headers["Range"] = `bytes=${range.offset}-${range.offset + range.length - 1}`;
-      const res = await opts.request(url, { headers });
-      if (res.status === 404) throw new NotFoundError(path);
-      if (!res.ok && res.status !== 206) {
-        throw new Error(`get ${path}: ${res.status} ${await res.text()}`);
-      }
-      const cr = res.headers.get("Content-Range");
-      const totalSize = cr ? parseInt(cr.split("/")[1], 10) : res.status === 200 ? parseInt(res.headers.get("Content-Length") ?? "", 10) : NaN;
+      const res = await fetchObject(path, range);
       const bytes = new Uint8Array(await res.arrayBuffer());
-      const out = { bytes };
-      if (Number.isFinite(totalSize)) out.totalSize = totalSize;
-      const ct = res.headers.get("Content-Type");
-      if (ct) out.contentType = ct;
+      const out = { bytes, ...metaOf2(res) };
+      const totalSize = totalSizeOf(res);
+      if (totalSize !== void 0) out.totalSize = totalSize;
       return out;
+    },
+    async getStream(path, range) {
+      const res = await fetchObject(path, range);
+      const size = parseInt(res.headers.get("Content-Length") ?? "", 10);
+      const totalSize = totalSizeOf(res);
+      if (!res.body || !Number.isFinite(size) || totalSize === void 0) {
+        throw new Error(`getStream ${path}: ${res.status} without Content-Length / Content-Range`);
+      }
+      return { body: res.body, size, totalSize, ...metaOf2(res) };
+    },
+    async head(path) {
+      checkPrefix(path, "head path");
+      const res = await opts.request(buildUrl(urlOpts, path), { method: "HEAD" });
+      if (res.status === 404) throw new NotFoundError(path);
+      if (!res.ok) throw new Error(`head ${path}: ${res.status}`);
+      const size = parseInt(res.headers.get("Content-Length") ?? "", 10);
+      if (!Number.isFinite(size)) throw new Error(`head ${path}: no Content-Length`);
+      return { size, ...metaOf2(res) };
     }
   };
 }
@@ -435,7 +725,10 @@ function S3Store(opts) {
   });
   return {
     list: core.list,
+    listAll: core.listAll,
     get: core.get,
+    head: core.head,
+    getStream: core.getStream,
     capabilities: { range: true },
     // Names the bucket in the breadcrumb root, which otherwise reads
     // "root" and hides the one thing the page can't otherwise tell you.
@@ -504,7 +797,10 @@ function GcsStore(opts) {
   });
   return {
     list: core.list,
+    listAll: core.listAll,
     get: core.get,
+    head: core.head,
+    getStream: core.getStream,
     capabilities: { range: true },
     // Names the bucket in the breadcrumb root, which otherwise reads
     // "root" and hides the one thing the page can't otherwise tell you.

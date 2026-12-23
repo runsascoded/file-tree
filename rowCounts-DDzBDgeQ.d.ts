@@ -1,4 +1,4 @@
-import { Entry, Store } from './index.js';
+import { E as Entry, S as Store } from './types-DsBnwET7.js';
 
 /** The listing's `rows` column, for stores that don't say: each file's
  *  count is read when its row scrolls near, a few at a time. */

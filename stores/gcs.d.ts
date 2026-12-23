@@ -1,4 +1,4 @@
-import { Store } from '../index.js';
+import { S as Store } from '../types-DsBnwET7.js';
 
 interface GcsStoreOptions {
     /** Bucket name. Required. */

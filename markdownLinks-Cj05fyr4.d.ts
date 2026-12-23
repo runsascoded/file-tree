@@ -1,5 +1,5 @@
 import { MouseEvent } from 'react';
-import { Store } from './index.cjs';
+import { S as Store } from './types-DsBnwET7.js';
 
 /** Relative links in rendered markdown, resolved against the file's place in
  *  the tree rather than the page URL (which a `<base>` tag, or a route that

@@ -1,4 +1,4 @@
-import { Store } from '../index.js';
+import { S as Store } from '../types-DsBnwET7.js';
 
 /** Canonical fixture every Store impl should be able to expose. Keys
  *  chosen to exercise: dir grouping, multi-level nesting, file content
@@ -20,5 +20,7 @@ interface ConformanceOptions {
  *  @param opts Capability skips.
  */
 declare function runStoreConformance(makeStore: () => Promise<Store> | Store, opts?: ConformanceOptions): void;
+/** `CONFORMANCE_FIXTURE`'s keys in key order (UTF-8 bytes: capitals first). */
+declare const FIXTURE_KEYS: string[];
 
-export { CONFORMANCE_FIXTURE, type ConformanceOptions, runStoreConformance };
+export { CONFORMANCE_FIXTURE, type ConformanceOptions, FIXTURE_KEYS, runStoreConformance };

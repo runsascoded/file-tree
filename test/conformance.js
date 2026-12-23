@@ -1554,9 +1554,9 @@ import { isatty as r } from "tty";
 var p2 = p(r(1));
 
 // node_modules/.pnpm/@vitest+pretty-format@2.1.9/node_modules/@vitest/pretty-format/dist/index.js
-function getKeysOfEnumerableProperties(object2, compareKeys) {
+function getKeysOfEnumerableProperties(object2, compareKeys2) {
   const rawKeys = Object.keys(object2);
-  const keys2 = compareKeys === null ? rawKeys : rawKeys.sort(compareKeys);
+  const keys2 = compareKeys2 === null ? rawKeys : rawKeys.sort(compareKeys2);
   if (Object.getOwnPropertySymbols) {
     for (const symbol of Object.getOwnPropertySymbols(object2)) {
       if (Object.getOwnPropertyDescriptor(object2, symbol).enumerable) {
@@ -5138,8 +5138,8 @@ function getDefaultOptions() {
     truncateAnnotationColor: noColor
   };
 }
-function getCompareKeys(compareKeys) {
-  return compareKeys && typeof compareKeys === "function" ? compareKeys : void 0;
+function getCompareKeys(compareKeys2) {
+  return compareKeys2 && typeof compareKeys2 === "function" ? compareKeys2 : void 0;
 }
 function getContextLines(contextLines) {
   return typeof contextLines === "number" && Number.isSafeInteger(contextLines) && contextLines >= 0 ? contextLines : DIFF_CONTEXT_DEFAULT;
@@ -5659,10 +5659,10 @@ ${difference}`;
   return difference;
 }
 function getFormatOptions(formatOptions, options) {
-  const { compareKeys } = normalizeDiffOptions(options);
+  const { compareKeys: compareKeys2 } = normalizeDiffOptions(options);
   return {
     ...formatOptions,
-    compareKeys
+    compareKeys: compareKeys2
   };
 }
 function getObjectsDifference(a3, b, formatOptions, options) {
@@ -18169,6 +18169,22 @@ function getImporter(name) {
 // node_modules/.pnpm/vitest@2.1.9/node_modules/vitest/dist/index.js
 var import_expect_type = __toESM(require_dist(), 1);
 
+// src/keys.ts
+function compareKeys(a3, b) {
+  if (a3 === b) return 0;
+  const n2 = Math.min(a3.length, b.length);
+  for (let i = 0; i < n2; i++) {
+    const x2 = a3.charCodeAt(i), y2 = b.charCodeAt(i);
+    if (x2 !== y2) return fixup(x2) - fixup(y2);
+  }
+  return a3.length - b.length;
+}
+function fixup(u2) {
+  if (u2 >= 57344) return u2 - 2048;
+  if (u2 >= 55296) return u2 + 8192;
+  return u2;
+}
+
 // src/test/conformance.ts
 async function listAll(store, prefix) {
   const out = [];
@@ -18269,10 +18285,108 @@ function runStoreConformance(makeStore, opts = {}) {
         name: "NotFoundError"
       });
     });
+    if (!opts.skipPagination) {
+      it("pages list() in consecutive key ranges", async () => {
+        const store = await makeStore();
+        for (const prefix of ["", "docs/", "data/", "data/2024/"]) {
+          for (const limit of [1, 2, 3]) {
+            const pages = await listPages(store, prefix, limit);
+            const sorted = pages.map((p4) => p4.map((e) => e.key).sort(compareKeys));
+            for (let i = 1; i < sorted.length; i++) {
+              globalExpect(compareKeys(sorted[i - 1][sorted[i - 1].length - 1], sorted[i][0])).toBeLessThan(0);
+            }
+            const all = sorted.flat();
+            globalExpect(all).toEqual((await listAll(store, prefix)).map((e) => e.key).sort(compareKeys));
+          }
+        }
+      });
+    }
+    it("listAll: every file under a prefix, in key order (if supported)", async () => {
+      const store = await makeStore();
+      if (!store.listAll) return;
+      const keys2 = async (prefix, o = {}) => {
+        const out = [];
+        let cursor;
+        for (let i = 0; i < 100; i++) {
+          const r2 = await store.listAll(prefix, { ...o, ...cursor ? { cursor } : {} });
+          out.push(...r2.entries.map((e) => e.key));
+          cursor = r2.cursor;
+          if (!cursor) return out;
+        }
+        throw new Error(`listAll: cursor exhaustion failed for ${prefix}`);
+      };
+      globalExpect(await keys2("")).toEqual(FIXTURE_KEYS);
+      globalExpect(await keys2("docs/")).toEqual(["docs/guide/setup.md", "docs/guide/usage.md", "docs/intro.md"]);
+      globalExpect(await keys2("data/202")).toEqual(["data/2024/q1.csv", "data/2024/q2.csv", "data/2025/q1.csv"]);
+      globalExpect(await keys2("do")).toEqual(["docs/guide/setup.md", "docs/guide/usage.md", "docs/intro.md"]);
+      globalExpect(await keys2("nope/")).toEqual([]);
+      globalExpect(await keys2("", { startAfter: "data/2024/q2.csv" })).toEqual(FIXTURE_KEYS.slice(4));
+      globalExpect(await keys2("", { startAfter: "data/" })).toEqual(FIXTURE_KEYS.slice(2));
+      globalExpect(await keys2("docs/", { startAfter: "a" })).toEqual(["docs/guide/setup.md", "docs/guide/usage.md", "docs/intro.md"]);
+      globalExpect(await keys2("data/", { startAfter: "zzz" })).toEqual([]);
+      const readme = (await store.listAll("README")).entries;
+      globalExpect(readme.map(({ key, size, isDir }) => ({ key, size, isDir }))).toEqual([{ key: "README.md", size: 29, isDir: false }]);
+      globalExpect(readme[0].lastModified).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    });
+    if (!opts.skipPagination) {
+      it("listAll: pages with limit + cursor (if supported)", async () => {
+        const store = await makeStore();
+        if (!store.listAll) return;
+        for (const limit of [1, 3, 7, 8]) {
+          const pages = [];
+          let cursor;
+          for (let i = 0; i < 20; i++) {
+            const r2 = await store.listAll("", { limit, ...cursor ? { cursor } : {} });
+            pages.push(r2.entries.map((e) => e.key));
+            cursor = r2.cursor;
+            if (!cursor) break;
+          }
+          globalExpect(cursor).toBeUndefined();
+          globalExpect(pages.flat()).toEqual(FIXTURE_KEYS);
+          for (const p4 of pages) globalExpect(p4.length).toBeLessThanOrEqual(limit);
+        }
+      });
+    }
+    it("head: size and metadata without the bytes (if supported)", async () => {
+      const store = await makeStore();
+      if (!store.head) return;
+      const h3 = await store.head("binary.bin");
+      globalExpect(h3.size).toBe(256);
+      await globalExpect(store.head("does-not-exist.txt")).rejects.toMatchObject({ name: "NotFoundError" });
+    });
+    it("getStream: the bytes as a stream (if supported)", async () => {
+      const store = await makeStore();
+      if (!store.getStream) return;
+      const whole = await store.getStream("binary.bin");
+      globalExpect([whole.size, whole.totalSize]).toEqual([256, 256]);
+      globalExpect(await readAll(whole.body)).toEqual(new Uint8Array(Array.from({ length: 256 }, (_, i) => i)));
+      if (store.capabilities?.range) {
+        const part = await store.getStream("binary.bin", { offset: 10, length: 20 });
+        globalExpect([part.size, part.totalSize]).toEqual([20, 256]);
+        globalExpect(await readAll(part.body)).toEqual(new Uint8Array(Array.from({ length: 20 }, (_, i) => 10 + i)));
+      }
+      await globalExpect(store.getStream("does-not-exist.txt")).rejects.toMatchObject({ name: "NotFoundError" });
+    });
   });
+}
+var FIXTURE_KEYS = Object.keys(CONFORMANCE_FIXTURE).sort(compareKeys);
+async function listPages(store, prefix, limit) {
+  const pages = [];
+  let cursor;
+  for (let i = 0; i < 100; i++) {
+    const r2 = await store.list(prefix, { limit, ...cursor ? { cursor } : {} });
+    pages.push(r2.entries);
+    if (!r2.cursor) return pages.filter((p4) => p4.length);
+    cursor = r2.cursor;
+  }
+  throw new Error(`listPages: cursor exhaustion failed for ${prefix}`);
+}
+async function readAll(body) {
+  return new Uint8Array(await new Response(body).arrayBuffer());
 }
 export {
   CONFORMANCE_FIXTURE,
+  FIXTURE_KEYS,
   runStoreConformance
 };
 /*! Bundled license information:

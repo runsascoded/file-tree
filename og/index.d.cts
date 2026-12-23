@@ -1,4 +1,4 @@
-import { Store } from '../index.cjs';
+import { S as Store } from '../types-DsBnwET7.cjs';
 import { P as ParsePathOptions } from '../parsePath-D2tUNIiO.cjs';
 import { TreeSource } from '../renderers/treeSource.cjs';
 

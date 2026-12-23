@@ -1,4 +1,4 @@
-import { Store } from '../index.js';
+import { S as Store } from '../types-DsBnwET7.js';
 import { P as ParsePathOptions } from '../parsePath-D2tUNIiO.js';
 import { TreeSource } from '../renderers/treeSource.js';
 

@@ -5,7 +5,7 @@ import 'react/jsx-runtime';
 import 'react';
 import '../persistedState-CB_wfbcb.cjs';
 import './vfs.cjs';
-import '../index.cjs';
+import '../types-DsBnwET7.cjs';
 
 interface SqliteTableSourceOptions {
     /** Skip `count(*)` and report `total: null`.

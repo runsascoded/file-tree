@@ -1,6 +1,6 @@
 import * as react_jsx_runtime from 'react/jsx-runtime';
 import { ComponentType, ReactNode } from 'react';
-import { Store } from './index.js';
+import { S as Store } from './types-DsBnwET7.js';
 import { P as PersistedState } from './persistedState-CB_wfbcb.js';
 
 /** What a viewer is handed. Every viewer takes these; anything else it

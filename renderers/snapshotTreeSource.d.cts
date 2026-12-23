@@ -1,5 +1,5 @@
 import { Compressors } from 'hyparquet';
-import { Store } from '../index.cjs';
+import { S as Store } from '../types-DsBnwET7.cjs';
 import { TreeSource } from './treeSource.cjs';
 
 /** Layer 1: a `TreeSource` over a published disk-tree snapshot library —

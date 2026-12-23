@@ -1,4 +1,4 @@
-import { Store } from '../index.js';
+import { S as Store } from '../types-DsBnwET7.js';
 
 /** Cloudflare's `R2Bucket` shape — minimal subset we use. Avoid pulling in
  *  `@cloudflare/workers-types` as a dep so non-CFW consumers can install
@@ -9,14 +9,10 @@ interface R2Bucket {
         delimiter?: string;
         cursor?: string;
         limit?: number;
+        startAfter?: string;
     }): Promise<{
-        objects: Array<{
+        objects: Array<R2ObjectMeta & {
             key: string;
-            size: number;
-            uploaded: Date;
-            httpMetadata?: {
-                contentType?: string;
-            };
         }>;
         delimitedPrefixes?: string[];
         truncated: boolean;
@@ -27,14 +23,24 @@ interface R2Bucket {
             offset: number;
             length: number;
         };
-    }): Promise<{
+    }): Promise<(R2ObjectMeta & {
         body: ReadableStream<Uint8Array>;
         arrayBuffer: () => Promise<ArrayBuffer>;
-        size: number;
-        httpMetadata?: {
-            contentType?: string;
-        };
-    } | null>;
+    }) | null>;
+    /** Metadata only. Optional here so test doubles needn't have it; a real
+     *  binding always does, and `R2Store` then offers `head`. */
+    head?(key: string): Promise<R2ObjectMeta | null>;
+}
+/** The parts of an `R2Object` `R2Store` reads. `etag` and `uploaded` are
+ *  optional here so test doubles needn't fake them; a real binding always
+ *  sends both. */
+interface R2ObjectMeta {
+    size: number;
+    etag?: string;
+    uploaded?: Date;
+    httpMetadata?: {
+        contentType?: string;
+    };
 }
 interface R2PresignOptions {
     /** R2 S3-compatible endpoint, e.g. `https://<account>.r2.cloudflarestorage.com`. */
@@ -86,4 +92,4 @@ interface R2StoreOptions {
 }
 declare function R2Store(bucket: R2Bucket, opts?: R2StoreOptions): Store;
 
-export { type R2Bucket, type R2PresignOptions, R2Store, type R2StoreOptions };
+export { type R2Bucket, type R2ObjectMeta, type R2PresignOptions, R2Store, type R2StoreOptions };

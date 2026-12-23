@@ -1,5 +1,5 @@
 import { StoreVFSOptions, RangeReader, VFSStats } from './vfs.cjs';
-import '../index.cjs';
+import '../types-DsBnwET7.cjs';
 
 /** Where the SQLite wasm comes from. Exactly one is required. */
 interface SqliteWasmSource {

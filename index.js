@@ -1,3 +1,19 @@
+// src/keys.ts
+function compareKeys(a, b) {
+  if (a === b) return 0;
+  const n = Math.min(a.length, b.length);
+  for (let i = 0; i < n; i++) {
+    const x = a.charCodeAt(i), y = b.charCodeAt(i);
+    if (x !== y) return fixup(x) - fixup(y);
+  }
+  return a.length - b.length;
+}
+function fixup(u) {
+  if (u >= 57344) return u - 2048;
+  if (u >= 55296) return u + 8192;
+  return u;
+}
+
 // src/types.ts
 var NotFoundError = class extends Error {
   constructor(path) {
@@ -13,6 +29,7 @@ var ForbiddenPathError = class extends Error {
 };
 export {
   ForbiddenPathError,
-  NotFoundError
+  NotFoundError,
+  compareKeys
 };
 //# sourceMappingURL=index.js.map

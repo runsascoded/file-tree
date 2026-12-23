@@ -1,6 +1,6 @@
 import * as react_jsx_runtime from 'react/jsx-runtime';
 import { P as PersistedState } from '../persistedState-CB_wfbcb.js';
-import { Store } from '../index.js';
+import { S as Store } from '../types-DsBnwET7.js';
 import { DocumentInitParameters } from 'pdfjs-dist/types/src/display/api';
 
 interface PdfViewerOptions {

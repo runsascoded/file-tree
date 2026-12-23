@@ -1,5 +1,5 @@
 import { RangeReader } from './vfs.cjs';
-import { Store } from '../index.cjs';
+import { S as Store } from '../types-DsBnwET7.cjs';
 
 /** A second-level, *shared* block cache under the VFS.
  *
