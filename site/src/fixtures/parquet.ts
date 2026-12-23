@@ -84,7 +84,10 @@ function eventColumns(): Parameters<typeof parquetWriteBuffer>[0]['columnData'] 
     id[i] = BigInt(EPOCH_START + i * 7)
     const reg = REGIONS[i % REGIONS.length]!
     region[i] = reg
-    value[i] = Math.round(((i * 37) % 1000) * 100) / 100
+    // Dollars, a quarter of them with cents: whole values drop the `.00`
+    // and line up with the rest. Integer cents over 100, so the double
+    // prints as written (`257.53`, not `257.53000000000003`).
+    value[i] = (((i * 37) % 1000) * 100 + (i % 4 === 1 ? (i * 53) % 100 : 0)) / 100
 
     const centres = REGION_CENTRES[reg]!
     const [cLat, cLng] = centres[i % centres.length]!

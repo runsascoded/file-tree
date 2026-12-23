@@ -68,7 +68,7 @@ const ParquetViewer = makeParquetViewer({          // module scope, not inside r
 
 The two differ in one way that matters: `makeParquetViewer` mints a **component type**, so it belongs at module scope — calling it inside render produces a new type every pass, which remounts the table and drops its row-group cache. `parquetOptions` is just props on a stable type, so it's the one to reach for when a hook has to close over something that changes: a format toggle (raw epochs vs. formatted, bytes vs. MB — CSS can restyle a cell but can't rewrite its text), or data that isn't in the file, like an id→name lookup you fetched separately. Presentation that CSS *can* own — colors, alignment, theme — should stay in CSS; see [Theming](#theming). Options baked in by the factory win over `parquetOptions`, so the two compose as long as they don't set the same key.
 
-`renderCell` gets `{ value, column, row, at, rowIndex, path, defaultNode }` — `column` carries `{ name, physicalType, logicalType, timeUnit, convertedType }`, and `rowIndex` is absolute within the file, not within the page.
+`renderCell` gets `{ value, column, row, at, rowIndex, path, defaultNode, fractionDigits }` — `column` carries `{ name, physicalType, logicalType, timeUnit, convertedType }`, and `rowIndex` is absolute within the file, not within the page.
 
 `path` is the file being viewed, so **one module-scope viewer covers a whole tree** of unrelated schemas — you dispatch inside the hook rather than minting a viewer per file:
 
@@ -218,6 +218,27 @@ Pinning is skipped while it would leave less than a quarter of the box for the o
 Numeric columns group their digits (`121,939`), all or none per column: a column whose values all stay under 10,000 is left bare, as is one whose name says its digits are a label (`id`, `year`, `zip`, `fips`, `code`, or any of those as a suffix, like `station_id`). Parquet judges by the footer's statistics for the whole file where it has them; SQLite, JSONL and the other typed tables judge by the page. CSV has no numeric columns to go by, so it never groups.
 
 It's display only: sorting and filtering see the value, fractions aren't rounded, and the raw digits are on the cell's tooltip. `groupDigits: false` turns it off.
+
+## Decimal points in line
+
+In a numeric column whose values have fractions, each value is padded by the digits it lacks, so the points line up: `258` sits over the `257` of `257.53`. The padding is CSS (`ch` units, exact in the tables' monospace font), so a cell's text and copy are the value as written. Columns whose fractions run past 6 digits (`0.30000000000000004`) are left alone. It's part of `alignNumeric`, on by default in parquet and SQLite; CSV, untyped, pads nothing.
+
+A `renderCell` that reformats numbers gets the column's count as `ctx.fractionDigits`: the most digits after the point among its values (the whole file when loaded, else the rows at hand), `0` when all are whole. With `padFraction` from `@rdub/file-tree/renderers/table`, a currency column can drop whole values' cents and keep the points in line:
+
+```tsx
+const dollars = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
+const cents = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
+
+renderCell: ({ column, value, fractionDigits, defaultNode }) => {
+  if (column.name !== 'value' || typeof value !== 'number') return defaultNode
+  if (!Number.isInteger(value)) return cents.format(value)                              // $257.53
+  return fractionDigits ? padFraction(dollars.format(value), 0, 2) : dollars.format(value)  // $258, padded where others have cents
+}
+```
+
+## Rows per page
+
+The parquet and SQLite pagers have a rows-per-page picker (25, 50, 100, 250, 1,000; `pageSizes` sets them, `false` hides it), kept in `usePersistedState` as `rows`. `pageSize` is the default, which stays out of the URL. Changing it keeps the page's first row on screen. CSV pages by bytes, so it has none.
 
 ## Timestamp inference (parquet)
 

@@ -56,6 +56,7 @@ describe('url-state: owner', () => {
       ['hide', 'file-tree', []],
       ['sort', 'file-tree', []],
       ['page', 'file-tree', []],
+      ['rows', 'file-tree', []],
       ['table', 'file-tree', []],
       ['fold', 'file-tree', []],
       ['depth', 'file-tree', []],
@@ -70,7 +71,7 @@ describe('url-state: owner', () => {
     const b = use.declare()
     a()
     a()
-    expect(owners().map(([key]) => key)).toEqual(['view', 'open', 'q', 'hide', 'sort', 'page', 'table', 'fold', 'depth', 'jq', 'cw'])
+    expect(owners().map(([key]) => key)).toEqual(['view', 'open', 'q', 'hide', 'sort', 'page', 'rows', 'table', 'fold', 'depth', 'jq', 'cw'])
     b()
     expect(owners()).toEqual([])
   })

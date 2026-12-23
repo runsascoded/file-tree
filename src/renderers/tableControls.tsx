@@ -210,3 +210,47 @@ export function usePageNotify<T>(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps)
 }
+
+/** The most rows per page a URL can ask for: past it a page is more
+ *  `<tr>`s than a browser lays out comfortably. */
+export const MAX_PAGE_SIZE = 10_000
+
+/** Rows per page, persisted as `rows` (`def` is the default, so it stays
+ *  out of the URL). A value that isn't a whole number from 1 to
+ *  {@link MAX_PAGE_SIZE} reads as `def`. */
+export function usePageSize(usePersistedState: PersistedState | undefined, def: number): [number, (n: number) => void] {
+  const use = usePersistedState ?? defaultUseState
+  const [n, setN] = use<number>('rows', def)
+  return [Number.isInteger(n) && n >= 1 && n <= MAX_PAGE_SIZE ? n : def, setN]
+}
+
+/** The choices a pager offers: `sizes`, plus the default and the current
+ *  size (a URL may name one that isn't listed), ascending. */
+export function pageSizeOptions(sizes: readonly number[], def: number, size: number): number[] {
+  return [...new Set([...sizes, def, size])].sort((a, b) => a - b)
+}
+
+/** Rows-per-page picker for a pager line. Hidden when no choice would
+ *  change what's shown: every option already fits all `total` rows. */
+export function PageSizePicker({ size, options, total, onChange }: {
+  size: number
+  options: readonly number[]
+  /** Rows there are to page through; `null` if unknown. */
+  total: number | null
+  onChange: (n: number) => void
+}) {
+  if (total !== null && total <= options[0]) return null
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3em', opacity: 0.8 }}>
+      <select
+        aria-label="Rows per page"
+        value={size}
+        onChange={e => onChange(Number(e.target.value))}
+        style={{ ...BTN, fontSize: 'inherit', padding: '0 0.2em' }}
+      >
+        {options.map(n => <option key={n} value={n}>{n.toLocaleString()}</option>)}
+      </select>
+      per page
+    </span>
+  )
+}

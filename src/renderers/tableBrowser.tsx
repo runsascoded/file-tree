@@ -23,7 +23,7 @@ import type { PersistedState } from '../react/persistedState'
 import { defaultUseState } from '../react/persistedState'
 import { Tip } from '../react/tooltip'
 import {
-  PREVIEW_ROWS,
+  PAGE_SIZES, PREVIEW_ROWS,
   resolveColStyles, resolveElide, TD_STYLE, TH_STYLE,
   type TableColumn, type TablePageCtx, type TableViewerOptions,
 } from './table'
@@ -33,7 +33,8 @@ import { HEAD_BACKGROUND, useColumnPins } from './columnPin'
 import { ColumnResizeHandle, useColumnWidths } from './columnResize'
 import { columnGroupsDigits, groupDigits as fmtDigits, maxMagnitude } from './digits'
 import type { PageResult, TableCatalog, TableObject } from './tableSource'
-import { BTN, ColumnPicker, FilterInput, useColumnVisibility, useFilter, usePageNotify } from './tableControls'
+import { BTN, ColumnPicker, FilterInput, PageSizePicker, pageSizeOptions, useColumnVisibility, useFilter, usePageNotify, usePageSize } from './tableControls'
+import { alignFraction, columnFractionDigits } from './fraction'
 import { sortGlyph, useSort } from './tableSort'
 import { viewerHeight } from '../react/viewerHeight'
 
@@ -74,7 +75,7 @@ export function defaultTableCell(value: unknown): ReactNode {
 }
 
 export function TableBrowser({
-  catalog, objects, path, usePersistedState, pageSize: fullPageSize = DEFAULT_PAGE_SIZE, embedded, status,
+  catalog, objects, path, usePersistedState, pageSize: fullPageSize = DEFAULT_PAGE_SIZE, pageSizes = PAGE_SIZES, embedded, status,
   renderCell, renderHeader, cellProps, headerProps,
   columnPicker = false, hiddenColumns, ditto, paths, groups, onPage, onCellHover, elide, resizableColumns = false,
   pinColumns, groupDigits = true,
@@ -86,7 +87,8 @@ export function TableBrowser({
   usePersistedState?: PersistedState
 } & TableBrowserOptions) {
   const use = usePersistedState ?? defaultUseState
-  const pageSize = embedded ? Math.min(PREVIEW_ROWS, fullPageSize) : fullPageSize
+  const [chosenSize, setChosenSize] = usePageSize(usePersistedState, fullPageSize)
+  const pageSize = embedded ? Math.min(PREVIEW_ROWS, fullPageSize) : pageSizes === false ? fullPageSize : chosenSize
 
   const [table, setTable] = use<string>('table', '')
   // 1-based in the URL, as displayed.
@@ -176,6 +178,14 @@ export function TableBrowser({
     [result, groupDigits])
   const digits = (value: unknown, c: TableColumn) =>
     (grouped.has(c.name) && (typeof value === 'number' || typeof value === 'bigint') ? fmtDigits(value) : undefined)
+  // Digits after the point per numeric column, by the page's values, so
+  // its points line up (`TableCellCtx.fractionDigits`).
+  const fractions = useMemo(
+    () => new Map(!result ? [] : result.columns.filter(c => NUMERIC_KINDS.has(c.kind)).flatMap(c => {
+      const d = columnFractionDigits(result.rows.map(r => r[c.name]))
+      return d === undefined ? [] : [[c.name, d] as const]
+    })),
+    [result])
 
   // Outward-facing hooks, called before any early return: a hook after
   // a conditional `return` runs on some renders and not others, which
@@ -296,11 +306,12 @@ export function TableBrowser({
             {...(groups ? { groups } : {})}
             {...(usePersistedState ? { usePersistedState } : {})}
             {...(renderCell ? { renderCell } : {})}
-            defaultNode={(value, c) => digits(value, c) ?? defaultTableCell(value)}
+            defaultNode={(value, c) => alignFraction(digits(value, c) ?? defaultTableCell(value), value, fractions.get(c.name))}
             raw={(value, c) => {
               const s = digits(value, c)
               return s !== undefined && s !== String(value) ? String(value) : undefined
             }}
+            fractionDigits={c => fractions.get(c.name)}
             rowIndex={i => pageStart + i}
             rowKey={i => pageStart + i}
             rowStyle={ROW_STYLE}
@@ -333,6 +344,17 @@ export function TableBrowser({
           disabled={lastPage !== null ? page >= lastPage : rows.length < pageSize}
           onClick={() => setPage(page + 1)}
         >next ›</button>
+        {!embedded && pageSizes !== false && (
+          <span style={{ fontSize: '0.85em' }}>
+            <PageSizePicker
+              size={pageSize}
+              options={pageSizeOptions(pageSizes, fullPageSize, pageSize)}
+              total={total}
+              // A new size keeps the page's first row on screen.
+              onChange={n => { setChosenSize(n); setPage(Math.floor((page * pageSize) / n)) }}
+            />
+          </span>
+        )}
       </p>
     </div>
   )

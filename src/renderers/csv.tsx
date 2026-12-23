@@ -19,6 +19,7 @@ export { HEADER_PROBE_BYTES, PAGE_BYTES, parseLine, useCsvHeader, useCsvPage } f
 import { PREVIEW_ROWS, resolveColStyles, resolveElide, TH_STYLE, type TableColumn, type TablePageCtx, type TableViewerOptions } from './table'
 import { PathNote, ROW_STYLE, TableRows } from './tableBody'
 import { pathModes } from './tableRuns'
+import { columnFractionDigits } from './fraction'
 import { useColumnPins } from './columnPin'
 import { ColumnResizeHandle, useColumnWidths } from './columnResize'
 import { TextViewer } from '../react/TextViewer'
@@ -122,6 +123,17 @@ function CsvTable({ store, path, delimiter, usePersistedState, embedded, renderC
   const rowObjs = useMemo(
     () => (rows ?? []).map(r => Object.fromEntries(allColumns.map((c, i) => [c.name, r[i] ?? '']))),
     [rows, allColumns])
+
+  // `TableCellCtx.fractionDigits` of each column whose values are all
+  // plain decimals: the file's when it's loaded, else the page's. Only
+  // passed on: CSV doesn't type its columns, so none is padded here.
+  const fractions = useMemo(() => {
+    const src = (smallTable ? allSorted : pageRows) ?? []
+    return new Map(allColumns.flatMap((c, i) => {
+      const d = columnFractionDigits(src.map(r => r[i]))
+      return d === undefined ? [] : [[c.name, d] as const]
+    }))
+  }, [smallTable, allSorted, pageRows, allColumns])
 
   // Called before the early returns — see `usePageNotify`.
   const pageCtxRef = useRef<TablePageCtx>({ rows: [], columns: [], path, pageStart: 0, totalRows: null })
@@ -243,6 +255,7 @@ function CsvTable({ store, path, delimiter, usePersistedState, embedded, renderC
             {...(usePersistedState ? { usePersistedState } : {})}
             {...(renderCell ? { renderCell } : {})}
             defaultNode={csvCell}
+            fractionDigits={c => fractions.get(c.name)}
             rowIndex={i => pageStart + i}
             rowStyle={ROW_STYLE}
             {...(onCellHover ? { onCellHover } : {})}

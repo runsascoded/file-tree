@@ -5,7 +5,7 @@ import { MockStore } from '@rdub/file-tree/stores/mock'
 import { DEMO_FIXTURE } from '../fixtures/demo'
 import { renderMarkdown } from '@rdub/file-tree/renderers/markdown'
 import { makeParquetViewer, type ParquetViewerOptions } from '@rdub/file-tree/renderers/parquet'
-import type { TableCellCtx } from '@rdub/file-tree/renderers/table'
+import { padFraction, type TableCellCtx } from '@rdub/file-tree/renderers/table'
 import { renderJsonTree } from '@rdub/file-tree/renderers/json'
 import { makeCsvViewer } from '@rdub/file-tree/renderers/csv'
 import { JsonlViewer } from '@rdub/file-tree/renderers/jsonl'
@@ -49,7 +49,8 @@ const ParquetViewer = makeParquetViewer({
   headerProps: (col, path) => (path === EVENTS && col.name === 'region' ? { style: { textAlign: 'center' } } : undefined),
 })
 
-const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
+const cents = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
+const dollars = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
 
 /** Format-neutral, so the same rule reaches `.parquet` and `.csv`. The
  *  columns are named `value` in both, and a currency column is a
@@ -57,11 +58,18 @@ const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' 
  *  argument for `TableViewerOptions` living above either format.
  *
  *  Note the CSV branch has to coerce: CSV has no types, so `value`
- *  arrives as a string where parquet hands over a `DOUBLE`. */
-function renderMoney({ column, value, defaultNode }: Pick<TableCellCtx, 'column' | 'value' | 'defaultNode'>): ReactNode {
+ *  arrives as a string where parquet hands over a `DOUBLE`.
+ *
+ *  Whole dollars drop their `.00`. In a column of whole values that's
+ *  all; where some values have cents, a whole one is padded by the width
+ *  of the `.00` it dropped, so the points stay in line. The column's
+ *  `fractionDigits` says which case this is. */
+function renderMoney({ column, value, defaultNode, fractionDigits }: Pick<TableCellCtx, 'column' | 'value' | 'defaultNode' | 'fractionDigits'>): ReactNode {
   if (column.name !== 'value') return defaultNode
   const n = typeof value === 'number' ? value : Number(value)
-  return Number.isFinite(n) ? usd.format(n) : defaultNode
+  if (!Number.isFinite(n)) return defaultNode
+  if (!Number.isInteger(n)) return cents.format(n)
+  return fractionDigits ? padFraction(dollars.format(n), 0, 2) : dollars.format(n)
 }
 
 /** `data/*.csv` gets the shared money rule and nothing else — proof the
@@ -161,7 +169,7 @@ function useParquetOptions(aside: (s: Partial<AsideState>) => void): ParquetView
   // re-fire anything.
   onPage: page => aside({ page }),
   onCellHover: cell => aside({ cell }),
-  renderCell: ({ column, value, row, path, defaultNode }) => {
+  renderCell: ({ column, value, row, path, defaultNode, fractionDigits }) => {
     if (path !== EVENTS) return defaultNode
 
     const chosen = formats[column.name]
@@ -191,7 +199,7 @@ function useParquetOptions(aside: (s: Partial<AsideState>) => void): ParquetView
     // hides float noise like `36.960000000000004`, which is why
     // formatting has to happen here and not in CSS. Shared with the CSV
     // viewer, which takes the same hook.
-    if (column.name === 'value') return renderMoney({ column, value, defaultNode })
+    if (column.name === 'value') return renderMoney({ column, value, defaultNode, fractionDigits })
 
     return defaultNode
   },

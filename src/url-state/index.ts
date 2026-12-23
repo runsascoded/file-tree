@@ -29,7 +29,7 @@ export type { PersistedState }
 export const OWNER = 'file-tree'
 
 /** Every URL key file-tree's components persist. */
-export type FileTreeKey = 'view' | 'open' | 'q' | 'hide' | 'sort' | 'page' | 'table' | 'fold' | 'depth' | 'jq' | 'cw'
+export type FileTreeKey = 'view' | 'open' | 'q' | 'hide' | 'sort' | 'page' | 'rows' | 'table' | 'fold' | 'depth' | 'jq' | 'cw'
 
 interface KeyDescribe {
   label: string
@@ -53,6 +53,7 @@ export const FILE_TREE_PARAMS: Readonly<Record<FileTreeKey, KeyDescribe>> = {
   hide: { label: 'Hidden columns', description: 'Comma-separated column names' },
   sort: { label: 'Sort', description: 'Column to sort by; a leading `-` sorts descending' },
   page: { label: 'Page', description: 'Page of a table, or of a PDF' },
+  rows: { label: 'Rows per page', description: 'Rows on each page of a table' },
   table: { label: 'Table', description: 'Which SQLite table or view' },
   fold: { label: 'Folded groups', description: 'Collapsed row groups' },
   depth: { label: 'JSON depth', description: 'Levels of a JSON tree shown expanded' },

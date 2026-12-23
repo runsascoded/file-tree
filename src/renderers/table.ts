@@ -59,6 +59,14 @@ export interface TableCellCtx<C extends TableColumn = TableColumn> {
   path: string
   /** What the viewer would have rendered for this cell. */
   defaultNode: ReactNode
+  /** The most digits after the point among this column's values: the whole
+   *  file's where the viewer has loaded it, else the rows it has (a parquet
+   *  row group, a page). `0` when every value is whole; `undefined` for a
+   *  column that isn't numeric, or whose fractions are too long to line up
+   *  (see `columnFractionDigits`). For a renderer that reformats numbers
+   *  and wants their points in line, e.g. currency with whole values'
+   *  cents dropped: `ctx.fractionDigits ? padFraction('$258', 0, 2) : '$258'`. */
+  fractionDigits?: number
   /** This cell's place in a run of equal values on the page, for a column
    *  listed in the viewer's `ditto` option; `undefined` otherwise, or when
    *  the cell is in no run. A `ditto` mode of `'none'` computes runs without
@@ -101,6 +109,11 @@ export interface RunCellCtx<C extends TableColumn = TableColumn> {
 export type RunRenderer<C extends TableColumn = TableColumn> = (ctx: RunCellCtx<C>) => ReactNode
 
 /** Build a {@link TableCellCtx}, with `prevRow` as a lazy getter over `at`. */
+/** The rows-per-page choices a pager offers by default. */
+export const PAGE_SIZES: readonly number[] = [25, 50, 100, 250, 1000]
+
+export { alignFraction, columnFractionDigits, fractionDigitsOf, MAX_ALIGNED_FRACTION, padFraction } from './fraction'
+
 export function tableCellCtx<C extends TableColumn>(ctx: Omit<TableCellCtx<C>, 'prevRow'>): TableCellCtx<C> {
   return Object.defineProperty(ctx, 'prevRow', { get: () => ctx.at(-1), enumerable: true }) as TableCellCtx<C>
 }
@@ -218,6 +231,10 @@ export interface TableViewerOptions<C extends TableColumn = TableColumn> {
    *  (CSV reads fixed byte ranges, so it has no rows-per-page). Default
    *  100. A preview in a listing shows {@link PREVIEW_ROWS} at most. */
   pageSize?: number
+  /** The choices of rows per page in the pager, stored as `rows` in
+   *  `usePersistedState`; `false` for none. `pageSize` is the default
+   *  and is always offered. Default {@link PAGE_SIZES}. */
+  pageSizes?: readonly number[] | false
   /** Columns whose runs of equal values collapse, so the eye lands where
    *  a column changes. Each run renders as one cell spanning its rows, its
    *  value floating at the top of the run's visible part as the table

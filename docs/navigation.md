@@ -45,6 +45,7 @@ The shipped helper binds:
 | `open` | listing rows [previewed in place](listings.md#previews-in-place), `a,b` |
 | `view` | `list` / `tree` / `split` on a folder; `text` for a CSV or JSONL shown as text |
 | `page` | page of a table or PDF, 1-based, as the pager shows it |
+| `rows` | rows per page of a table, when not the default |
 | `sort` | sort column, `-` prefix for descending |
 | `hide` | hidden columns, `a,b` |
 | `table` | SQLite table or view |

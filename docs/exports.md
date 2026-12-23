@@ -23,7 +23,7 @@ Every entry point, and the optional peer each one needs.
 | `@rdub/file-tree/renderers/parquetRows` | `parquetRows`, for `<FileTree countRows>` (peer: `hyparquet`) |
 | `@rdub/file-tree/renderers/markdown` | `renderMarkdown` (peers: `react-markdown`, `remark-gfm`) |
 | `@rdub/file-tree/renderers/csv` | `CsvViewer` (pure JS) |
-| `@rdub/file-tree/renderers/table` | Format-neutral table hooks: `TableCellCtx`, `chainCellRenderers`, `repeatsAbove`, elide helpers |
+| `@rdub/file-tree/renderers/table` | Format-neutral table hooks: `TableCellCtx`, `chainCellRenderers`, `repeatsAbove`, elide helpers, `padFraction` / `columnFractionDigits` (decimal alignment), `PAGE_SIZES` |
 | `@rdub/file-tree/renderers/ditto` | `runRenderer` (built-in merged-run renderers), `dittoRenderer`, `dittoMark` (also re-exported from `parquet` / `csv`) |
 | `@rdub/file-tree/renderers/tableRuns` | Pure run / path / group layout: `computeRuns`, `pathGroups`, `runGroups`, `sharedPathPrefix`, `tableLayout`, `RunSpec`, `RowGroup` |
 | `@rdub/file-tree/renderers/rowsTable` | `RowsTable` (a table of in-memory rows), `memoryTableSource`, `inferColumns` |

@@ -42,6 +42,8 @@ export interface TableRowsProps<C extends TableColumn = TableColumn> {
   defaultNode: (value: unknown, column: C) => ReactNode
   /** The underlying scalar of an interpreted cell (see `ElideCtx.raw`). */
   raw?: (value: unknown, column: C) => string | undefined
+  /** A column's `TableCellCtx.fractionDigits`. */
+  fractionDigits?: (column: C) => number | undefined
   /** Row index reported to `renderCell` for page row `i`. */
   rowIndex: (i: number) => number
   rowKey?: (i: number) => Key
@@ -96,7 +98,7 @@ function scroller(el: HTMLElement): HTMLElement | Window {
 
 export function TableRows<C extends TableColumn = TableColumn>({
   rows, columns, path, colStyles, widthStyle, cellStyle, el, ditto, paths, groups, renderCell,
-  defaultNode, raw, rowIndex, rowKey = i => i, rowStyle, onCellHover, usePersistedState, children,
+  defaultNode, raw, fractionDigits, rowIndex, rowKey = i => i, rowStyle, onCellHover, usePersistedState, children,
 }: TableRowsProps<C>) {
   const use = usePersistedState ?? defaultUseState
   const [foldRaw, setFoldRaw] = use<string>('fold', '')
@@ -282,9 +284,11 @@ export function TableRows<C extends TableColumn = TableColumn>({
         start = dimPathNode(value, above === undefined ? undefined : rows[above][c.name])
       }
     }
+    const fd = fractionDigits?.(c)
     const ctx = tableCellCtx<C>({
       value, column: c, row, at: dr => rows[i + dr], rowIndex: rowIndex(i), path, defaultNode: start,
       ...(run ? { run } : {}),
+      ...(fd !== undefined ? { fractionDigits: fd } : {}),
     })
     // Under a group that already states this column's value, say nothing.
     const stated = it.ancestors.some(g => g.uniform && g.column === c.name)

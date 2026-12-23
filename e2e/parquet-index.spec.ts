@@ -129,7 +129,7 @@ test.describe('listings at phone width', () => {
       const r = document.createRange()
       r.selectNodeContents(tr.children[3])
       return [tr.children[3].textContent, new Set([...r.getClientRects()].map(b => b.top)).size]
-    }))).toEqual([['72.0 KB', 1], ['6.4 KB', 1], ['9.1 KB', 1], ['12.9 KB', 1]])
+    }))).toEqual([['72.0 KB', 1], ['6.5 KB', 1], ['9.3 KB', 1], ['12.9 KB', 1]])
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
   })
 })

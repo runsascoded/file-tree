@@ -99,9 +99,9 @@ test.describe('MockDemo', () => {
     await page.getByRole('button', { name: 'Treemap view' }).click()
     await expect(page).toHaveURL(/\?v=t$/)
     // The map's own crumb bar reports the rooted node + its recursive
-    // total (125.1 KB = samples 100.4K + formats 14.2K + logs 4.4K + docs 4.8K + the rest).
+    // total (125.4 KB = samples 100.7K + formats 14.2K + logs 4.4K + docs 4.8K + the rest).
     await expect(page.getByText('root').first()).toBeVisible()
-    await expect(page.getByText('125.1 KB')).toBeVisible()
+    await expect(page.getByText('125.4 KB')).toBeVisible()
     // samples dominates the map; its cell carries label + size. Locate
     // the branch cell itself (the click handler) rather than the label
     // span inside it, which the cell div intercepts pointer events for.
@@ -116,7 +116,7 @@ test.describe('MockDemo', () => {
     // (top-left) so a nested child tile can't intercept.
     await samples.click({ position: { x: 30, y: 10 } })
     await expect(page).toHaveURL(/\/mock\/samples\/?$/)
-    await expect(page.getByText('100.4 KB')).toBeVisible()
+    await expect(page.getByText('100.7 KB')).toBeVisible()
     const catalog = page.locator('.dt-treemap-cell', { hasText: 'catalog.sqlite' }).first()
     await expect(catalog).toBeVisible()
     await expect(catalog).toContainText('72.0 KB')
@@ -287,7 +287,7 @@ test.describe('MockDemo', () => {
   test('renders a parquet file, with inferred timestamps and column hooks', async ({ page }) => {
     await page.goto('/mock/samples/events.parquet')
 
-    await expect(page.getByText('240 rows · 7 columns · 1 row group · 6.4 KB')).toBeVisible()
+    await expect(page.getByText('240 rows · 7 columns · 1 row group · 6.5 KB')).toBeVisible()
 
     expect(await headerNames(page)).toEqual(['dt', 'event_ts', 'recorded', 'id', 'region', 's2_cell', 'value'])
     // Only four columns get a format control: an id is what it is, and
@@ -303,7 +303,7 @@ test.describe('MockDemo', () => {
     // `renderCell`, so this row pins the hook too.
     expect(await parquetRow(page, 0)).toEqual([
       '2026-04-25', '2026-04-25 00:00:00Z', '2026-04-25 00:00:00Z',
-      '1777075200000', 'nyc', '89c259c413', '$0.00',
+      '1777075200000', 'nyc', '89c259c413', '$0',
     ])
   })
 
@@ -327,6 +327,43 @@ test.describe('MockDemo', () => {
 
     // Only the chosen column changes — `event_ts` is still formatted.
     expect((await parquetRow(page, 0))[1]).toBe('2026-04-25 01:01:40Z')
+  })
+
+  test('rows per page is a choice in the pager, kept in the URL, and keeps the first row on screen', async ({ page }) => {
+    await page.goto('/mock/samples/events.parquet?p=2')
+    const pager = page.getByText(/^rows /)
+    const size = page.getByRole('combobox', { name: 'Rows per page' })
+    await expect(pager).toHaveText('rows 101–200 / 240 · page 2/3')
+    await expect(size.locator('option')).toHaveText(['25', '50', '100', '250', '1,000'])
+
+    // Row 101 was first on screen, and still is: page 3 of 50s.
+    await size.selectOption('50')
+    await expect(pager).toHaveText('rows 101–150 / 240 · page 3/5')
+    await expect(page).toHaveURL(/\/events\.parquet\?p=3&n=50$/)
+
+    // The default size stays out of the URL.
+    await size.selectOption('100')
+    await expect(pager).toHaveText('rows 101–200 / 240 · page 2/3')
+    await expect(page).toHaveURL(/\/events\.parquet\?p=2$/)
+  })
+
+  test('whole dollars drop `.00`, and line up with the values that have cents', async ({ page }) => {
+    await page.goto('/mock/samples/events.parquet?s=-value')
+    const cells = page.locator('table').last().locator('tbody tr td:last-child')
+    await expect(cells.first()).toHaveText('$999')
+    // Each cell's text, and the x its dollars end at (before any point).
+    const shown = await cells.evaluateAll(tds => tds.slice(0, 8).map(td => {
+      const text = td.textContent!
+      const node = document.createTreeWalker(td, NodeFilter.SHOW_TEXT).nextNode()!
+      const range = document.createRange()
+      const point = text.indexOf('.')
+      range.setStart(node, 0)
+      range.setEnd(node, point < 0 ? text.length : point)
+      return { text, dollarsEnd: range.getBoundingClientRect().right }
+    }))
+    expect(shown.map(s => s.text)).toEqual(['$999', '$998', '$997.93', '$996', '$995', '$994', '$993.17', '$992'])
+    const ends = shown.map(s => s.dollarsEnd)
+    expect(Math.max(...ends) - Math.min(...ends)).toBeLessThan(0.5)
   })
 
   test('an s2_cell renders a locator preview, portalled out of the table', async ({ page }) => {
@@ -391,7 +428,7 @@ test.describe('MockDemo', () => {
     await page.goto('/mock/data/2024/q1.csv?h=date')
     const t = page.locator('table').last()
     expect(await t.locator('thead th').allTextContents()).toEqual(['value'])
-    expect(await t.locator('tbody tr td').allTextContents()).toEqual(['$100.00', '$150.00', '$200.00'])
+    expect(await t.locator('tbody tr td').allTextContents()).toEqual(['$100', '$150', '$200'])
   })
 
   test('use-kbd\'s "URL parameters" lists file-tree\'s params, labeled', async ({ page }) => {
@@ -419,13 +456,13 @@ test.describe('MockDemo', () => {
       const handle = (globalThis as unknown as Record<symbol, { reflectParams: (o: object) => Row[] }>)[Symbol.for('use-prms.reflection')]!
       return handle.reflectParams({ strategy: 'query' }).map(r => [r.key, r.owner ?? null, r.conflicts ?? []])
     })
-    expect(rows.sort()).toEqual(['d', 'f', 'h', 'j', 'o', 'p', 'q', 's', 't', 'v', 'w'].map(k => [k, 'file-tree', []]))
+    expect(rows.sort()).toEqual(['d', 'f', 'h', 'j', 'n', 'o', 'p', 'q', 's', 't', 'v', 'w'].map(k => [k, 'file-tree', []]))
   })
 
   test('a small table sorts, and the sort is in the URL', async ({ page }) => {
     await page.goto('/mock/samples/events.parquet')
 
-    // The fixture is 6.4 KB, well under `fullLoadMaxBytes`, so the whole
+    // The fixture is 6.5 KB, well under `fullLoadMaxBytes`, so the whole
     // file is loaded and every column is sortable. Above the threshold
     // these controls are absent — sorting needs the whole table, and on
     // a large file that isn't a trade-off, it's a hang.
@@ -434,11 +471,11 @@ test.describe('MockDemo', () => {
 
     // Ascending: `value` cycles 0…999, so the smallest come first — and
     // the sort is over *every* row, not just the visible page.
-    expect((await parquetRow(page, 0))[6]).toBe('$0.00')
+    expect((await parquetRow(page, 0))[6]).toBe('$0')
 
     await page.getByRole('button', { name: /^value\s*[↕▲▼]$/ }).click()
     await expect(page).toHaveURL(/[?&]s=-value/)
-    expect((await parquetRow(page, 0))[6]).toBe('$999.00')
+    expect((await parquetRow(page, 0))[6]).toBe('$999')
 
     // Third click clears it, back to file order.
     await page.getByRole('button', { name: /^value\s*[↕▲▼]$/ }).click()
@@ -478,7 +515,7 @@ test.describe('MockDemo', () => {
     const footer = page.getByText(/^row group \d/)
     const firstId = async () => (await parquetRow(page, 0))[3]
     await expect(page.getByText('2 / 4 row groups can match')).toBeVisible()
-    await expect(footer).toHaveText('row group 3 / 4 · rows 121–180 / 240 · 1.8 KB')
+    await expect(footer).toHaveText('row group 3 / 4 · rows 121–180 / 240 · 1.9 KB')
     await expect.poll(firstId).toBe('1777075200840')
 
     await page.getByRole('button', { name: '»', exact: true }).click()
@@ -535,8 +572,8 @@ test.describe('MockDemo', () => {
     // the load and can catch the `loading…` placeholder (as the sibling `.log`
     // test below notes). `toHaveText` polls until the row settles.
     const rows = page.locator('tbody tr')
-    await expect(rows.first().locator('td')).toHaveText(['2024-01-01', '$100.00'])
-    await expect(rows.nth(1).locator('td')).toHaveText(['2024-02-01', '$150.00'])
+    await expect(rows.first().locator('td')).toHaveText(['2024-01-01', '$100'])
+    await expect(rows.nth(1).locator('td')).toHaveText(['2024-02-01', '$150'])
   })
 
   test('a consumer-registered viewer handles a format the library lacks', async ({ page }) => {
@@ -681,6 +718,18 @@ test.describe('MockDemo', () => {
     await expect(page).toHaveURL(/[?&]p=2(&|$)/)
   })
 
+  test('sqlite rows per page: a choice in the pager, keeping the first row on screen', async ({ page }) => {
+    // The demo's default is 25 rows, so page 3 starts at row 51.
+    await page.goto('/mock/samples/catalog.sqlite?t=stations&p=3')
+    await expect(page.getByText('page 3 / 5')).toBeVisible()
+    expect((await sqliteRow(page, 0))[1]).toBe('Station 051')
+
+    await page.getByRole('combobox', { name: 'Rows per page' }).selectOption('50')
+    await expect(page.getByText('page 2 / 3')).toBeVisible()
+    expect((await sqliteRow(page, 0))[1]).toBe('Station 051')
+    await expect(page).toHaveURL(/\?t=stations&p=2&n=50$/)
+  })
+
   test('the same view renders against a remote engine', async ({ page }) => {
     // `?engine=server` swaps `sqliteCatalog` (wasm in this tab) for
     // `httpTableCatalog` (wasm in a Vite middleware, which is what a
@@ -720,7 +769,7 @@ test.describe('MockDemo markdown links', () => {
     await page.evaluate(() => { (window as unknown as { marker: number }).marker = 1 })
     await link.click()
     await expect(page).toHaveURL('/mock/samples/events.parquet')
-    await expect(page.getByText('240 rows · 7 columns · 1 row group · 6.4 KB')).toBeVisible()
+    await expect(page.getByText('240 rows · 7 columns · 1 row group · 6.5 KB')).toBeVisible()
     expect(await page.evaluate(() => (window as unknown as { marker?: number }).marker)).toBe(1)
   })
 

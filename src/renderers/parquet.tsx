@@ -37,13 +37,14 @@ import { defaultUseState } from '../react/persistedState'
 import { Tip } from '../react/tooltip'
 import type { ViewerProps } from '../react/viewers'
 import { formatTemporal, inferColumnFormats, type TemporalColumn, type TemporalFormat } from './temporal'
-import { ColumnPicker, FilterInput, filterRows, useColumnVisibility, useFilter, usePageNotify } from './tableControls'
+import { ColumnPicker, FilterInput, filterRows, PageSizePicker, pageSizeOptions, useColumnVisibility, useFilter, usePageNotify, usePageSize } from './tableControls'
+import { alignFraction, columnFractionDigits } from './fraction'
 import { HEAD_BACKGROUND, useColumnPins } from './columnPin'
 import { ColumnResizeHandle, useColumnWidths } from './columnResize'
 import { columnGroupsDigits, groupDigits as fmtDigits, maxMagnitude } from './digits'
 import { DEFAULT_FULL_LOAD_MAX_BYTES, sortGlyph, useSort, useSortedRows } from './tableSort'
 import {
-  PREVIEW_ROWS, resolveColStyles, resolveElide, TH_STYLE,
+  PAGE_SIZES, PREVIEW_ROWS, resolveColStyles, resolveElide, TH_STYLE,
   type TableCellCtx, type TableCellRenderer, type TableColumn, type TableColumnProps,
   type TableHeaderCtx, type TablePageCtx, type TableViewerOptions,
 } from './table'
@@ -153,8 +154,9 @@ export function makeParquetViewer(opts: ParquetViewerOptions = {}) {
   }
 }
 
-export function ParquetViewer({ store, path, usePersistedState, embedded, renderCell, renderHeader, cellProps, headerProps, inferTimestamps = true, alignNumeric = true, columnPicker = false, hiddenColumns, fullLoadMaxBytes = DEFAULT_FULL_LOAD_MAX_BYTES, sortComparators, pageSize: fullPageSize = ROWS_PER_PAGE, ditto, paths, groups, foldConstantColumns = false, compressors, onPage, onCellHover, elide, resizableColumns = false, pinColumns, groupDigits = true }: ViewerProps & ParquetViewerOptions) {
-  const pageSize = embedded ? Math.min(PREVIEW_ROWS, fullPageSize) : fullPageSize
+export function ParquetViewer({ store, path, usePersistedState, embedded, renderCell, renderHeader, cellProps, headerProps, inferTimestamps = true, alignNumeric = true, columnPicker = false, hiddenColumns, fullLoadMaxBytes = DEFAULT_FULL_LOAD_MAX_BYTES, sortComparators, pageSize: fullPageSize = ROWS_PER_PAGE, pageSizes = PAGE_SIZES, ditto, paths, groups, foldConstantColumns = false, compressors, onPage, onCellHover, elide, resizableColumns = false, pinColumns, groupDigits = true }: ViewerProps & ParquetViewerOptions) {
+  const [chosenSize, setChosenSize] = usePageSize(usePersistedState, fullPageSize)
+  const pageSize = embedded ? Math.min(PREVIEW_ROWS, fullPageSize) : pageSizes === false ? fullPageSize : chosenSize
   const { meta, error: metaError } = useParquetMeta(store, path)
 
   // The page in the URL, when `usePersistedState` is the URL hook (else
@@ -233,6 +235,15 @@ export function ParquetViewer({ store, path, usePersistedState, embedded, render
       && columnGroupsDigits(c.name, columnMagnitude(meta, c.name) ?? maxMagnitude((decoded ?? []).map(r => r[c.name]))),
     ).map(c => c.name)),
     [meta, columns, temporal, decoded, groupDigits])
+
+  // Digits after the point per numeric column, so its points line up
+  // (`TableCellCtx.fractionDigits`). From the same rows as `temporal`.
+  const fractions = useMemo(
+    () => new Map(columns.filter(c => isQuantity(c) && !temporal.has(c.name)).flatMap(c => {
+      const d = columnFractionDigits((decoded ?? []).map(r => r[c.name]))
+      return d === undefined ? [] : [[c.name, d] as const]
+    })),
+    [columns, temporal, decoded])
 
   const el = useMemo(() => resolveElide(elide), [elide])
   // Whole-file-constant columns, folded out of the grid and stated once.
@@ -346,6 +357,11 @@ export function ParquetViewer({ store, path, usePersistedState, embedded, render
     if (clampedRgPage < rgPageCount - 1) setRowPage(clampedRgPage + 1)
     else if (!smallTable && rgIndex < activeGroups.length - 1) setPage(rgIndex + 1)
   }
+  // A new size keeps the page's first row on screen.
+  const setSize = (n: number) => {
+    setChosenSize(n)
+    setRowPage(Math.floor((clampedRgPage * pageSize) / n))
+  }
   const canGoPrev = clampedRgPage > 0 || (!smallTable && rgIndex > 0)
   const canGoNext = (rows !== null && clampedRgPage < rgPageCount - 1)
     || (!smallTable && rgIndex < activeGroups.length - 1)
@@ -433,6 +449,9 @@ export function ParquetViewer({ store, path, usePersistedState, embedded, render
         pageCount={rgPageCount}
         smallTable={smallTable}
         rows={rows}
+        sizePicker={!embedded && pageSizes !== false && (
+          <PageSizePicker size={pageSize} options={pageSizeOptions(pageSizes, fullPageSize, pageSize)} total={rows?.length ?? null} onChange={setSize} />
+        )}
       />
 
       {/* `isolation`: the sticky header and pinned columns stack among
@@ -497,8 +516,9 @@ export function ParquetViewer({ store, path, usePersistedState, embedded, render
             {...(groups ? { groups } : {})}
             {...(usePersistedState ? { usePersistedState } : {})}
             {...(renderCell ? { renderCell } : {})}
-            defaultNode={(value, c) => fmtCell(value, temporal.get(c.name), grouped.has(c.name))}
+            defaultNode={(value, c) => fmtCell(value, temporal.get(c.name), grouped.has(c.name), alignNumeric ? fractions.get(c.name) : undefined)}
             raw={(value, c) => cellRaw(value, temporal.get(c.name), grouped.has(c.name))}
+            fractionDigits={c => fractions.get(c.name)}
             rowIndex={i => pageRowStart + i}
             rowKey={i => clampedRgPage * pageSize + i}
             rowStyle={ROW_STYLE}
@@ -518,7 +538,7 @@ export function ParquetViewer({ store, path, usePersistedState, embedded, render
  *  cross RG boundaries (forward always; backward within-RG only,
  *  falling through to prev-RG page 0 at the start) so linear scan
  *  through a whole file is one-button. */
-function RowPager({ canGoPrev, canGoNext, goPrev, goNext, rowStart, rowEnd, totalRows, pageIdx, pageCount, rows, smallTable }: {
+function RowPager({ canGoPrev, canGoNext, goPrev, goNext, rowStart, rowEnd, totalRows, pageIdx, pageCount, rows, smallTable, sizePicker }: {
   canGoPrev: boolean
   canGoNext: boolean
   goPrev: () => void
@@ -531,6 +551,7 @@ function RowPager({ canGoPrev, canGoNext, goPrev, goNext, rowStart, rowEnd, tota
   pageCount: number
   rows: unknown[] | null
   smallTable: boolean
+  sizePicker?: ReactNode
 }) {
   // While the RG is loading, `rows === null` so pageCount === 0.
   // Show a subdued placeholder so the layout doesn't jump.
@@ -551,6 +572,7 @@ function RowPager({ canGoPrev, canGoNext, goPrev, goNext, rowStart, rowEnd, tota
         {pageCount > 1 && <span style={{ opacity: 0.6 }}> · page {pageIdx + 1}/{pageCount}{smallTable ? '' : ' of RG'}</span>}
       </span>
       <button disabled={!canGoNext} onClick={goNext}>›</button>
+      {sizePicker}
     </div>
   )
 }
@@ -606,7 +628,9 @@ function rawText(v: unknown): string {
   return String(v)
 }
 
-function fmtCell(v: unknown, temporal: TemporalFormat | undefined, grouped: boolean): ReactNode {
+/** `fraction`: the column's fraction digits, to line its points up
+ *  (`undefined`: don't). */
+function fmtCell(v: unknown, temporal: TemporalFormat | undefined, grouped: boolean, fraction: number | undefined): ReactNode {
   // Render null/undefined as a faded `·` so an all-optional row reads
   // as "missing values" rather than "broken row". Empty `<td>`s look
   // identical to a truncated render.
@@ -619,7 +643,7 @@ function fmtCell(v: unknown, temporal: TemporalFormat | undefined, grouped: bool
     // native tooltip alongside a consumer's rich one.
     if (s !== null) return <span style={{ fontVariantNumeric: 'tabular-nums' }}>{s}</span>
   }
-  if (grouped && (typeof v === 'number' || typeof v === 'bigint')) return fmtDigits(v)
+  if (typeof v === 'number' || typeof v === 'bigint') return alignFraction(grouped ? fmtDigits(v) : rawText(v), v, fraction)
   return rawText(v)
 }
 
