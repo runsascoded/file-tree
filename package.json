@@ -312,7 +312,7 @@
     "react-router-dom": "^6 || ^7",
     "remark-gfm": "^3 || ^4",
     "use-kbd": "^0.12 || ^0.13",
-    "use-prms": "^0.5.0",
+    "use-prms": "^0.6.0",
     "wa-sqlite": "^1",
     "yaml": "^2"
   },
@@ -376,7 +376,7 @@
     "tsup": "^8.5.0",
     "typescript": "^5.9.0",
     "use-kbd": "github:runsascoded/use-kbd#33f79f442deb8de2a2e1e525fe7a687c6d7b757e",
-    "use-prms": "github:runsascoded/use-prms#5c975dff789c49702692d1a0d7017c30d819f349",
+    "use-prms": "^0.6.0",
     "vitest": "^2.1.8",
     "wa-sqlite": "^1.0.0",
     "yaml": "^2.9.0"

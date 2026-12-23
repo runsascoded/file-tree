@@ -41,7 +41,7 @@ f40f527  @rdub/file-tree v0.0.1: initial scaffold
 | `GitHubStore`, `GitLabStore`, `DiskTreeStore` | **TODO** — `GitHubStore` is the natural next, mirrors `S3Store`/`GcsStore` pattern (Bearer-token auth for private repos). |
 | Zip-entry preview | **TODO** — original Crashes raw browser had this; not lifted yet |
 | `ParquetTable` view | **TODO** — deferred from v1 since it brings hyparquet + its own filter/dtype state |
-| GitHub repo / npm publish | **TODO** — paused per user's "let it stabilize first". Before publishing: `url-state` imports `describeParams` and passes `owner`, which npm's `use-prms` 0.5.0 lacks (they're in its dist `5c975df`+). use-prms publishes first; then raise the `use-prms` peer range to that version. |
+| GitHub repo / npm publish | **TODO** — paused per user's "let it stabilize first". |
 
 ## Architectural decisions worth preserving
 
