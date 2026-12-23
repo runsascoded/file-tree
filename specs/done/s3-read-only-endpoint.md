@@ -185,6 +185,8 @@ Real clients, run under `wrangler dev` (remote R2), all against `http://localhos
 
 **Found by the real clients:**
 - polars' `object_store` refused the fixture's objects ("Content-Length Header missing"). workerd sends a JS-built `ReadableStream` chunked, dropping the declared `Content-Length`, which R2's bodies keep. `src/server/body.ts`'s `withLength` pipes such bodies through `FixedLengthStream` on Workers, for both the S3 handlers and `/get`.
-- While idle, `wrangler dev` logs `internal error; reference = …` in bursts of three, starting about 40–60 s after an R2 `head()` call; it doesn't happen after `get` or `list`. No request fails, and the plain `/v1/files` `HEAD /get` triggers it the same way. It seems to be the remote-binding proxy (`remote = true`), which a deployed Worker doesn't use.
+- While idle, `wrangler dev` logs `internal error; reference = …` in bursts of three, starting about 40–60 s after an R2 `head()` call; it doesn't happen after `get` or `list`. No request fails, and the plain `/v1/files` `HEAD /get` triggers it the same way. It's the remote-binding proxy (`remote = true`): `wrangler tail` on the deployed Worker showed no exceptions or logs in the 90 s after the same `HEAD`s.
 
-**Done.** Left for later: the demo run against the deployed Worker (`https://file-tree.rbw.sh/v1/s3`) once it ships; and the njt mount, which is njt's to do (see "After this").
+**Deployed** (`7a1f2d8`, CI run 51406390911): the same battery against `https://file-tree.rbw.sh/v1/s3` gave identical results (44 / 44 / 44, rclone `check` 44 matching, `diff -r` empty, DuckDB 240 + 204 and 720 rows, pandas and polars 240 × 7).
+
+**Done.** The njt mount is njt's to do (see "After this").
