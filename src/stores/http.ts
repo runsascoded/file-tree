@@ -6,7 +6,7 @@
  *   import { HttpStore } from '@rdub/file-tree/stores/http'
  *   const store = HttpStore('https://api.example.com/v1/files')
  */
-import type { GetResult, GetUrlOptions, ListOptions, ListResult, Range, Store } from '../types'
+import type { GetResult, GetStreamResult, GetUrlOptions, HeadResult, ListOptions, ListResult, Range, Store } from '../types'
 import { NotFoundError } from '../types'
 
 export interface HttpStoreOptions {
@@ -27,11 +27,52 @@ export interface HttpStoreOptions {
   describe?: string
 }
 
+/** `Content-Type`, `ETag` (unquoted) and `Last-Modified` (ISO), from a
+ *  `/get` response. */
+function metaOf(res: Response): Omit<HeadResult, 'size'> {
+  const out: Omit<HeadResult, 'size'> = {}
+  const ct = res.headers.get('Content-Type')
+  if (ct) out.contentType = ct
+  const etag = res.headers.get('ETag')
+  if (etag) out.etag = etag.replace(/^W\//, '').replace(/^"(.*)"$/, '$1')
+  const lm = res.headers.get('Last-Modified')
+  if (lm) {
+    const t = Date.parse(lm)
+    if (!isNaN(t)) out.lastModified = new Date(t).toISOString()
+  }
+  return out
+}
+
 export function HttpStore(apiBase: string, opts: HttpStoreOptions = {}): Store {
 
   const base = apiBase.replace(/\/+$/, '')
   const f = opts.fetch ?? globalThis.fetch.bind(globalThis)
   const headers = opts.headers ?? {}
+
+  async function fetchGet(path: string, range?: Range): Promise<Response> {
+    const params = new URLSearchParams({ path })
+    const reqHeaders: Record<string, string> = { ...headers }
+    if (range) {
+      reqHeaders['Range'] = `bytes=${range.offset}-${range.offset + range.length - 1}`
+    }
+    const res = await f(`${base}/get?${params}`, { headers: reqHeaders })
+    if (res.status === 404) throw new NotFoundError(path)
+    if (!res.ok && res.status !== 206) {
+      throw new Error(`get ${path}: ${res.status} ${await res.text()}`)
+    }
+    return res
+  }
+
+  async function get(path: string, range?: Range): Promise<GetResult> {
+    const res = await fetchGet(path, range)
+    const bytes = new Uint8Array(await res.arrayBuffer())
+    const out: GetResult = { bytes, ...metaOf(res) }
+    // A 200 is the whole object; a 206 says how big that is in `Content-Range`.
+    const cr = res.headers.get('Content-Range')
+    const totalSize = cr ? parseInt(cr.split('/')[1], 10) : res.status === 200 ? bytes.byteLength : undefined
+    if (totalSize != null && Number.isFinite(totalSize)) out.totalSize = totalSize
+    return out
+  }
 
   return {
     async list(prefix, listOpts: ListOptions = {}) {
@@ -46,25 +87,40 @@ export function HttpStore(apiBase: string, opts: HttpStoreOptions = {}): Store {
 
     describe() { return opts.describe },
 
-    async get(path: string, range?: Range): Promise<GetResult> {
-      const params = new URLSearchParams({ path })
-      const reqHeaders: Record<string, string> = { ...headers }
-      if (range) {
-        reqHeaders['Range'] = `bytes=${range.offset}-${range.offset + range.length - 1}`
-      }
-      const res = await f(`${base}/get?${params}`, { headers: reqHeaders })
+    get,
+
+    /** `HEAD /get`. A proxy that compresses may drop `Content-Length`;
+     *  then a 1-byte ranged read gives the size from `Content-Range`. */
+    async head(path: string): Promise<HeadResult> {
+      const res = await f(`${base}/get?${new URLSearchParams({ path })}`, { method: 'HEAD', headers })
       if (res.status === 404) throw new NotFoundError(path)
-      if (!res.ok && res.status !== 206) {
-        throw new Error(`get ${path}: ${res.status} ${await res.text()}`)
-      }
+      if (!res.ok) throw new Error(`head ${path}: ${res.status}`)
+      const size = parseInt(res.headers.get('Content-Length') ?? '', 10)
+      if (Number.isFinite(size)) return { size, ...metaOf(res) }
+      const probe = await get(path, { offset: 0, length: 1 })
+      if (probe.totalSize === undefined) throw new Error(`head ${path}: no Content-Length or Content-Range`)
+      return { size: probe.totalSize, ...metaOf(res) }
+    },
+
+    /** The `/get` body, unbuffered when its length is known; buffered (then
+     *  re-streamed) when a proxy dropped `Content-Length`. */
+    async getStream(path: string, range?: Range): Promise<GetStreamResult> {
+      const res = await fetchGet(path, range)
+      const length = parseInt(res.headers.get('Content-Length') ?? '', 10)
       const cr = res.headers.get('Content-Range')
-      const totalSize = cr ? parseInt(cr.split('/')[1], 10) : undefined
-      const contentType = res.headers.get('Content-Type') ?? undefined
+      const fromRange = cr ? parseInt(cr.split('/')[1], 10) : NaN
+      if (res.body && Number.isFinite(length) && (Number.isFinite(fromRange) || res.status === 200)) {
+        return { body: res.body, size: length, totalSize: Number.isFinite(fromRange) ? fromRange : length, ...metaOf(res) }
+      }
       const bytes = new Uint8Array(await res.arrayBuffer())
-      const out: GetResult = { bytes }
-      if (totalSize != null && Number.isFinite(totalSize)) out.totalSize = totalSize
-      if (contentType) out.contentType = contentType
-      return out
+      const totalSize = Number.isFinite(fromRange) ? fromRange : res.status === 200 ? bytes.byteLength : undefined
+      if (totalSize === undefined) throw new Error(`getStream ${path}: 206 without Content-Range`)
+      return {
+        body: new ReadableStream({ start(c) { c.enqueue(bytes); c.close() } }),
+        size: bytes.byteLength,
+        totalSize,
+        ...metaOf(res),
+      }
     },
 
     capabilities: { range: true },

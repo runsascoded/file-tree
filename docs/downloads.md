@@ -6,7 +6,7 @@ Every non-directory view renders a download icon when the store can produce a UR
 |---|---|---|---|
 | **A. Public URL (sync `getUrl`)** | Make bucket public + provide `publicBaseUrl` (R2) or just construct unsigned (S3) | Browser ↔ bucket direct | Data is already public; cheapest, no tokens, no expiry. |
 | **B. Presigned URL (async `getDownloadUrl`)** | Mint S3-compat token, configure `presign: { ... }` on store | Browser ↔ bucket direct (signed, short-lived) | Private bucket; need revocability or expiring URLs. |
-| **C. Worker proxy (default fallback)** | None — just use `createHandlers` + `HttpStore` | Browser ↔ worker ↔ bucket | Small files; private bucket; don't want to manage signing. Capped by worker memory (~128 MB) and billed CPU. |
+| **C. Worker proxy (default fallback)** | None — just use `createHandlers` + `HttpStore` | Browser ↔ worker ↔ bucket | Private bucket; don't want to manage signing. Billed CPU, and for a store that doesn't stream (`getStream`; R2, S3 and GCS stores do), capped by worker memory (~128 MB). |
 
 The lib's `<FileTree>` chooses automatically: prefers async `getDownloadUrl` if present, else sync `getUrl`, else hides the icon (or in HttpStore's case, points at `/get` which proxies). You configure which is wired by what you pass to the store constructor.
 
@@ -71,7 +71,7 @@ S3Store({
 
 ### C. Worker proxy — no extra config
 
-If you don't set `publicBaseUrl` or `presign`, downloads route through the worker's `/get?path=...` endpoint. `createHandlers` already sends `Content-Disposition: attachment; filename=...`, so downloads name correctly. Trade-off: every byte hits worker memory, capped at ~128 MB.
+If you don't set `publicBaseUrl` or `presign`, downloads route through the worker's `/get?path=...` endpoint. `createHandlers` already sends `Content-Disposition: attachment; filename=...`, so downloads name correctly. Trade-off: every byte passes through the worker, and for a store without `getStream` sits in its memory, capped at ~128 MB (`R2Store`, `S3Store` and `GcsStore` stream).
 
 ### Decision tree
 

@@ -171,4 +171,6 @@ njt and path each get their own spec, in their own repo, to mount it:
 - **Key order.** Requiring stores to list in key order would reorder every listing in the UI: `<DirListing>` shows a store's order, and the shipped stores put directories first within a page. The facade only needs pages to be consecutive key ranges, and sorts each page itself. That's the documented contract and the conformance check. Only `MockStore` broke it (it sorted directories first before paging); it now pages in key order and then shows each page directories first.
 - **Docs** went to `docs/s3.md` (linked from the README's docs table), as the README is now an index of `docs/` pages.
 
-**Next:** `/get` on `head` / `getStream` and the wider ranges (separate commit); mount on the demo Worker at `/v1/s3` (the site already has an `/s3` route) and run the real clients under `wrangler dev`.
+**Built** (second commit): `/get` streams through `getStream`, answers `HEAD` from `head`, takes `bytes=a-` / `bytes=-n` (416 past the end), and sends `ETag` / `Last-Modified` (CORS-exposed). `HttpStore` reads them back, and gains `head` (`HEAD /get`) and `getStream`, each falling back when a proxy drops `Content-Length`. Running `HttpStore` through conformance for the first time showed its whole-object `get` had no `totalSize`; fixed. `asyncBufferFromStore` sizes a file with `Store.head` when there is one (signed S3 and GCS stores have no `getUrl` to `HEAD`).
+
+**Next:** mount on the demo Worker at `/v1/s3` (the site already has an `/s3` route) and run the real clients under `wrangler dev`.

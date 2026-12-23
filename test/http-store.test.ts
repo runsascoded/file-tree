@@ -4,8 +4,11 @@
 import { describe, expect, it, vi } from 'vitest'
 import { MockStore } from '../src/stores/mock'
 import { HttpStore } from '../src/stores/http'
-import { createHandlers } from '../src/server'
+import { R2Store } from '../src/stores/r2'
+import { createHandlers, createS3Handlers } from '../src/server'
+import { CONFORMANCE_FIXTURE, runStoreConformance } from '../src/test/conformance'
 import type { Store } from '../src/types'
+import { fakeR2Bucket } from './fakeR2'
 
 const FIXTURE = { 'a.txt': 'hello', 'sub/b.txt': 'world' }
 
@@ -14,9 +17,9 @@ const FIXTURE = { 'a.txt': 'hello', 'sub/b.txt': 'world' }
  *  base-path stripping). */
 function fetchFromHandlers(store: Store, opts: { basePath: string }): typeof globalThis.fetch {
   const handlers = createHandlers(store, opts)
-  return (async (input: RequestInfo | URL) => {
+  return (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
-    const req = new Request(url)
+    const req = new Request(url, init)
     const r = await handlers.handle(req)
     if (r) return r
     return new Response('not found', { status: 404 })
@@ -118,10 +121,13 @@ describe('/get Content-Disposition', () => {
 describe('prefix allow-list denials', () => {
   // A store whose allow-list excludes the path: `/list` and `/get` answer
   // 404 (not 500), and the body names the path but not the allow-list.
+  const deny = (label: string, path: string) => Object.assign(new Error(`${label} "${path}" not under an allowed prefix`), { name: 'ForbiddenPathError' })
   const denying: Store = {
     ...MockStore(FIXTURE),
-    async list(prefix) { throw Object.assign(new Error(`list prefix "${prefix}" not under an allowed prefix`), { name: 'ForbiddenPathError' }) },
-    async get(path) { throw Object.assign(new Error(`get path "${path}" not under an allowed prefix`), { name: 'ForbiddenPathError' }) },
+    async list(prefix) { throw deny('list prefix', prefix) },
+    async get(path) { throw deny('get path', path) },
+    async getStream(path) { throw deny('get path', path) },
+    async head(path) { throw deny('head path', path) },
   }
   const handlers = createHandlers(denying, { basePath: '/v1/files' })
   const call = async (qs: string) => {
@@ -135,5 +141,78 @@ describe('prefix allow-list denials', () => {
 
   it('maps a denied get to 404', async () => {
     expect(await call('get?path=.dvc/x')).toEqual({ status: 404, body: { error: 'get path ".dvc/x" not under an allowed prefix' } })
+  })
+})
+
+describe('HttpStore (conformance via createHandlers over a MockStore)', () => {
+  runStoreConformance(() => HttpStore('https://h.example/v1/files', {
+    fetch: fetchFromHandlers(MockStore(CONFORMANCE_FIXTURE, { pageSize: 3 }), { basePath: '/v1/files' }),
+  }))
+})
+
+describe('/get', () => {
+  const bin = new Uint8Array(Array.from({ length: 256 }, (_, i) => i))
+  async function get(store: Store, init?: RequestInit, path = 'bin') {
+    const handlers = createHandlers(store, { basePath: '/v1/files', corsOrigin: null })
+    const res = (await handlers.handle(new Request(`https://h.example/v1/files/get?path=${path}`, init)))!
+    const body = new Uint8Array(await res.arrayBuffer())
+    return { status: res.status, headers: Object.fromEntries(res.headers), body: Array.from(body) }
+  }
+  const range = (a: number, b: number) => Array.from({ length: b - a }, (_, i) => a + i)
+  const base = { 'accept-ranges': 'bytes', 'content-disposition': 'attachment; filename="bin"', 'last-modified': 'Thu, 01 Jan 2026 00:00:00 GMT' }
+  /** `list` and `get` only: `/get` buffers, and `HEAD` probes. */
+  const bare = (store: Store): Store => ({ list: store.list, get: store.get, capabilities: { range: true } })
+
+  for (const [name, make] of [['streamed', () => MockStore({ bin })], ['buffered', () => bare(MockStore({ bin }))]] as const) {
+    it(`Range a-b, a-, -n (${name})`, async () => {
+      expect(await get(make(), { headers: { Range: 'bytes=10-12' } })).toEqual({
+        status: 206, headers: { ...base, 'content-length': '3', 'content-range': 'bytes 10-12/256' }, body: range(10, 13),
+      })
+      expect(await get(make(), { headers: { Range: 'bytes=250-' } })).toEqual({
+        status: 206, headers: { ...base, 'content-length': '6', 'content-range': 'bytes 250-255/256' }, body: range(250, 256),
+      })
+      expect(await get(make(), { headers: { Range: 'bytes=-6' } })).toEqual({
+        status: 206, headers: { ...base, 'content-length': '6', 'content-range': 'bytes 250-255/256' }, body: range(250, 256),
+      })
+      const past = await get(make(), { headers: { Range: 'bytes=999-' } })
+      expect([past.status, past.headers['content-range']]).toEqual([416, 'bytes */256'])
+    })
+
+    it(`HEAD (${name})`, async () => {
+      expect(await get(make(), { method: 'HEAD' })).toEqual({ status: 200, headers: { 'accept-ranges': 'bytes', 'content-length': '256', 'last-modified': base['last-modified'] }, body: [] })
+    })
+  }
+
+  it('sends the store\'s ETag, which HttpStore reads back', async () => {
+    const r2 = R2Store(fakeR2Bucket({ bin }))
+    const res = await get(r2, { method: 'HEAD' })
+    expect(res.headers.etag).toBe('"etag-3-256"')
+    const client = HttpStore('https://h.example/v1/files', { fetch: fetchFromHandlers(r2, { basePath: '/v1/files' }) })
+    expect(await client.head!('bin')).toEqual({ size: 256, etag: 'etag-3-256', lastModified: '2026-01-01T00:00:00.000Z' })
+    const got = await client.get('bin', { offset: 0, length: 2 })
+    expect([got.totalSize, got.etag, got.lastModified]).toEqual([256, 'etag-3-256', '2026-01-01T00:00:00.000Z'])
+  })
+
+  it('HEAD uses Store.head when there is one', async () => {
+    const mock = MockStore({ bin })
+    const calls: string[] = []
+    const store: Store = { ...mock, get: (p, r) => { calls.push('get'); return mock.get(p, r) }, head: p => { calls.push('head'); return mock.head!(p) } }
+    await get(store, { method: 'HEAD' })
+    expect(calls).toEqual(['head'])
+  })
+})
+
+describe('S3 facade over an HttpStore', () => {
+  it('a derived ETag agrees between the listing and a HEAD', async () => {
+    // The listing has the store's ms-precision mtime; a HEAD's comes from
+    // `Last-Modified`, to the second. The derived ETag uses seconds.
+    const backing = MockStore({ 'a.txt': { bytes: new TextEncoder().encode('hi'), lastModified: '2026-03-04T05:06:07.890Z' } })
+    const client = HttpStore('https://h.example/v1/files', { fetch: fetchFromHandlers(backing, { basePath: '/v1/files' }) })
+    const s3 = createS3Handlers({ buckets: { b: client } })
+    const listing = await (await s3.handle(new Request('https://s3.test/b?list-type=2')))!.text()
+    const head = (await s3.handle(new Request('https://s3.test/b/a.txt', { method: 'HEAD' })))!
+    const listed = listing.match(/<ETag>&quot;(.*?)&quot;<\/ETag>/)![1]
+    expect(head.headers.get('ETag')).toBe(`"${listed}"`)
+    expect(listed).toMatch(/^[0-9a-f]{16}-1$/)
   })
 })

@@ -53,5 +53,5 @@ Endpoints (all GET):
 | Path | Behavior |
 |---|---|
 | `<base>/list?prefix=&cursor=&limit=` | `ListResult` JSON |
-| `<base>/get?path=` | Object bytes; `Range` honored; `Content-Disposition: attachment` set |
+| `<base>/get?path=` | Object bytes, streamed when the store has `getStream`; `Range` (`bytes=a-b`, `a-`, `-n`) honored; `ETag` / `Last-Modified` when the store knows them; `Content-Disposition: attachment` set. `HEAD` uses `Store.head` when there is one |
 | `<base>/presign?path=&expires=` | `{ url }` JSON. **Only mounted when the underlying store implements `getDownloadUrl`.** |

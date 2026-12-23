@@ -27,7 +27,7 @@ An `Entry` is `{ key, isDir, size?, lastModified?, etag?, rows? }`. Give what th
 
 **Key order.** `list`'s pages are consecutive in key order (UTF-8 bytes, `compareKeys` from the package root): every key on a page sorts before every key on the next. Within a page the order is the store's; the shipped stores put directories first, and `<DirListing>` shows a page as it comes. The [S3 API](s3.md) sorts each page, and relies on the rest. `runStoreConformance` checks it.
 
-**`listAll`, `head`, `getStream`** are what the [S3 API](s3.md) prefers, and every shipped store but `HttpStore` has them (`MultiStore` when all its children do):
+**`listAll`, `head`, `getStream`** are what the [S3 API](s3.md) prefers (and `/get` uses the last two). Every shipped store has all three, except `HttpStore`, which has no `listAll` (its `/list` is one level), and `MultiStore`, which has each one only when all its children do:
 
 - `listAll(prefix)` lists every file under `prefix`, recursively, in key order, with no directory entries. `prefix` is a plain string prefix, as in S3 (`data/20` matches `data/2024/q1.csv`), and `startAfter` takes any key. Without it, the S3 API walks `list()`.
 - `head(path)` gives the size and metadata without reading; without it, a server's `HEAD` is a 1-byte ranged `get`.

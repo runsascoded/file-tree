@@ -24,8 +24,16 @@ export async function asyncBufferFromStore(store: Store, path: string): Promise<
   // partial `Content-Length` of 1 — wrong, and hyparquet later trips
   // `RangeError: Offset is outside the bounds of the DataView`.
   // HEAD returns a 200 whose `Content-Length` is the full object size.
+  // `Store.head` first: it uses the store's own auth (signed S3, GCS
+  // bearer), where `getUrl` may not exist.
   let byteLength: number | undefined
-  if (typeof store.getUrl === 'function') {
+  if (store.head) {
+    try {
+      const { size } = await store.head(path)
+      if (size > 0) byteLength = size
+    } catch { /* fall through */ }
+  }
+  if (byteLength === undefined && typeof store.getUrl === 'function') {
     try {
       const r = await fetch(store.getUrl(path), { method: 'HEAD' })
       if (r.ok) {
