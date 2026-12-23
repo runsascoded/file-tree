@@ -402,9 +402,24 @@ test.describe('MockDemo', () => {
     await page.keyboard.press('Enter')
     const dialog = page.getByRole('dialog', { name: 'URL parameters' })
     // The ones set, as label + URL value; unset ones list too, as `absent`.
-    const set = await dialog.locator('.kbd-url-param:not([data-state="absent"]) .kbd-url-param-head').evaluateAll(heads =>
+    const setRows = dialog.locator('.kbd-url-param:not([data-state="absent"])')
+    await expect(setRows).toHaveCount(3)
+    const set = await setRows.locator('.kbd-url-param-head').evaluateAll(heads =>
       heads.map(h => [h.querySelector('.kbd-url-param-label')!.textContent, h.querySelector('.kbd-url-param-value')!.textContent]))
     expect(set.sort()).toEqual([['Hidden columns', 'h=id'], ['Page', 'p=2'], ['Sort', 's=-value']])
+  })
+
+  test('in use-prms reflection, file-tree\'s params are owned by file-tree, all of them declared, none conflicting', async ({ page }) => {
+    await page.goto('/mock/samples/events.parquet?p=2')
+    await expect(page.getByText(/^rows 101/)).toBeVisible()
+    // Through the global handle a toolkit reads (use-kbd does). Keys no
+    // component on this page uses (`t`, `j`, …) are there as declared.
+    const rows = await page.evaluate(() => {
+      type Row = { key: string; owner?: string | null; conflicts?: unknown[] }
+      const handle = (globalThis as unknown as Record<symbol, { reflectParams: (o: object) => Row[] }>)[Symbol.for('use-prms.reflection')]!
+      return handle.reflectParams({ strategy: 'query' }).map(r => [r.key, r.owner ?? null, r.conflicts ?? []])
+    })
+    expect(rows.sort()).toEqual(['d', 'f', 'h', 'j', 'o', 'p', 'q', 's', 't', 'v', 'w'].map(k => [k, 'file-tree', []]))
   })
 
   test('a small table sorts, and the sort is in the URL', async ({ page }) => {

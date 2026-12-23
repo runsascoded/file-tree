@@ -64,8 +64,8 @@ importers:
         specifier: github:runsascoded/use-kbd#33f79f442deb8de2a2e1e525fe7a687c6d7b757e
         version: https://codeload.github.com/runsascoded/use-kbd/tar.gz/33f79f442deb8de2a2e1e525fe7a687c6d7b757e(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       use-prms:
-        specifier: github:runsascoded/use-prms#2b758393145d57c690f545e9892cadf201009e75
-        version: https://codeload.github.com/runsascoded/use-prms/tar.gz/2b758393145d57c690f545e9892cadf201009e75(react@18.3.1)
+        specifier: github:runsascoded/use-prms#5c975dff789c49702692d1a0d7017c30d819f349
+        version: https://codeload.github.com/runsascoded/use-prms/tar.gz/5c975dff789c49702692d1a0d7017c30d819f349(react@18.3.1)
       vitest:
         specifier: ^2.1.8
         version: 2.1.9
@@ -1292,9 +1292,9 @@ packages:
       react: '>=18.0.0'
       react-dom: '>=18.0.0'
 
-  use-prms@https://codeload.github.com/runsascoded/use-prms/tar.gz/2b758393145d57c690f545e9892cadf201009e75:
-    resolution: {tarball: https://codeload.github.com/runsascoded/use-prms/tar.gz/2b758393145d57c690f545e9892cadf201009e75}
-    version: 0.5.0-dist.b227204
+  use-prms@https://codeload.github.com/runsascoded/use-prms/tar.gz/5c975dff789c49702692d1a0d7017c30d819f349:
+    resolution: {tarball: https://codeload.github.com/runsascoded/use-prms/tar.gz/5c975dff789c49702692d1a0d7017c30d819f349}
+    version: 0.5.0-dist.d8f3c07
     peerDependencies:
       react: ^18.0.0 || ^19.0.0
       vue: ^3.3.0
@@ -2655,7 +2655,7 @@ snapshots:
       react: 18.3.1
       react-dom: 18.3.1(react@18.3.1)
 
-  use-prms@https://codeload.github.com/runsascoded/use-prms/tar.gz/2b758393145d57c690f545e9892cadf201009e75(react@18.3.1):
+  use-prms@https://codeload.github.com/runsascoded/use-prms/tar.gz/5c975dff789c49702692d1a0d7017c30d819f349(react@18.3.1):
     optionalDependencies:
       react: 18.3.1
 

@@ -18,10 +18,15 @@
  *      codes: { view: { list: 'l', tree: 't', split: 's' } },
  *    })
  */
-import { useUrlAlias, useUrlState, defStringParam, intParam, type Param } from 'use-prms'
+import { useEffect } from 'react'
+import { describeParams, useUrlAlias, useUrlState, defStringParam, intParam, type Param } from 'use-prms'
 import type { PersistedState } from '../react/persistedState'
 
 export type { PersistedState }
+
+/** The `owner` file-tree's params register under in `use-prms`, so
+ *  reflection attributes them and reports a key the app also uses. */
+export const OWNER = 'file-tree'
 
 /** Every URL key file-tree's components persist. */
 export type FileTreeKey = 'view' | 'open' | 'q' | 'hide' | 'sort' | 'page' | 'table' | 'fold' | 'depth' | 'jq' | 'cw'
@@ -127,6 +132,12 @@ export type UrlPersistedState = PersistedState & {
   /** Query params for a link that sets file-tree state, keys and values
    *  as the hook writes them: `?${usePersisted.params({ table: 'stations' })}`. */
   params: (values: Partial<Record<FileTreeKey, string | number>>) => URLSearchParams
+  /** Declare every file-tree key, under these names, to `use-prms`, so a
+   *  clash with one of the app's keys is reported even where the component
+   *  using it isn't mounted. Done automatically while any file-tree
+   *  component using this hook is mounted; call it at startup to declare
+   *  them always. Returns a disposer. */
+  declare: () => () => void
 }
 
 /** A hook for `<FileTree usePersistedState>`, writing file-tree's state
@@ -145,12 +156,29 @@ export function makeUrlPersistedState({ keys = {}, codes = {}, codecs = {}, alia
     return out
   }
 
+  const catalogue = Object.fromEntries(KEYS.map(k => [urlKey(k), describeKey(k, codecOf(k))]))
+  // One declaration while anything holds it: every mounted file-tree hook,
+  // plus explicit `declare()` calls.
+  let holders = 0
+  let undeclare: (() => void) | undefined
+  const declare = (): (() => void) => {
+    if (holders++ === 0) undeclare = describeParams(catalogue, { owner: OWNER })
+    let released = false
+    return () => {
+      if (released) return
+      released = true
+      if (--holders === 0) { undeclare?.(); undeclare = undefined }
+    }
+  }
+
   const hook = <T extends string | number>(key: string, defaultValue: T): [T, (value: T) => void] => {
     const ft = isFileTreeKey(key) ? key : undefined
     const url = (ft && keys[ft]) || key
     const codec = ft ? codecOf(ft) : undefined
     const describe = ft ? describeKey(ft, codec) : undefined
-    const opts = describe ? { describe } : {}
+    // An app key passed through this hook registers as the app's (no owner).
+    const opts = describe ? { describe, owner: OWNER } : {}
+    useEffect(() => (ft ? declare() : undefined), [ft])
 
     // A key's branch is fixed by the options, so each call site calls the
     // same hooks every render.
@@ -180,7 +208,7 @@ export function makeUrlPersistedState({ keys = {}, codes = {}, codecs = {}, alia
     }
     return useUrlState(url, param, opts) as unknown as [T, (value: T) => void]
   }
-  return Object.assign(hook, { urlKey, params })
+  return Object.assign(hook, { urlKey, params, declare })
 }
 
 function encoder<T extends string | number>(def: T, codec: ValueCodec | undefined): (v: T) => string {
