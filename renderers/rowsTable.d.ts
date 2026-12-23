@@ -4,7 +4,7 @@ import { TableBrowserOptions } from './tableBrowser.js';
 import { MemoryTableOptions } from './memoryTableSource.js';
 export { inferColumns, inferKind, memoryTableSource, singleTableCatalog } from './memoryTableSource.js';
 import 'react';
-import '../table-CgDDGtDG.js';
+import '../columnResize-Djqgt2Js.js';
 import './tableSource.js';
 
 interface RowsTableOptions extends TableBrowserOptions, MemoryTableOptions {

@@ -1,7 +1,10 @@
 import { P as PersistedState } from '../persistedState-CB_wfbcb.cjs';
 
+/** The `owner` file-tree's params register under in `use-prms`, so
+ *  reflection attributes them and reports a key the app also uses. */
+declare const OWNER = "file-tree";
 /** Every URL key file-tree's components persist. */
-type FileTreeKey = 'view' | 'open' | 'q' | 'hide' | 'sort' | 'page' | 'table' | 'fold' | 'depth' | 'jq' | 'cw';
+type FileTreeKey = 'view' | 'open' | 'q' | 'hide' | 'sort' | 'page' | 'rows' | 'table' | 'fold' | 'depth' | 'jq' | 'cw';
 interface KeyDescribe {
     label: string;
     description: string;
@@ -44,6 +47,12 @@ type UrlPersistedState = PersistedState & {
     /** Query params for a link that sets file-tree state, keys and values
      *  as the hook writes them: `?${usePersisted.params({ table: 'stations' })}`. */
     params: (values: Partial<Record<FileTreeKey, string | number>>) => URLSearchParams;
+    /** Declare every file-tree key, under these names, to `use-prms`, so a
+     *  clash with one of the app's keys is reported even where the component
+     *  using it isn't mounted. Done automatically while any file-tree
+     *  component using this hook is mounted; call it at startup to declare
+     *  them always. Returns a disposer. */
+    declare: () => () => void;
 };
 /** A hook for `<FileTree usePersistedState>`, writing file-tree's state
  *  under the keys and codes given. Call at module scope. */
@@ -51,4 +60,4 @@ declare function makeUrlPersistedState({ keys, codes, codecs, aliases }?: UrlSta
 /** file-tree's own key names and values. */
 declare const useUrlPersistedState: UrlPersistedState;
 
-export { FILE_TREE_PARAMS, type FileTreeKey, PersistedState, type UrlPersistedState, type UrlStateOptions, type ValueCodec, makeUrlPersistedState, useUrlPersistedState };
+export { FILE_TREE_PARAMS, type FileTreeKey, OWNER, PersistedState, type UrlPersistedState, type UrlStateOptions, type ValueCodec, makeUrlPersistedState, useUrlPersistedState };

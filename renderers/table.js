@@ -1,4 +1,36 @@
+// src/renderers/fraction.tsx
+import { jsx } from "react/jsx-runtime";
+var MAX_ALIGNED_FRACTION = 6;
+function fractionDigitsOf(v) {
+  if (typeof v === "bigint") return 0;
+  const s = typeof v === "number" ? String(v) : typeof v === "string" ? v.trim() : void 0;
+  if (s === void 0) return void 0;
+  const m = /^[-+]?\d+(?:\.(\d+))?$/.exec(s);
+  return m ? m[1]?.length ?? 0 : void 0;
+}
+function columnFractionDigits(values) {
+  let max;
+  for (const v of values) {
+    if (v === null || v === void 0 || v === "") continue;
+    if (typeof v === "number" && !Number.isFinite(v)) continue;
+    const d = fractionDigitsOf(v);
+    if (d === void 0) return void 0;
+    if (max === void 0 || d > max) max = d;
+  }
+  return max !== void 0 && max <= MAX_ALIGNED_FRACTION ? max : void 0;
+}
+function padFraction(node, have, want) {
+  const gap = want - have + (have === 0 && want > 0 ? 1 : 0);
+  return gap > 0 ? /* @__PURE__ */ jsx("span", { style: { paddingRight: `${gap}ch` }, children: node }) : node;
+}
+function alignFraction(node, v, want) {
+  if (!want) return node;
+  const have = fractionDigitsOf(v);
+  return have === void 0 ? node : padFraction(node, have, want);
+}
+
 // src/renderers/table.ts
+var PAGE_SIZES = [25, 50, 100, 250, 1e3];
 function tableCellCtx(ctx) {
   return Object.defineProperty(ctx, "prevRow", { get: () => ctx.at(-1), enumerable: true });
 }
@@ -111,16 +143,22 @@ function resolveColStyles(columns, path, opts, isNumeric, el = ELIDE_DEFAULTS) {
 }
 export {
   ELIDE_DEFAULTS,
+  MAX_ALIGNED_FRACTION,
   MIDDLE_TAIL,
   NUMERIC_ALIGN,
+  PAGE_SIZES,
   PREVIEW_ROWS,
   TD_STYLE,
   TH_STYLE,
+  alignFraction,
   applyElide,
   cellClipped,
   cellTitle,
   chainCellRenderers,
+  columnFractionDigits,
   elideCellStyle,
+  fractionDigitsOf,
+  padFraction,
   repeatsAbove,
   resolveColStyles,
   resolveElide,

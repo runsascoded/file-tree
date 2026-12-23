@@ -1,6 +1,6 @@
 {
   "name": "@rdub/file-tree",
-  "version": "0.0.1-dist.8b85fa1",
+  "version": "0.0.1-dist.f6c482a",
   "description": "Storage-agnostic file/directory tree browser. React UI + Store abstraction (R2, HTTP, …).",
   "type": "module",
   "exports": {
@@ -298,7 +298,7 @@
     "react-router-dom": "^6 || ^7",
     "remark-gfm": "^3 || ^4",
     "use-kbd": "^0.12 || ^0.13",
-    "use-prms": "^0.5.0",
+    "use-prms": "^0.6.0",
     "wa-sqlite": "^1",
     "yaml": "^2"
   },

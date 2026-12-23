@@ -23,10 +23,14 @@ __export(tableControls_exports, {
   BTN: () => BTN,
   ColumnPicker: () => ColumnPicker,
   FilterInput: () => FilterInput,
+  MAX_PAGE_SIZE: () => MAX_PAGE_SIZE,
+  PageSizePicker: () => PageSizePicker,
   filterRows: () => filterRows,
+  pageSizeOptions: () => pageSizeOptions,
   useColumnVisibility: () => useColumnVisibility,
   useFilter: () => useFilter,
   usePageNotify: () => usePageNotify,
+  usePageSize: () => usePageSize,
   useStableCallback: () => useStableCallback
 });
 module.exports = __toCommonJS(tableControls_exports);
@@ -187,15 +191,44 @@ function usePageNotify(onPage, ctxRef, deps) {
     notify(ctxRef.current);
   }, deps);
 }
+var MAX_PAGE_SIZE = 1e4;
+function usePageSize(usePersistedState, def) {
+  const use = usePersistedState ?? defaultUseState;
+  const [n, setN] = use("rows", def);
+  return [Number.isInteger(n) && n >= 1 && n <= MAX_PAGE_SIZE ? n : def, setN];
+}
+function pageSizeOptions(sizes, def, size) {
+  return [.../* @__PURE__ */ new Set([...sizes, def, size])].sort((a, b) => a - b);
+}
+function PageSizePicker({ size, options, total, onChange }) {
+  if (total !== null && total <= options[0]) return null;
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { style: { display: "inline-flex", alignItems: "center", gap: "0.3em", opacity: 0.8 }, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+      "select",
+      {
+        "aria-label": "Rows per page",
+        value: size,
+        onChange: (e) => onChange(Number(e.target.value)),
+        style: { ...BTN, fontSize: "inherit", padding: "0 0.2em" },
+        children: options.map((n) => /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("option", { value: n, children: n.toLocaleString() }, n))
+      }
+    ),
+    "per page"
+  ] });
+}
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
   BTN,
   ColumnPicker,
   FilterInput,
+  MAX_PAGE_SIZE,
+  PageSizePicker,
   filterRows,
+  pageSizeOptions,
   useColumnVisibility,
   useFilter,
   usePageNotify,
+  usePageSize,
   useStableCallback
 });
 //# sourceMappingURL=tableControls.cjs.map

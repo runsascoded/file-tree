@@ -21,22 +21,62 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 var table_exports = {};
 __export(table_exports, {
   ELIDE_DEFAULTS: () => ELIDE_DEFAULTS,
+  MAX_ALIGNED_FRACTION: () => MAX_ALIGNED_FRACTION,
   MIDDLE_TAIL: () => MIDDLE_TAIL,
   NUMERIC_ALIGN: () => NUMERIC_ALIGN,
+  PAGE_SIZES: () => PAGE_SIZES,
   PREVIEW_ROWS: () => PREVIEW_ROWS,
   TD_STYLE: () => TD_STYLE,
   TH_STYLE: () => TH_STYLE,
+  alignFraction: () => alignFraction,
   applyElide: () => applyElide,
   cellClipped: () => cellClipped,
   cellTitle: () => cellTitle,
   chainCellRenderers: () => chainCellRenderers,
+  columnFractionDigits: () => columnFractionDigits,
   elideCellStyle: () => elideCellStyle,
+  fractionDigitsOf: () => fractionDigitsOf,
+  padFraction: () => padFraction,
   repeatsAbove: () => repeatsAbove,
   resolveColStyles: () => resolveColStyles,
   resolveElide: () => resolveElide,
   tableCellCtx: () => tableCellCtx
 });
 module.exports = __toCommonJS(table_exports);
+
+// src/renderers/fraction.tsx
+var import_jsx_runtime = require("react/jsx-runtime");
+var MAX_ALIGNED_FRACTION = 6;
+function fractionDigitsOf(v) {
+  if (typeof v === "bigint") return 0;
+  const s = typeof v === "number" ? String(v) : typeof v === "string" ? v.trim() : void 0;
+  if (s === void 0) return void 0;
+  const m = /^[-+]?\d+(?:\.(\d+))?$/.exec(s);
+  return m ? m[1]?.length ?? 0 : void 0;
+}
+function columnFractionDigits(values) {
+  let max;
+  for (const v of values) {
+    if (v === null || v === void 0 || v === "") continue;
+    if (typeof v === "number" && !Number.isFinite(v)) continue;
+    const d = fractionDigitsOf(v);
+    if (d === void 0) return void 0;
+    if (max === void 0 || d > max) max = d;
+  }
+  return max !== void 0 && max <= MAX_ALIGNED_FRACTION ? max : void 0;
+}
+function padFraction(node, have, want) {
+  const gap = want - have + (have === 0 && want > 0 ? 1 : 0);
+  return gap > 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { style: { paddingRight: `${gap}ch` }, children: node }) : node;
+}
+function alignFraction(node, v, want) {
+  if (!want) return node;
+  const have = fractionDigitsOf(v);
+  return have === void 0 ? node : padFraction(node, have, want);
+}
+
+// src/renderers/table.ts
+var PAGE_SIZES = [25, 50, 100, 250, 1e3];
 function tableCellCtx(ctx) {
   return Object.defineProperty(ctx, "prevRow", { get: () => ctx.at(-1), enumerable: true });
 }
@@ -150,16 +190,22 @@ function resolveColStyles(columns, path, opts, isNumeric, el = ELIDE_DEFAULTS) {
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
   ELIDE_DEFAULTS,
+  MAX_ALIGNED_FRACTION,
   MIDDLE_TAIL,
   NUMERIC_ALIGN,
+  PAGE_SIZES,
   PREVIEW_ROWS,
   TD_STYLE,
   TH_STYLE,
+  alignFraction,
   applyElide,
   cellClipped,
   cellTitle,
   chainCellRenderers,
+  columnFractionDigits,
   elideCellStyle,
+  fractionDigitsOf,
+  padFraction,
   repeatsAbove,
   resolveColStyles,
   resolveElide,

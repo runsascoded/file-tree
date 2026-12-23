@@ -457,7 +457,39 @@ import {
 import { useState } from "react";
 var defaultUseState = (_key, defaultValue) => useState(defaultValue);
 
+// src/renderers/fraction.tsx
+import { jsx as jsx2 } from "react/jsx-runtime";
+var MAX_ALIGNED_FRACTION = 6;
+function fractionDigitsOf(v) {
+  if (typeof v === "bigint") return 0;
+  const s = typeof v === "number" ? String(v) : typeof v === "string" ? v.trim() : void 0;
+  if (s === void 0) return void 0;
+  const m = /^[-+]?\d+(?:\.(\d+))?$/.exec(s);
+  return m ? m[1]?.length ?? 0 : void 0;
+}
+function columnFractionDigits(values) {
+  let max;
+  for (const v of values) {
+    if (v === null || v === void 0 || v === "") continue;
+    if (typeof v === "number" && !Number.isFinite(v)) continue;
+    const d = fractionDigitsOf(v);
+    if (d === void 0) return void 0;
+    if (max === void 0 || d > max) max = d;
+  }
+  return max !== void 0 && max <= MAX_ALIGNED_FRACTION ? max : void 0;
+}
+function padFraction(node, have, want) {
+  const gap = want - have + (have === 0 && want > 0 ? 1 : 0);
+  return gap > 0 ? /* @__PURE__ */ jsx2("span", { style: { paddingRight: `${gap}ch` }, children: node }) : node;
+}
+function alignFraction(node, v, want) {
+  if (!want) return node;
+  const have = fractionDigitsOf(v);
+  return have === void 0 ? node : padFraction(node, have, want);
+}
+
 // src/renderers/table.ts
+var PAGE_SIZES = [25, 50, 100, 250, 1e3];
 function tableCellCtx(ctx) {
   return Object.defineProperty(ctx, "prevRow", { get: () => ctx.at(-1), enumerable: true });
 }
@@ -567,20 +599,20 @@ import {
 } from "react";
 
 // src/renderers/elideNode.tsx
-import { jsx as jsx2, jsxs } from "react/jsx-runtime";
+import { jsx as jsx3, jsxs } from "react/jsx-runtime";
 function splitMiddle(text, tail = MIDDLE_TAIL) {
   if (text === void 0 || text.length <= tail + 1) return null;
   return [text.slice(0, text.length - tail), text.slice(text.length - tail)];
 }
 function ellipsisWrap(mode, node, text, tail = MIDDLE_TAIL) {
-  if (mode === "start") return /* @__PURE__ */ jsx2("bdi", { children: node });
+  if (mode === "start") return /* @__PURE__ */ jsx3("bdi", { children: node });
   if (mode === "middle") {
     const split = splitMiddle(text, tail);
     if (split) {
       const [head, end] = split;
       return /* @__PURE__ */ jsxs("span", { style: { display: "flex", minWidth: 0, maxWidth: "100%" }, children: [
-        /* @__PURE__ */ jsx2("span", { style: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }, children: head }),
-        /* @__PURE__ */ jsx2("span", { style: { whiteSpace: "nowrap", flexShrink: 0 }, children: end })
+        /* @__PURE__ */ jsx3("span", { style: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }, children: head }),
+        /* @__PURE__ */ jsx3("span", { style: { whiteSpace: "nowrap", flexShrink: 0 }, children: end })
       ] });
     }
   }
@@ -813,13 +845,13 @@ function tableLayout(rows, columns, opts) {
 }
 
 // src/renderers/ditto.tsx
-import { Fragment, jsx as jsx3, jsxs as jsxs2 } from "react/jsx-runtime";
+import { Fragment, jsx as jsx4, jsxs as jsxs2 } from "react/jsx-runtime";
 var RULE = "1px solid currentColor";
 var DIM = 0.4;
 function dimmedPath(path, shared) {
   if (shared <= 0) return path;
   return /* @__PURE__ */ jsxs2(Fragment, { children: [
-    /* @__PURE__ */ jsx3("span", { style: { opacity: DIM }, children: path.slice(0, shared) }),
+    /* @__PURE__ */ jsx4("span", { style: { opacity: DIM }, children: path.slice(0, shared) }),
     path.slice(shared)
   ] });
 }
@@ -828,15 +860,15 @@ function dimPathNode(path, above) {
 }
 function treeChildNode(parent, tail, last) {
   return /* @__PURE__ */ jsxs2(Fragment, { children: [
-    /* @__PURE__ */ jsx3("span", { "aria-hidden": true, style: { opacity: DIM, whiteSpace: "pre" }, children: last ? "\u2514 " : "\u251C " }),
-    /* @__PURE__ */ jsx3("span", { style: { fontSize: 0 }, children: parent }),
+    /* @__PURE__ */ jsx4("span", { "aria-hidden": true, style: { opacity: DIM, whiteSpace: "pre" }, children: last ? "\u2514 " : "\u251C " }),
+    /* @__PURE__ */ jsx4("span", { style: { fontSize: 0 }, children: parent }),
     tail
   ] });
 }
 var RULE_X = "0.9em";
 var pct = (x, span) => `${x / span * 100}%`;
 function arrowhead(top, key) {
-  return /* @__PURE__ */ jsx3(
+  return /* @__PURE__ */ jsx4(
     "span",
     {
       style: {
@@ -860,7 +892,7 @@ function runRenderer(mode, opts = {}) {
     if (mode === "mark") {
       for (const o of offsets.slice(1)) {
         deco.push(
-          /* @__PURE__ */ jsx3("span", { "aria-label": "ditto", style: {
+          /* @__PURE__ */ jsx4("span", { "aria-label": "ditto", style: {
             position: "absolute",
             left: 0,
             right: 0,
@@ -877,7 +909,7 @@ function runRenderer(mode, opts = {}) {
       const top = pct(offsets[0] + 1, span);
       const bottom = pct(span - last - 0.5, span);
       deco.push(
-        /* @__PURE__ */ jsx3("span", { "aria-label": mode === "line" ? "run line" : "run arrow", style: {
+        /* @__PURE__ */ jsx4("span", { "aria-label": mode === "line" ? "run line" : "run arrow", style: {
           position: "absolute",
           left: RULE_X,
           top,
@@ -895,8 +927,8 @@ function runRenderer(mode, opts = {}) {
       }
     }
     return /* @__PURE__ */ jsxs2(Fragment, { children: [
-      /* @__PURE__ */ jsx3("span", { "aria-hidden": true, style: { position: "absolute", inset: 0, pointerEvents: "none" }, children: deco }),
-      /* @__PURE__ */ jsx3("div", { style: {
+      /* @__PURE__ */ jsx4("span", { "aria-hidden": true, style: { position: "absolute", inset: 0, pointerEvents: "none" }, children: deco }),
+      /* @__PURE__ */ jsx4("div", { style: {
         position: float ? "sticky" : "relative",
         ...float ? { top: stickyTop } : {},
         background: "var(--ft-run-bg, Canvas)",
@@ -910,7 +942,7 @@ function runRenderer(mode, opts = {}) {
 
 // src/renderers/tableControls.tsx
 import { useCallback as useCallback2, useEffect, useMemo as useMemo2, useRef, useState as useState2 } from "react";
-import { jsx as jsx4, jsxs as jsxs3 } from "react/jsx-runtime";
+import { jsx as jsx5, jsxs as jsxs3 } from "react/jsx-runtime";
 var BTN = {
   font: "inherit",
   fontSize: "0.85em",
@@ -951,7 +983,7 @@ function ColumnPicker({ columns, vis }) {
     // item of that line, so it paints in the line's place in the root
     // stacking order, which is before the table.
     /* @__PURE__ */ jsxs3("span", { style: { position: "relative", display: "inline-block" }, children: [
-      /* @__PURE__ */ jsx4(Tip, { content: "Show or hide columns", children: /* @__PURE__ */ jsxs3("button", { type: "button", onClick: () => setOpen((o) => !o), style: BTN, "aria-expanded": open, children: [
+      /* @__PURE__ */ jsx5(Tip, { content: "Show or hide columns", children: /* @__PURE__ */ jsxs3("button", { type: "button", onClick: () => setOpen((o) => !o), style: BTN, "aria-expanded": open, children: [
         "columns ",
         visible.length,
         "/",
@@ -978,7 +1010,7 @@ function ColumnPicker({ columns, vis }) {
           },
           children: [
             columns.map((c) => /* @__PURE__ */ jsxs3("label", { style: { display: "block", cursor: "pointer", fontSize: "0.9em" }, children: [
-              /* @__PURE__ */ jsx4(
+              /* @__PURE__ */ jsx5(
                 "input",
                 {
                   type: "checkbox",
@@ -989,7 +1021,7 @@ function ColumnPicker({ columns, vis }) {
               " ",
               c.name
             ] }, c.name)),
-            hidden.size > 0 && /* @__PURE__ */ jsx4("button", { type: "button", onClick: showAll, style: { ...BTN, marginTop: "0.4em" }, children: "show all" })
+            hidden.size > 0 && /* @__PURE__ */ jsx5("button", { type: "button", onClick: showAll, style: { ...BTN, marginTop: "0.4em" }, children: "show all" })
           ]
         }
       )
@@ -1002,7 +1034,7 @@ function useFilter(usePersistedState) {
 }
 function FilterInput({ value, onChange, count, placeholder = "filter" }) {
   return /* @__PURE__ */ jsxs3("span", { style: { display: "inline-flex", alignItems: "center", gap: "0.4em" }, children: [
-    /* @__PURE__ */ jsx4(
+    /* @__PURE__ */ jsx5(
       "input",
       {
         type: "search",
@@ -1040,9 +1072,34 @@ function usePageNotify(onPage, ctxRef, deps) {
     notify(ctxRef.current);
   }, deps);
 }
+var MAX_PAGE_SIZE = 1e4;
+function usePageSize(usePersistedState, def) {
+  const use = usePersistedState ?? defaultUseState;
+  const [n, setN] = use("rows", def);
+  return [Number.isInteger(n) && n >= 1 && n <= MAX_PAGE_SIZE ? n : def, setN];
+}
+function pageSizeOptions(sizes, def, size) {
+  return [.../* @__PURE__ */ new Set([...sizes, def, size])].sort((a, b) => a - b);
+}
+function PageSizePicker({ size, options, total, onChange }) {
+  if (total !== null && total <= options[0]) return null;
+  return /* @__PURE__ */ jsxs3("span", { style: { display: "inline-flex", alignItems: "center", gap: "0.3em", opacity: 0.8 }, children: [
+    /* @__PURE__ */ jsx5(
+      "select",
+      {
+        "aria-label": "Rows per page",
+        value: size,
+        onChange: (e) => onChange(Number(e.target.value)),
+        style: { ...BTN, fontSize: "inherit", padding: "0 0.2em" },
+        children: options.map((n) => /* @__PURE__ */ jsx5("option", { value: n, children: n.toLocaleString() }, n))
+      }
+    ),
+    "per page"
+  ] });
+}
 
 // src/renderers/tableBody.tsx
-import { Fragment as Fragment2, jsx as jsx5, jsxs as jsxs4 } from "react/jsx-runtime";
+import { Fragment as Fragment2, jsx as jsx6, jsxs as jsxs4 } from "react/jsx-runtime";
 function useHeadHeight(tbody, on) {
   const [h, setH] = useState3(0);
   useLayoutEffect(() => {
@@ -1091,6 +1148,7 @@ function TableRows({
   renderCell,
   defaultNode,
   raw,
+  fractionDigits,
   rowIndex,
   rowKey = (i) => i,
   rowStyle,
@@ -1243,12 +1301,12 @@ function TableRows({
   const cellBase = (c) => bases.get(c.name);
   const indentStyle = (c, depth) => depth ? { paddingLeft: `calc(${cellBase(c).paddingLeft ?? "0.6em"} + ${depth * INDENT_EM}em)` } : {};
   const groupLabel = (g, collapsed, size, onToggle) => /* @__PURE__ */ jsxs4(Fragment2, { children: [
-    /* @__PURE__ */ jsx5("button", { type: "button", "aria-expanded": !collapsed, "aria-label": collapsed ? "expand" : "collapse", onClick: onToggle ?? (() => toggleFold(g.key)), style: FOLD_BTN, children: collapsed ? "\u25B8" : "\u25BE" }),
+    /* @__PURE__ */ jsx6("button", { type: "button", "aria-expanded": !collapsed, "aria-label": collapsed ? "expand" : "collapse", onClick: onToggle ?? (() => toggleFold(g.key)), style: FOLD_BTN, children: collapsed ? "\u25B8" : "\u25BE" }),
     typeof g.label === "string" && g.prefix ? /* @__PURE__ */ jsxs4(Fragment2, { children: [
-      /* @__PURE__ */ jsx5("span", { style: { fontSize: 0 }, children: g.prefix.slice(0, g.prefix.length - g.label.length) }),
+      /* @__PURE__ */ jsx6("span", { style: { fontSize: 0 }, children: g.prefix.slice(0, g.prefix.length - g.label.length) }),
       g.label
     ] }) : g.label,
-    /* @__PURE__ */ jsx5("span", { style: { opacity: 0.45 }, children: ` \xB7 ${size.toLocaleString()}${collapsed ? ` row${size === 1 ? "" : "s"}` : ""}` })
+    /* @__PURE__ */ jsx6("span", { style: { opacity: 0.45 }, children: ` \xB7 ${size.toLocaleString()}${collapsed ? ` row${size === 1 ? "" : "s"}` : ""}` })
   ] });
   const dataCell = (it, c) => {
     const { i, depth, group } = it;
@@ -1271,6 +1329,7 @@ function TableRows({
         start = dimPathNode(value, above === void 0 ? void 0 : rows[above][c.name]);
       }
     }
+    const fd = fractionDigits?.(c);
     const ctx = tableCellCtx({
       value,
       column: c,
@@ -1279,7 +1338,8 @@ function TableRows({
       rowIndex: rowIndex(i),
       path,
       defaultNode: start,
-      ...run ? { run } : {}
+      ...run ? { run } : {},
+      ...fd !== void 0 ? { fractionDigits: fd } : {}
     });
     const stated = it.ancestors.some((g) => g.uniform && g.column === c.name);
     const rendered = stated ? null : renderCell ? renderCell(ctx) : start;
@@ -1331,13 +1391,13 @@ function TableRows({
         style: { position: "relative", ...style, overflow: "visible", verticalAlign: "top" },
         ...props,
         children: [
-          /* @__PURE__ */ jsx5("span", { "aria-hidden": true, style: {
+          /* @__PURE__ */ jsx6("span", { "aria-hidden": true, style: {
             position: "absolute",
             inset: 0,
             overflow: "hidden",
             pointerEvents: "none",
             backgroundImage: `repeating-linear-gradient(to bottom, transparent 0, transparent calc(${slot} - 1px), ${ROW_LINE} calc(${slot} - 1px), ${ROW_LINE} ${slot})`
-          }, children: /* @__PURE__ */ jsx5("span", { style: {
+          }, children: /* @__PURE__ */ jsx6("span", { style: {
             position: "absolute",
             left: 0,
             right: 0,
@@ -1360,19 +1420,19 @@ function TableRows({
       const st = colStyles.get(c.name);
       if (it.kind === "group") {
         const { group: g, depth, collapsed, size } = it;
-        if (c.name !== g.column) return /* @__PURE__ */ jsx5("td", { style: cellBase(c), className: st?.cellClass }, c.name);
+        if (c.name !== g.column) return /* @__PURE__ */ jsx6("td", { style: cellBase(c), className: st?.cellClass }, c.name);
         return (
           // `ltr`: a header is toggle + label, not a value to clip from the start.
-          /* @__PURE__ */ jsx5("td", { style: { ...cellBase(c), direction: "ltr", ...indentStyle(c, depth) }, className: st?.cellClass, ...g.title ? { title: g.title } : {}, children: groupLabel(g, collapsed, size) }, c.name)
+          /* @__PURE__ */ jsx6("td", { style: { ...cellBase(c), direction: "ltr", ...indentStyle(c, depth) }, className: st?.cellClass, ...g.title ? { title: g.title } : {}, children: groupLabel(g, collapsed, size) }, c.name)
         );
       }
       const { node, props, style } = dataCell(it, c);
-      return /* @__PURE__ */ jsx5("td", { style, className: st?.cellClass, ...props, children: node }, c.name);
+      return /* @__PURE__ */ jsx6("td", { style, className: st?.cellClass, ...props, children: node }, c.name);
     });
-    return it.kind === "group" ? /* @__PURE__ */ jsx5("tr", { "data-d": d, "data-group": it.group.key, "data-depth": it.depth, style: rowStyle, children: cells }, `group:${it.group.key}`) : /* @__PURE__ */ jsx5("tr", { "data-d": d, style: rowStyle, children: cells }, rowKey(it.i));
+    return it.kind === "group" ? /* @__PURE__ */ jsx6("tr", { "data-d": d, "data-group": it.group.key, "data-depth": it.depth, style: rowStyle, children: cells }, `group:${it.group.key}`) : /* @__PURE__ */ jsx6("tr", { "data-d": d, style: rowStyle, children: cells }, rowKey(it.i));
   });
   const crumbBar = crumbHost && crumbs.length > 0 && createPortal(
-    /* @__PURE__ */ jsx5("div", { "data-crumbs": "", style: {
+    /* @__PURE__ */ jsx6("div", { "data-crumbs": "", style: {
       position: "absolute",
       top: "100%",
       left: 0,
@@ -1382,7 +1442,7 @@ function TableRows({
       textAlign: "left",
       background: "var(--ft-run-bg, Canvas)",
       boxShadow: "0 3px 6px -3px rgba(0,0,0,0.5)"
-    }, children: crumbs.map((g, k) => /* @__PURE__ */ jsx5(Tip, { content: g.title ?? (typeof g.label === "string" ? g.label : void 0), children: /* @__PURE__ */ jsx5(
+    }, children: crumbs.map((g, k) => /* @__PURE__ */ jsx6(Tip, { content: g.title ?? (typeof g.label === "string" ? g.label : void 0), children: /* @__PURE__ */ jsx6(
       "div",
       {
         onClick: () => scrollToGroup(g),
@@ -1419,10 +1479,10 @@ function PathNote({ note, onSort }) {
     color: "inherit",
     font: "inherit"
   };
-  return /* @__PURE__ */ jsx5(Tip, { content: note, children: onSort ? /* @__PURE__ */ jsx5("button", { type: "button", onClick: (e) => {
+  return /* @__PURE__ */ jsx6(Tip, { content: note, children: onSort ? /* @__PURE__ */ jsx6("button", { type: "button", onClick: (e) => {
     e.stopPropagation();
     onSort();
-  }, style: { ...style, cursor: "pointer" }, children: "sort for tree" }) : /* @__PURE__ */ jsx5("span", { style, children: "tree needs sort" }) });
+  }, style: { ...style, cursor: "pointer" }, children: "sort for tree" }) : /* @__PURE__ */ jsx6("span", { style, children: "tree needs sort" }) });
 }
 
 // src/renderers/columnPin.ts
@@ -1512,7 +1572,7 @@ function useColumnPins({ columns, pin, ruleAfter, headBackground = HEAD_BACKGROU
 
 // src/renderers/columnResize.tsx
 import { useCallback as useCallback4, useEffect as useEffect2, useMemo as useMemo5, useRef as useRef3, useState as useState5 } from "react";
-import { jsx as jsx6 } from "react/jsx-runtime";
+import { jsx as jsx7 } from "react/jsx-runtime";
 var MIN_WIDTH = 40;
 var FIT_SLACK = 2;
 var DRAG_THRESHOLD = 3;
@@ -1649,7 +1709,7 @@ function useColumnWidths({ on, scope, columns, path, usePersistedState }) {
 }
 function ColumnResizeHandle({ col, widths }) {
   const [hot, setHot] = useState5(false);
-  return /* @__PURE__ */ jsx6(
+  return /* @__PURE__ */ jsx7(
     "span",
     {
       role: "separator",
@@ -1671,7 +1731,7 @@ function ColumnResizeHandle({ col, widths }) {
         userSelect: "none",
         borderRight: `2px solid ${hot ? "rgba(127,127,127,0.7)" : "transparent"}`
       },
-      children: /* @__PURE__ */ jsx6(Tip, { content: "Drag to resize \xB7 double-click to fit", children: /* @__PURE__ */ jsx6("span", { style: { position: "absolute", inset: 0 } }) })
+      children: /* @__PURE__ */ jsx7(Tip, { content: "Drag to resize \xB7 double-click to fit", children: /* @__PURE__ */ jsx7("span", { style: { position: "absolute", inset: 0 } }) })
     }
   );
 }
@@ -1706,16 +1766,16 @@ function groupDigits(v) {
 var viewerHeight = (otherwise) => `var(--ft-viewer-height, ${otherwise})`;
 
 // src/renderers/tableBrowser.tsx
-import { jsx as jsx7, jsxs as jsxs5 } from "react/jsx-runtime";
+import { jsx as jsx8, jsxs as jsxs5 } from "react/jsx-runtime";
 var DEFAULT_PAGE_SIZE = 100;
 var NUMERIC_KINDS = /* @__PURE__ */ new Set(["number"]);
 var plural = (n, noun) => `${n.toLocaleString()} ${noun}${n === 1 ? "" : "s"}`;
 function defaultTableCell(value) {
   if (value === null || value === void 0) {
-    return /* @__PURE__ */ jsx7("span", { style: { opacity: 0.4 }, children: "null" });
+    return /* @__PURE__ */ jsx8("span", { style: { opacity: 0.4 }, children: "null" });
   }
   if (value instanceof Uint8Array) {
-    return /* @__PURE__ */ jsx7("span", { style: { opacity: 0.6 }, children: `<${value.byteLength} bytes>` });
+    return /* @__PURE__ */ jsx8("span", { style: { opacity: 0.6 }, children: `<${value.byteLength} bytes>` });
   }
   return String(value);
 }
@@ -1725,6 +1785,7 @@ function TableBrowser({
   path,
   usePersistedState,
   pageSize: fullPageSize = DEFAULT_PAGE_SIZE,
+  pageSizes = PAGE_SIZES,
   embedded,
   status,
   renderCell,
@@ -1744,7 +1805,8 @@ function TableBrowser({
   groupDigits: groupDigits2 = true
 }) {
   const use = usePersistedState ?? defaultUseState;
-  const pageSize = embedded ? Math.min(PREVIEW_ROWS, fullPageSize) : fullPageSize;
+  const [chosenSize, setChosenSize] = usePageSize(usePersistedState, fullPageSize);
+  const pageSize = embedded ? Math.min(PREVIEW_ROWS, fullPageSize) : pageSizes === false ? fullPageSize : chosenSize;
   const [table, setTable] = use("table", "");
   const [pageNum, setPageNum] = use("page", 1);
   const page = Math.max(0, pageNum - 1);
@@ -1820,6 +1882,13 @@ function TableBrowser({
     [result, groupDigits2]
   );
   const digits = (value, c) => grouped.has(c.name) && (typeof value === "number" || typeof value === "bigint") ? groupDigits(value) : void 0;
+  const fractions = useMemo6(
+    () => new Map(!result ? [] : result.columns.filter((c) => NUMERIC_KINDS.has(c.kind)).flatMap((c) => {
+      const d = columnFractionDigits(result.rows.map((r) => r[c.name]));
+      return d === void 0 ? [] : [[c.name, d]];
+    })),
+    [result]
+  );
   const pageCtxRef = useRef4({ rows: [], columns: [], path, pageStart: 0, totalRows: null });
   pageCtxRef.current = {
     rows,
@@ -1829,7 +1898,7 @@ function TableBrowser({
     totalRows: total
   };
   usePageNotify(onPage, pageCtxRef, [rows, visible, path, pageStart, total]);
-  if (!objects.length) return /* @__PURE__ */ jsx7("div", { style: { opacity: 0.6 }, children: "no tables or views in this file" });
+  if (!objects.length) return /* @__PURE__ */ jsx8("div", { style: { opacity: 0.6 }, children: "no tables or views in this file" });
   const lastPage = total === null ? null : Math.max(0, Math.ceil(total / pageSize) - 1);
   const shown = columns.filter((c) => visible.includes(c.name));
   const pathNotes = paths ? pathModes(rows, shown, paths).notes : void 0;
@@ -1843,7 +1912,7 @@ function TableBrowser({
       position: "relative",
       zIndex: 2
     }, children: [
-      objects.length > 1 && /* @__PURE__ */ jsx7(
+      objects.length > 1 && /* @__PURE__ */ jsx8(
         "select",
         {
           value: active?.name ?? "",
@@ -1860,7 +1929,7 @@ function TableBrowser({
         plural(total ?? rows.length, "row"),
         total !== null && total > 0 && ` \xB7 ${(pageStart + 1).toLocaleString()}\u2013${(pageStart + rows.length).toLocaleString()}`
       ] }),
-      can?.filter && /* @__PURE__ */ jsx7(
+      can?.filter && /* @__PURE__ */ jsx8(
         FilterInput,
         {
           value: filter,
@@ -1869,15 +1938,15 @@ function TableBrowser({
           ...total !== null && unfilteredTotal !== void 0 ? { count: { shown: total, total: unfilteredTotal } } : {}
         }
       ),
-      columnPicker && columns.length > 0 && /* @__PURE__ */ jsx7(ColumnPicker, { columns, vis: { visible, ...vis } }),
-      loading && /* @__PURE__ */ jsx7("span", { style: { opacity: 0.5 }, children: "\u2026" }),
+      columnPicker && columns.length > 0 && /* @__PURE__ */ jsx8(ColumnPicker, { columns, vis: { visible, ...vis } }),
+      loading && /* @__PURE__ */ jsx8("span", { style: { opacity: 0.5 }, children: "\u2026" }),
       status
     ] }),
-    error && /* @__PURE__ */ jsx7("p", { style: { color: "crimson", fontSize: "0.9em" }, children: error.message }),
-    /* @__PURE__ */ jsx7("div", { ref: pins.boxRef, style: { overflowX: "auto", maxHeight: viewerHeight("70vh"), overflowY: "auto", isolation: "isolate" }, children: /* @__PURE__ */ jsxs5("table", { style: { borderCollapse: "collapse", fontSize: "0.82em", fontFamily: "ui-monospace, monospace" }, children: [
-      /* @__PURE__ */ jsx7("thead", { children: /* @__PURE__ */ jsx7("tr", { style: { position: "sticky", top: 0, zIndex: 2, background: HEAD_BACKGROUND }, children: shown.map((c) => {
+    error && /* @__PURE__ */ jsx8("p", { style: { color: "crimson", fontSize: "0.9em" }, children: error.message }),
+    /* @__PURE__ */ jsx8("div", { ref: pins.boxRef, style: { overflowX: "auto", maxHeight: viewerHeight("70vh"), overflowY: "auto", isolation: "isolate" }, children: /* @__PURE__ */ jsxs5("table", { style: { borderCollapse: "collapse", fontSize: "0.82em", fontFamily: "ui-monospace, monospace" }, children: [
+      /* @__PURE__ */ jsx8("thead", { children: /* @__PURE__ */ jsx8("tr", { style: { position: "sticky", top: 0, zIndex: 2, background: HEAD_BACKGROUND }, children: shown.map((c) => {
         const styles = colStyles.get(c.name);
-        const label = can?.sort ? /* @__PURE__ */ jsx7(Tip, { content: `Sort by ${c.name}`, children: /* @__PURE__ */ jsxs5(
+        const label = can?.sort ? /* @__PURE__ */ jsx8(Tip, { content: `Sort by ${c.name}`, children: /* @__PURE__ */ jsxs5(
           "span",
           {
             onClick: () => sort.toggle(c.name),
@@ -1885,10 +1954,10 @@ function TableBrowser({
             children: [
               c.name,
               " ",
-              /* @__PURE__ */ jsx7("span", { style: { opacity: sort.column === c.name ? 0.9 : 0.3 }, children: sortGlyph(c.name, sort) })
+              /* @__PURE__ */ jsx8("span", { style: { opacity: sort.column === c.name ? 0.9 : 0.3 }, children: sortGlyph(c.name, sort) })
             ]
           }
-        ) }) : /* @__PURE__ */ jsx7("span", { children: c.name });
+        ) }) : /* @__PURE__ */ jsx8("span", { children: c.name });
         return /* @__PURE__ */ jsxs5(
           "th",
           {
@@ -1896,14 +1965,14 @@ function TableBrowser({
             ...styles?.headerClass ? { className: styles.headerClass } : {},
             children: [
               renderHeader ? renderHeader({ column: c, path, defaultNode: label }) : label,
-              /* @__PURE__ */ jsx7(PathNote, { note: pathNotes?.get(c.name), onSort: can?.sort ? () => sort.toggle(c.name) : void 0 }),
-              resizableColumns && /* @__PURE__ */ jsx7(ColumnResizeHandle, { col: c.name, widths: cw })
+              /* @__PURE__ */ jsx8(PathNote, { note: pathNotes?.get(c.name), onSort: can?.sort ? () => sort.toggle(c.name) : void 0 }),
+              resizableColumns && /* @__PURE__ */ jsx8(ColumnResizeHandle, { col: c.name, widths: cw })
             ]
           },
           c.name
         );
       }) }) }),
-      /* @__PURE__ */ jsx7(
+      /* @__PURE__ */ jsx8(
         TableRows,
         {
           rows,
@@ -1918,23 +1987,24 @@ function TableBrowser({
           ...groups ? { groups } : {},
           ...usePersistedState ? { usePersistedState } : {},
           ...renderCell ? { renderCell } : {},
-          defaultNode: (value, c) => digits(value, c) ?? defaultTableCell(value),
+          defaultNode: (value, c) => alignFraction(digits(value, c) ?? defaultTableCell(value), value, fractions.get(c.name)),
           raw: (value, c) => {
             const s = digits(value, c);
             return s !== void 0 && s !== String(value) ? String(value) : void 0;
           },
+          fractionDigits: (c) => fractions.get(c.name),
           rowIndex: (i) => pageStart + i,
           rowKey: (i) => pageStart + i,
           rowStyle: ROW_STYLE,
           ...onCellHover ? { onCellHover } : {},
-          children: result && rows.length === 0 && !loading && !error && /* @__PURE__ */ jsx7("tr", { children: /* @__PURE__ */ jsx7("td", { colSpan: Math.max(1, shown.length), style: { ...TD_STYLE, opacity: 0.6 }, children: filter.trim() ? "no rows match" : "no rows" }) })
+          children: result && rows.length === 0 && !loading && !error && /* @__PURE__ */ jsx8("tr", { children: /* @__PURE__ */ jsx8("td", { colSpan: Math.max(1, shown.length), style: { ...TD_STYLE, opacity: 0.6 }, children: filter.trim() ? "no rows match" : "no rows" }) })
         }
       )
     ] }) }),
     /* @__PURE__ */ jsxs5("p", { style: { display: "flex", alignItems: "center", gap: "0.5em", marginTop: "0.6em" }, children: [
-      /* @__PURE__ */ jsx7("button", { type: "button", style: BTN, disabled: page === 0, onClick: () => setPage(page - 1), children: "\u2039 prev" }),
-      /* @__PURE__ */ jsx7("span", { style: { opacity: 0.7, fontSize: "0.85em" }, children: can?.randomAccess === false ? `rows ${(pageStart + 1).toLocaleString()}\u2013${(pageStart + rows.length).toLocaleString()}` : `page ${(page + 1).toLocaleString()}${lastPage !== null ? ` / ${(lastPage + 1).toLocaleString()}` : ""}` }),
-      /* @__PURE__ */ jsx7(
+      /* @__PURE__ */ jsx8("button", { type: "button", style: BTN, disabled: page === 0, onClick: () => setPage(page - 1), children: "\u2039 prev" }),
+      /* @__PURE__ */ jsx8("span", { style: { opacity: 0.7, fontSize: "0.85em" }, children: can?.randomAccess === false ? `rows ${(pageStart + 1).toLocaleString()}\u2013${(pageStart + rows.length).toLocaleString()}` : `page ${(page + 1).toLocaleString()}${lastPage !== null ? ` / ${(lastPage + 1).toLocaleString()}` : ""}` }),
+      /* @__PURE__ */ jsx8(
         "button",
         {
           type: "button",
@@ -1943,13 +2013,25 @@ function TableBrowser({
           onClick: () => setPage(page + 1),
           children: "next \u203A"
         }
-      )
+      ),
+      !embedded && pageSizes !== false && /* @__PURE__ */ jsx8("span", { style: { fontSize: "0.85em" }, children: /* @__PURE__ */ jsx8(
+        PageSizePicker,
+        {
+          size: pageSize,
+          options: pageSizeOptions(pageSizes, fullPageSize, pageSize),
+          total,
+          onChange: (n) => {
+            setChosenSize(n);
+            setPage(Math.floor(page * pageSize / n));
+          }
+        }
+      ) })
     ] })
   ] });
 }
 
 // src/renderers/sqlite.tsx
-import { jsx as jsx8, jsxs as jsxs6 } from "react/jsx-runtime";
+import { jsx as jsx9, jsxs as jsxs6 } from "react/jsx-runtime";
 function SqliteViewer({
   store,
   path,
@@ -1993,13 +2075,13 @@ function SqliteViewer({
   );
   if (error) {
     return /* @__PURE__ */ jsxs6("div", { style: { color: "crimson", fontSize: "0.9em" }, children: [
-      /* @__PURE__ */ jsx8("strong", { children: "SQLite:" }),
+      /* @__PURE__ */ jsx9("strong", { children: "SQLite:" }),
       " ",
       error.message
     ] });
   }
-  if (!catalog || !objects) return /* @__PURE__ */ jsx8("div", { style: { opacity: 0.6 }, children: "opening database\u2026" });
-  return /* @__PURE__ */ jsx8(
+  if (!catalog || !objects) return /* @__PURE__ */ jsx9("div", { style: { opacity: 0.6 }, children: "opening database\u2026" });
+  return /* @__PURE__ */ jsx9(
     TableBrowser,
     {
       ...browser,
@@ -2008,7 +2090,7 @@ function SqliteViewer({
       path,
       ...usePersistedState ? { usePersistedState } : {},
       ...showStats && db ? {
-        status: /* @__PURE__ */ jsx8(Tip, { content: "ranged reads / cache hits", children: /* @__PURE__ */ jsxs6("span", { style: { opacity: 0.5, fontSize: "0.9em" }, children: [
+        status: /* @__PURE__ */ jsx9(Tip, { content: "ranged reads / cache hits", children: /* @__PURE__ */ jsxs6("span", { style: { opacity: 0.5, fontSize: "0.9em" }, children: [
           db.stats.reads,
           " reads \xB7 ",
           db.stats.hits,

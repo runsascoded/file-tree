@@ -1,7 +1,7 @@
 import { Compressors } from 'hyparquet';
 import { Store } from './index.cjs';
 import './renderers/parquetCompressors.cjs';
-import { a as TableColumn } from './table-9WbUBrhx.cjs';
+import { a as TableColumn } from './columnResize-DQAfvZyj.cjs';
 
 /** Temporal inference + formatting for tabular cells.
  *

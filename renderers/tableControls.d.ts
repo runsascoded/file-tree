@@ -1,7 +1,7 @@
 import * as react_jsx_runtime from 'react/jsx-runtime';
 import { CSSProperties } from 'react';
 import { P as PersistedState } from '../persistedState-CB_wfbcb.js';
-import { a as TableColumn } from '../table-CgDDGtDG.js';
+import { a as TableColumn } from '../columnResize-Djqgt2Js.js';
 
 declare const BTN: CSSProperties;
 interface ColumnVisibility {
@@ -80,5 +80,24 @@ declare function useStableCallback<A extends unknown[]>(fn: ((...args: A) => voi
 declare function usePageNotify<T>(onPage: ((ctx: T) => void) | undefined, ctxRef: {
     current: T;
 }, deps: readonly unknown[]): void;
+/** The most rows per page a URL can ask for: past it a page is more
+ *  `<tr>`s than a browser lays out comfortably. */
+declare const MAX_PAGE_SIZE = 10000;
+/** Rows per page, persisted as `rows` (`def` is the default, so it stays
+ *  out of the URL). A value that isn't a whole number from 1 to
+ *  {@link MAX_PAGE_SIZE} reads as `def`. */
+declare function usePageSize(usePersistedState: PersistedState | undefined, def: number): [number, (n: number) => void];
+/** The choices a pager offers: `sizes`, plus the default and the current
+ *  size (a URL may name one that isn't listed), ascending. */
+declare function pageSizeOptions(sizes: readonly number[], def: number, size: number): number[];
+/** Rows-per-page picker for a pager line. Hidden when no choice would
+ *  change what's shown: every option already fits all `total` rows. */
+declare function PageSizePicker({ size, options, total, onChange }: {
+    size: number;
+    options: readonly number[];
+    /** Rows there are to page through; `null` if unknown. */
+    total: number | null;
+    onChange: (n: number) => void;
+}): react_jsx_runtime.JSX.Element | null;
 
-export { BTN, ColumnPicker, type ColumnVisibility, FilterInput, filterRows, useColumnVisibility, useFilter, usePageNotify, useStableCallback };
+export { BTN, ColumnPicker, type ColumnVisibility, FilterInput, MAX_PAGE_SIZE, PageSizePicker, filterRows, pageSizeOptions, useColumnVisibility, useFilter, usePageNotify, usePageSize, useStableCallback };

@@ -1,5 +1,7 @@
 // src/url-state/index.ts
-import { useUrlAlias, useUrlState, defStringParam, intParam } from "use-prms";
+import { useEffect } from "react";
+import { describeParams, useUrlAlias, useUrlState, defStringParam, intParam } from "use-prms";
+var OWNER = "file-tree";
 var FILE_TREE_PARAMS = {
   view: {
     label: "View",
@@ -11,6 +13,7 @@ var FILE_TREE_PARAMS = {
   hide: { label: "Hidden columns", description: "Comma-separated column names" },
   sort: { label: "Sort", description: "Column to sort by; a leading `-` sorts descending" },
   page: { label: "Page", description: "Page of a table, or of a PDF" },
+  rows: { label: "Rows per page", description: "Rows on each page of a table" },
   table: { label: "Table", description: "Which SQLite table or view" },
   fold: { label: "Folded groups", description: "Collapsed row groups" },
   depth: { label: "JSON depth", description: "Levels of a JSON tree shown expanded" },
@@ -60,12 +63,28 @@ function makeUrlPersistedState({ keys = {}, codes = {}, codecs = {}, aliases = f
     }
     return out;
   };
+  const catalogue = Object.fromEntries(KEYS.map((k) => [urlKey(k), describeKey(k, codecOf(k))]));
+  let holders = 0;
+  let undeclare;
+  const declare = () => {
+    if (holders++ === 0) undeclare = describeParams(catalogue, { owner: OWNER });
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      if (--holders === 0) {
+        undeclare?.();
+        undeclare = void 0;
+      }
+    };
+  };
   const hook = (key, defaultValue) => {
     const ft = isFileTreeKey(key) ? key : void 0;
     const url = ft && keys[ft] || key;
     const codec = ft ? codecOf(ft) : void 0;
     const describe = ft ? describeKey(ft, codec) : void 0;
-    const opts = describe ? { describe } : {};
+    const opts = describe ? { describe, owner: OWNER } : {};
+    useEffect(() => ft ? declare() : void 0, [ft]);
     if (ft && aliases && url !== key) {
       const dec2 = decoder(defaultValue, codec);
       const canonical = {
@@ -91,7 +110,7 @@ function makeUrlPersistedState({ keys = {}, codes = {}, codecs = {}, aliases = f
     };
     return useUrlState(url, param, opts);
   };
-  return Object.assign(hook, { urlKey, params });
+  return Object.assign(hook, { urlKey, params, declare });
 }
 function encoder(def, codec) {
   return typeof def === "number" ? (v) => String(v) : (v) => codec ? codec.encode(v) : v;
@@ -108,6 +127,7 @@ function decoder(def, codec) {
 var useUrlPersistedState = makeUrlPersistedState();
 export {
   FILE_TREE_PARAMS,
+  OWNER,
   makeUrlPersistedState,
   useUrlPersistedState
 };

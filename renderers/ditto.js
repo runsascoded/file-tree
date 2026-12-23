@@ -1,3 +1,6 @@
+// src/renderers/fraction.tsx
+import { jsx } from "react/jsx-runtime";
+
 // src/renderers/table.ts
 function cellTitle(value) {
   switch (typeof value) {
@@ -67,10 +70,10 @@ function sharedPathPrefix(a, b) {
 }
 
 // src/renderers/ditto.tsx
-import { Fragment, jsx, jsxs } from "react/jsx-runtime";
+import { Fragment, jsx as jsx2, jsxs } from "react/jsx-runtime";
 function dittoMark(value) {
   const title = cellTitle(value);
-  return /* @__PURE__ */ jsx("span", { "aria-label": "ditto", ...title != null ? { title } : {}, style: { opacity: 0.3, display: "block", textAlign: "center" }, children: "\u3003" });
+  return /* @__PURE__ */ jsx2("span", { "aria-label": "ditto", ...title != null ? { title } : {}, style: { opacity: 0.3, display: "block", textAlign: "center" }, children: "\u3003" });
 }
 var RULE = "1px solid currentColor";
 function runLine(value, end, head = "tick") {
@@ -84,9 +87,9 @@ function runLine(value, end, head = "tick") {
       style: { display: "block", position: "relative" },
       children: [
         "\xA0",
-        /* @__PURE__ */ jsx("span", { style: { position: "absolute", left: "0.3em", opacity: 0.35, ...rule } }),
+        /* @__PURE__ */ jsx2("span", { style: { position: "absolute", left: "0.3em", opacity: 0.35, ...rule } }),
         end && head === "arrow" && // A CSS triangle centered on the rule, picking up where it ends.
-        /* @__PURE__ */ jsx("span", { style: {
+        /* @__PURE__ */ jsx2("span", { style: {
           position: "absolute",
           left: "0.5px",
           top: "0.4lh",
@@ -123,7 +126,7 @@ var DIM = 0.4;
 function dimmedPath(path, shared) {
   if (shared <= 0) return path;
   return /* @__PURE__ */ jsxs(Fragment, { children: [
-    /* @__PURE__ */ jsx("span", { style: { opacity: DIM }, children: path.slice(0, shared) }),
+    /* @__PURE__ */ jsx2("span", { style: { opacity: DIM }, children: path.slice(0, shared) }),
     path.slice(shared)
   ] });
 }
@@ -132,15 +135,15 @@ function dimPathNode(path, above) {
 }
 function treeChildNode(parent, tail, last) {
   return /* @__PURE__ */ jsxs(Fragment, { children: [
-    /* @__PURE__ */ jsx("span", { "aria-hidden": true, style: { opacity: DIM, whiteSpace: "pre" }, children: last ? "\u2514 " : "\u251C " }),
-    /* @__PURE__ */ jsx("span", { style: { fontSize: 0 }, children: parent }),
+    /* @__PURE__ */ jsx2("span", { "aria-hidden": true, style: { opacity: DIM, whiteSpace: "pre" }, children: last ? "\u2514 " : "\u251C " }),
+    /* @__PURE__ */ jsx2("span", { style: { fontSize: 0 }, children: parent }),
     tail
   ] });
 }
 var RULE_X = "0.9em";
 var pct = (x, span) => `${x / span * 100}%`;
 function arrowhead(top, key) {
-  return /* @__PURE__ */ jsx(
+  return /* @__PURE__ */ jsx2(
     "span",
     {
       style: {
@@ -164,7 +167,7 @@ function runRenderer(mode, opts = {}) {
     if (mode === "mark") {
       for (const o of offsets.slice(1)) {
         deco.push(
-          /* @__PURE__ */ jsx("span", { "aria-label": "ditto", style: {
+          /* @__PURE__ */ jsx2("span", { "aria-label": "ditto", style: {
             position: "absolute",
             left: 0,
             right: 0,
@@ -181,7 +184,7 @@ function runRenderer(mode, opts = {}) {
       const top = pct(offsets[0] + 1, span);
       const bottom = pct(span - last - 0.5, span);
       deco.push(
-        /* @__PURE__ */ jsx("span", { "aria-label": mode === "line" ? "run line" : "run arrow", style: {
+        /* @__PURE__ */ jsx2("span", { "aria-label": mode === "line" ? "run line" : "run arrow", style: {
           position: "absolute",
           left: RULE_X,
           top,
@@ -199,8 +202,8 @@ function runRenderer(mode, opts = {}) {
       }
     }
     return /* @__PURE__ */ jsxs(Fragment, { children: [
-      /* @__PURE__ */ jsx("span", { "aria-hidden": true, style: { position: "absolute", inset: 0, pointerEvents: "none" }, children: deco }),
-      /* @__PURE__ */ jsx("div", { style: {
+      /* @__PURE__ */ jsx2("span", { "aria-hidden": true, style: { position: "absolute", inset: 0, pointerEvents: "none" }, children: deco }),
+      /* @__PURE__ */ jsx2("div", { style: {
         position: float ? "sticky" : "relative",
         ...float ? { top: stickyTop } : {},
         background: "var(--ft-run-bg, Canvas)",

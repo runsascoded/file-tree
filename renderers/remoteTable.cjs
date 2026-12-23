@@ -109,7 +109,39 @@ function Tip({ content, children }) {
   return Tooltip ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Tooltip, { content, children }) : (0, import_react2.cloneElement)(children, { title: content });
 }
 
+// src/renderers/fraction.tsx
+var import_jsx_runtime2 = require("react/jsx-runtime");
+var MAX_ALIGNED_FRACTION = 6;
+function fractionDigitsOf(v) {
+  if (typeof v === "bigint") return 0;
+  const s = typeof v === "number" ? String(v) : typeof v === "string" ? v.trim() : void 0;
+  if (s === void 0) return void 0;
+  const m = /^[-+]?\d+(?:\.(\d+))?$/.exec(s);
+  return m ? m[1]?.length ?? 0 : void 0;
+}
+function columnFractionDigits(values) {
+  let max;
+  for (const v of values) {
+    if (v === null || v === void 0 || v === "") continue;
+    if (typeof v === "number" && !Number.isFinite(v)) continue;
+    const d = fractionDigitsOf(v);
+    if (d === void 0) return void 0;
+    if (max === void 0 || d > max) max = d;
+  }
+  return max !== void 0 && max <= MAX_ALIGNED_FRACTION ? max : void 0;
+}
+function padFraction(node, have, want) {
+  const gap = want - have + (have === 0 && want > 0 ? 1 : 0);
+  return gap > 0 ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { style: { paddingRight: `${gap}ch` }, children: node }) : node;
+}
+function alignFraction(node, v, want) {
+  if (!want) return node;
+  const have = fractionDigitsOf(v);
+  return have === void 0 ? node : padFraction(node, have, want);
+}
+
 // src/renderers/table.ts
+var PAGE_SIZES = [25, 50, 100, 250, 1e3];
 function tableCellCtx(ctx) {
   return Object.defineProperty(ctx, "prevRow", { get: () => ctx.at(-1), enumerable: true });
 }
@@ -213,20 +245,20 @@ var import_react_dom = require("react-dom");
 var import_react5 = require("react");
 
 // src/renderers/elideNode.tsx
-var import_jsx_runtime2 = require("react/jsx-runtime");
+var import_jsx_runtime3 = require("react/jsx-runtime");
 function splitMiddle(text, tail = MIDDLE_TAIL) {
   if (text === void 0 || text.length <= tail + 1) return null;
   return [text.slice(0, text.length - tail), text.slice(text.length - tail)];
 }
 function ellipsisWrap(mode, node, text, tail = MIDDLE_TAIL) {
-  if (mode === "start") return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("bdi", { children: node });
+  if (mode === "start") return /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("bdi", { children: node });
   if (mode === "middle") {
     const split = splitMiddle(text, tail);
     if (split) {
       const [head, end] = split;
-      return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { style: { display: "flex", minWidth: 0, maxWidth: "100%" }, children: [
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { style: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }, children: head }),
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { style: { whiteSpace: "nowrap", flexShrink: 0 }, children: end })
+      return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { style: { display: "flex", minWidth: 0, maxWidth: "100%" }, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { style: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }, children: head }),
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { style: { whiteSpace: "nowrap", flexShrink: 0 }, children: end })
       ] });
     }
   }
@@ -459,13 +491,13 @@ function tableLayout(rows, columns, opts) {
 }
 
 // src/renderers/ditto.tsx
-var import_jsx_runtime3 = require("react/jsx-runtime");
+var import_jsx_runtime4 = require("react/jsx-runtime");
 var RULE = "1px solid currentColor";
 var DIM = 0.4;
 function dimmedPath(path, shared) {
   if (shared <= 0) return path;
-  return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(import_jsx_runtime3.Fragment, { children: [
-    /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { style: { opacity: DIM }, children: path.slice(0, shared) }),
+  return /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(import_jsx_runtime4.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { style: { opacity: DIM }, children: path.slice(0, shared) }),
     path.slice(shared)
   ] });
 }
@@ -473,16 +505,16 @@ function dimPathNode(path, above) {
   return dimmedPath(path, typeof above === "string" ? sharedPathPrefix(path, above) : 0);
 }
 function treeChildNode(parent, tail, last) {
-  return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(import_jsx_runtime3.Fragment, { children: [
-    /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { "aria-hidden": true, style: { opacity: DIM, whiteSpace: "pre" }, children: last ? "\u2514 " : "\u251C " }),
-    /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { style: { fontSize: 0 }, children: parent }),
+  return /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(import_jsx_runtime4.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { "aria-hidden": true, style: { opacity: DIM, whiteSpace: "pre" }, children: last ? "\u2514 " : "\u251C " }),
+    /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { style: { fontSize: 0 }, children: parent }),
     tail
   ] });
 }
 var RULE_X = "0.9em";
 var pct = (x, span) => `${x / span * 100}%`;
 function arrowhead(top, key) {
-  return /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
     "span",
     {
       style: {
@@ -506,7 +538,7 @@ function runRenderer(mode, opts = {}) {
     if (mode === "mark") {
       for (const o of offsets.slice(1)) {
         deco.push(
-          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { "aria-label": "ditto", style: {
+          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { "aria-label": "ditto", style: {
             position: "absolute",
             left: 0,
             right: 0,
@@ -523,7 +555,7 @@ function runRenderer(mode, opts = {}) {
       const top = pct(offsets[0] + 1, span);
       const bottom = pct(span - last - 0.5, span);
       deco.push(
-        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { "aria-label": mode === "line" ? "run line" : "run arrow", style: {
+        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { "aria-label": mode === "line" ? "run line" : "run arrow", style: {
           position: "absolute",
           left: RULE_X,
           top,
@@ -540,9 +572,9 @@ function runRenderer(mode, opts = {}) {
         deco.push(arrowhead(`calc(${pct(last + 0.5, span)} - 0.2em)`, "end"));
       }
     }
-    return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(import_jsx_runtime3.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { "aria-hidden": true, style: { position: "absolute", inset: 0, pointerEvents: "none" }, children: deco }),
-      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { style: {
+    return /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(import_jsx_runtime4.Fragment, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { "aria-hidden": true, style: { position: "absolute", inset: 0, pointerEvents: "none" }, children: deco }),
+      /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { style: {
         position: float ? "sticky" : "relative",
         ...float ? { top: stickyTop } : {},
         background: "var(--ft-run-bg, Canvas)",
@@ -556,7 +588,7 @@ function runRenderer(mode, opts = {}) {
 
 // src/renderers/tableControls.tsx
 var import_react4 = require("react");
-var import_jsx_runtime4 = require("react/jsx-runtime");
+var import_jsx_runtime5 = require("react/jsx-runtime");
 var BTN = {
   font: "inherit",
   fontSize: "0.85em",
@@ -596,14 +628,14 @@ function ColumnPicker({ columns, vis }) {
     // `csv.tsx`. A z-index here can't do it alone: this span is a flex
     // item of that line, so it paints in the line's place in the root
     // stacking order, which is before the table.
-    /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("span", { style: { position: "relative", display: "inline-block" }, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Tip, { content: "Show or hide columns", children: /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("button", { type: "button", onClick: () => setOpen((o) => !o), style: BTN, "aria-expanded": open, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("span", { style: { position: "relative", display: "inline-block" }, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Tip, { content: "Show or hide columns", children: /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("button", { type: "button", onClick: () => setOpen((o) => !o), style: BTN, "aria-expanded": open, children: [
         "columns ",
         visible.length,
         "/",
         columns.length
       ] }) }),
-      open && /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(
+      open && /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(
         "span",
         {
           role: "group",
@@ -623,8 +655,8 @@ function ColumnPicker({ columns, vis }) {
             display: "block"
           },
           children: [
-            columns.map((c) => /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("label", { style: { display: "block", cursor: "pointer", fontSize: "0.9em" }, children: [
-              /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+            columns.map((c) => /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("label", { style: { display: "block", cursor: "pointer", fontSize: "0.9em" }, children: [
+              /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
                 "input",
                 {
                   type: "checkbox",
@@ -635,7 +667,7 @@ function ColumnPicker({ columns, vis }) {
               " ",
               c.name
             ] }, c.name)),
-            hidden.size > 0 && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("button", { type: "button", onClick: showAll, style: { ...BTN, marginTop: "0.4em" }, children: "show all" })
+            hidden.size > 0 && /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("button", { type: "button", onClick: showAll, style: { ...BTN, marginTop: "0.4em" }, children: "show all" })
           ]
         }
       )
@@ -647,8 +679,8 @@ function useFilter(usePersistedState) {
   return use("q", "");
 }
 function FilterInput({ value, onChange, count, placeholder = "filter" }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("span", { style: { display: "inline-flex", alignItems: "center", gap: "0.4em" }, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("span", { style: { display: "inline-flex", alignItems: "center", gap: "0.4em" }, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
       "input",
       {
         type: "search",
@@ -668,7 +700,7 @@ function FilterInput({ value, onChange, count, placeholder = "filter" }) {
         }
       }
     ),
-    value.trim() !== "" && count && /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("span", { style: { opacity: 0.7 }, children: [
+    value.trim() !== "" && count && /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("span", { style: { opacity: 0.7 }, children: [
       count.shown.toLocaleString(),
       " / ",
       count.total.toLocaleString()
@@ -686,9 +718,34 @@ function usePageNotify(onPage, ctxRef, deps) {
     notify(ctxRef.current);
   }, deps);
 }
+var MAX_PAGE_SIZE = 1e4;
+function usePageSize(usePersistedState, def) {
+  const use = usePersistedState ?? defaultUseState;
+  const [n, setN] = use("rows", def);
+  return [Number.isInteger(n) && n >= 1 && n <= MAX_PAGE_SIZE ? n : def, setN];
+}
+function pageSizeOptions(sizes, def, size) {
+  return [.../* @__PURE__ */ new Set([...sizes, def, size])].sort((a, b) => a - b);
+}
+function PageSizePicker({ size, options, total, onChange }) {
+  if (total !== null && total <= options[0]) return null;
+  return /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("span", { style: { display: "inline-flex", alignItems: "center", gap: "0.3em", opacity: 0.8 }, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
+      "select",
+      {
+        "aria-label": "Rows per page",
+        value: size,
+        onChange: (e) => onChange(Number(e.target.value)),
+        style: { ...BTN, fontSize: "inherit", padding: "0 0.2em" },
+        children: options.map((n) => /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("option", { value: n, children: n.toLocaleString() }, n))
+      }
+    ),
+    "per page"
+  ] });
+}
 
 // src/renderers/tableBody.tsx
-var import_jsx_runtime5 = require("react/jsx-runtime");
+var import_jsx_runtime6 = require("react/jsx-runtime");
 function useHeadHeight(tbody, on) {
   const [h, setH] = (0, import_react5.useState)(0);
   (0, import_react5.useLayoutEffect)(() => {
@@ -737,6 +794,7 @@ function TableRows({
   renderCell,
   defaultNode,
   raw,
+  fractionDigits,
   rowIndex,
   rowKey = (i) => i,
   rowStyle,
@@ -888,13 +946,13 @@ function TableRows({
   }));
   const cellBase = (c) => bases.get(c.name);
   const indentStyle = (c, depth) => depth ? { paddingLeft: `calc(${cellBase(c).paddingLeft ?? "0.6em"} + ${depth * INDENT_EM}em)` } : {};
-  const groupLabel = (g, collapsed, size, onToggle) => /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(import_jsx_runtime5.Fragment, { children: [
-    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("button", { type: "button", "aria-expanded": !collapsed, "aria-label": collapsed ? "expand" : "collapse", onClick: onToggle ?? (() => toggleFold(g.key)), style: FOLD_BTN, children: collapsed ? "\u25B8" : "\u25BE" }),
-    typeof g.label === "string" && g.prefix ? /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(import_jsx_runtime5.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { style: { fontSize: 0 }, children: g.prefix.slice(0, g.prefix.length - g.label.length) }),
+  const groupLabel = (g, collapsed, size, onToggle) => /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(import_jsx_runtime6.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("button", { type: "button", "aria-expanded": !collapsed, "aria-label": collapsed ? "expand" : "collapse", onClick: onToggle ?? (() => toggleFold(g.key)), style: FOLD_BTN, children: collapsed ? "\u25B8" : "\u25BE" }),
+    typeof g.label === "string" && g.prefix ? /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(import_jsx_runtime6.Fragment, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { style: { fontSize: 0 }, children: g.prefix.slice(0, g.prefix.length - g.label.length) }),
       g.label
     ] }) : g.label,
-    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { style: { opacity: 0.45 }, children: ` \xB7 ${size.toLocaleString()}${collapsed ? ` row${size === 1 ? "" : "s"}` : ""}` })
+    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { style: { opacity: 0.45 }, children: ` \xB7 ${size.toLocaleString()}${collapsed ? ` row${size === 1 ? "" : "s"}` : ""}` })
   ] });
   const dataCell = (it, c) => {
     const { i, depth, group } = it;
@@ -917,6 +975,7 @@ function TableRows({
         start = dimPathNode(value, above === void 0 ? void 0 : rows[above][c.name]);
       }
     }
+    const fd = fractionDigits?.(c);
     const ctx = tableCellCtx({
       value,
       column: c,
@@ -925,7 +984,8 @@ function TableRows({
       rowIndex: rowIndex(i),
       path,
       defaultNode: start,
-      ...run ? { run } : {}
+      ...run ? { run } : {},
+      ...fd !== void 0 ? { fractionDigits: fd } : {}
     });
     const stated = it.ancestors.some((g) => g.uniform && g.column === c.name);
     const rendered = stated ? null : renderCell ? renderCell(ctx) : start;
@@ -968,7 +1028,7 @@ function TableRows({
       path
     });
     const slot = `calc(100% / ${span})`;
-    return /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(
+    return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(
       "td",
       {
         rowSpan: span,
@@ -977,13 +1037,13 @@ function TableRows({
         style: { position: "relative", ...style, overflow: "visible", verticalAlign: "top" },
         ...props,
         children: [
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { "aria-hidden": true, style: {
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { "aria-hidden": true, style: {
             position: "absolute",
             inset: 0,
             overflow: "hidden",
             pointerEvents: "none",
             backgroundImage: `repeating-linear-gradient(to bottom, transparent 0, transparent calc(${slot} - 1px), ${ROW_LINE} calc(${slot} - 1px), ${ROW_LINE} ${slot})`
-          }, children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { style: {
+          }, children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { style: {
             position: "absolute",
             left: 0,
             right: 0,
@@ -1006,19 +1066,19 @@ function TableRows({
       const st = colStyles.get(c.name);
       if (it.kind === "group") {
         const { group: g, depth, collapsed, size } = it;
-        if (c.name !== g.column) return /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("td", { style: cellBase(c), className: st?.cellClass }, c.name);
+        if (c.name !== g.column) return /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("td", { style: cellBase(c), className: st?.cellClass }, c.name);
         return (
           // `ltr`: a header is toggle + label, not a value to clip from the start.
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("td", { style: { ...cellBase(c), direction: "ltr", ...indentStyle(c, depth) }, className: st?.cellClass, ...g.title ? { title: g.title } : {}, children: groupLabel(g, collapsed, size) }, c.name)
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("td", { style: { ...cellBase(c), direction: "ltr", ...indentStyle(c, depth) }, className: st?.cellClass, ...g.title ? { title: g.title } : {}, children: groupLabel(g, collapsed, size) }, c.name)
         );
       }
       const { node, props, style } = dataCell(it, c);
-      return /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("td", { style, className: st?.cellClass, ...props, children: node }, c.name);
+      return /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("td", { style, className: st?.cellClass, ...props, children: node }, c.name);
     });
-    return it.kind === "group" ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("tr", { "data-d": d, "data-group": it.group.key, "data-depth": it.depth, style: rowStyle, children: cells }, `group:${it.group.key}`) : /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("tr", { "data-d": d, style: rowStyle, children: cells }, rowKey(it.i));
+    return it.kind === "group" ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("tr", { "data-d": d, "data-group": it.group.key, "data-depth": it.depth, style: rowStyle, children: cells }, `group:${it.group.key}`) : /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("tr", { "data-d": d, style: rowStyle, children: cells }, rowKey(it.i));
   });
   const crumbBar = crumbHost && crumbs.length > 0 && (0, import_react_dom.createPortal)(
-    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { "data-crumbs": "", style: {
+    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { "data-crumbs": "", style: {
       position: "absolute",
       top: "100%",
       left: 0,
@@ -1028,7 +1088,7 @@ function TableRows({
       textAlign: "left",
       background: "var(--ft-run-bg, Canvas)",
       boxShadow: "0 3px 6px -3px rgba(0,0,0,0.5)"
-    }, children: crumbs.map((g, k) => /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Tip, { content: g.title ?? (typeof g.label === "string" ? g.label : void 0), children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
+    }, children: crumbs.map((g, k) => /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Tip, { content: g.title ?? (typeof g.label === "string" ? g.label : void 0), children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
       "div",
       {
         onClick: () => scrollToGroup(g),
@@ -1045,7 +1105,7 @@ function TableRows({
     ) }, g.key)) }),
     crumbHost
   );
-  return /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("tbody", { ref: tbody, "data-ft": id, onMouseMove, onMouseLeave: () => setHover(null), children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("tbody", { ref: tbody, "data-ft": id, onMouseMove, onMouseLeave: () => setHover(null), children: [
     trs,
     children,
     crumbBar
@@ -1065,10 +1125,10 @@ function PathNote({ note, onSort }) {
     color: "inherit",
     font: "inherit"
   };
-  return /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Tip, { content: note, children: onSort ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("button", { type: "button", onClick: (e) => {
+  return /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Tip, { content: note, children: onSort ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("button", { type: "button", onClick: (e) => {
     e.stopPropagation();
     onSort();
-  }, style: { ...style, cursor: "pointer" }, children: "sort for tree" }) : /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { style, children: "tree needs sort" }) });
+  }, style: { ...style, cursor: "pointer" }, children: "sort for tree" }) : /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { style, children: "tree needs sort" }) });
 }
 
 // src/renderers/columnPin.ts
@@ -1158,7 +1218,7 @@ function useColumnPins({ columns, pin, ruleAfter, headBackground = HEAD_BACKGROU
 
 // src/renderers/columnResize.tsx
 var import_react7 = require("react");
-var import_jsx_runtime6 = require("react/jsx-runtime");
+var import_jsx_runtime7 = require("react/jsx-runtime");
 var MIN_WIDTH = 40;
 var FIT_SLACK = 2;
 var DRAG_THRESHOLD = 3;
@@ -1295,7 +1355,7 @@ function useColumnWidths({ on, scope, columns, path, usePersistedState }) {
 }
 function ColumnResizeHandle({ col, widths }) {
   const [hot, setHot] = (0, import_react7.useState)(false);
-  return /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
     "span",
     {
       role: "separator",
@@ -1317,7 +1377,7 @@ function ColumnResizeHandle({ col, widths }) {
         userSelect: "none",
         borderRight: `2px solid ${hot ? "rgba(127,127,127,0.7)" : "transparent"}`
       },
-      children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Tip, { content: "Drag to resize \xB7 double-click to fit", children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { style: { position: "absolute", inset: 0 } }) })
+      children: /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Tip, { content: "Drag to resize \xB7 double-click to fit", children: /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("span", { style: { position: "absolute", inset: 0 } }) })
     }
   );
 }
@@ -1352,16 +1412,16 @@ function groupDigits(v) {
 var viewerHeight = (otherwise) => `var(--ft-viewer-height, ${otherwise})`;
 
 // src/renderers/tableBrowser.tsx
-var import_jsx_runtime7 = require("react/jsx-runtime");
+var import_jsx_runtime8 = require("react/jsx-runtime");
 var DEFAULT_PAGE_SIZE = 100;
 var NUMERIC_KINDS = /* @__PURE__ */ new Set(["number"]);
 var plural = (n, noun) => `${n.toLocaleString()} ${noun}${n === 1 ? "" : "s"}`;
 function defaultTableCell(value) {
   if (value === null || value === void 0) {
-    return /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("span", { style: { opacity: 0.4 }, children: "null" });
+    return /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { style: { opacity: 0.4 }, children: "null" });
   }
   if (value instanceof Uint8Array) {
-    return /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("span", { style: { opacity: 0.6 }, children: `<${value.byteLength} bytes>` });
+    return /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { style: { opacity: 0.6 }, children: `<${value.byteLength} bytes>` });
   }
   return String(value);
 }
@@ -1371,6 +1431,7 @@ function TableBrowser({
   path,
   usePersistedState,
   pageSize: fullPageSize = DEFAULT_PAGE_SIZE,
+  pageSizes = PAGE_SIZES,
   embedded,
   status,
   renderCell,
@@ -1390,7 +1451,8 @@ function TableBrowser({
   groupDigits: groupDigits2 = true
 }) {
   const use = usePersistedState ?? defaultUseState;
-  const pageSize = embedded ? Math.min(PREVIEW_ROWS, fullPageSize) : fullPageSize;
+  const [chosenSize, setChosenSize] = usePageSize(usePersistedState, fullPageSize);
+  const pageSize = embedded ? Math.min(PREVIEW_ROWS, fullPageSize) : pageSizes === false ? fullPageSize : chosenSize;
   const [table, setTable] = use("table", "");
   const [pageNum, setPageNum] = use("page", 1);
   const page = Math.max(0, pageNum - 1);
@@ -1466,6 +1528,13 @@ function TableBrowser({
     [result, groupDigits2]
   );
   const digits = (value, c) => grouped.has(c.name) && (typeof value === "number" || typeof value === "bigint") ? groupDigits(value) : void 0;
+  const fractions = (0, import_react8.useMemo)(
+    () => new Map(!result ? [] : result.columns.filter((c) => NUMERIC_KINDS.has(c.kind)).flatMap((c) => {
+      const d = columnFractionDigits(result.rows.map((r) => r[c.name]));
+      return d === void 0 ? [] : [[c.name, d]];
+    })),
+    [result]
+  );
   const pageCtxRef = (0, import_react8.useRef)({ rows: [], columns: [], path, pageStart: 0, totalRows: null });
   pageCtxRef.current = {
     rows,
@@ -1475,12 +1544,12 @@ function TableBrowser({
     totalRows: total
   };
   usePageNotify(onPage, pageCtxRef, [rows, visible, path, pageStart, total]);
-  if (!objects.length) return /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("div", { style: { opacity: 0.6 }, children: "no tables or views in this file" });
+  if (!objects.length) return /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("div", { style: { opacity: 0.6 }, children: "no tables or views in this file" });
   const lastPage = total === null ? null : Math.max(0, Math.ceil(total / pageSize) - 1);
   const shown = columns.filter((c) => visible.includes(c.name));
   const pathNotes = paths ? pathModes(rows, shown, paths).notes : void 0;
-  return /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("div", { children: [
-    /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("p", { style: {
+  return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("p", { style: {
       fontSize: "0.95em",
       display: "flex",
       alignItems: "center",
@@ -1489,24 +1558,24 @@ function TableBrowser({
       position: "relative",
       zIndex: 2
     }, children: [
-      objects.length > 1 && /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
+      objects.length > 1 && /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
         "select",
         {
           value: active?.name ?? "",
           onChange: (e) => setTable(e.target.value),
           "aria-label": "Table",
           style: { ...BTN, cursor: "pointer" },
-          children: objects.map((o) => /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("option", { value: o.name, children: [
+          children: objects.map((o) => /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("option", { value: o.name, children: [
             o.name,
             o.type === "view" ? " (view)" : ""
           ] }, o.name))
         }
       ),
-      result && /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("span", { style: { opacity: 0.7 }, children: [
+      result && /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("span", { style: { opacity: 0.7 }, children: [
         plural(total ?? rows.length, "row"),
         total !== null && total > 0 && ` \xB7 ${(pageStart + 1).toLocaleString()}\u2013${(pageStart + rows.length).toLocaleString()}`
       ] }),
-      can?.filter && /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
+      can?.filter && /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
         FilterInput,
         {
           value: filter,
@@ -1515,15 +1584,15 @@ function TableBrowser({
           ...total !== null && unfilteredTotal !== void 0 ? { count: { shown: total, total: unfilteredTotal } } : {}
         }
       ),
-      columnPicker && columns.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(ColumnPicker, { columns, vis: { visible, ...vis } }),
-      loading && /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("span", { style: { opacity: 0.5 }, children: "\u2026" }),
+      columnPicker && columns.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(ColumnPicker, { columns, vis: { visible, ...vis } }),
+      loading && /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { style: { opacity: 0.5 }, children: "\u2026" }),
       status
     ] }),
-    error && /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("p", { style: { color: "crimson", fontSize: "0.9em" }, children: error.message }),
-    /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("div", { ref: pins.boxRef, style: { overflowX: "auto", maxHeight: viewerHeight("70vh"), overflowY: "auto", isolation: "isolate" }, children: /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("table", { style: { borderCollapse: "collapse", fontSize: "0.82em", fontFamily: "ui-monospace, monospace" }, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("thead", { children: /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("tr", { style: { position: "sticky", top: 0, zIndex: 2, background: HEAD_BACKGROUND }, children: shown.map((c) => {
+    error && /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("p", { style: { color: "crimson", fontSize: "0.9em" }, children: error.message }),
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("div", { ref: pins.boxRef, style: { overflowX: "auto", maxHeight: viewerHeight("70vh"), overflowY: "auto", isolation: "isolate" }, children: /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("table", { style: { borderCollapse: "collapse", fontSize: "0.82em", fontFamily: "ui-monospace, monospace" }, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("thead", { children: /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("tr", { style: { position: "sticky", top: 0, zIndex: 2, background: HEAD_BACKGROUND }, children: shown.map((c) => {
         const styles = colStyles.get(c.name);
-        const label = can?.sort ? /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Tip, { content: `Sort by ${c.name}`, children: /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(
+        const label = can?.sort ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Tip, { content: `Sort by ${c.name}`, children: /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(
           "span",
           {
             onClick: () => sort.toggle(c.name),
@@ -1531,25 +1600,25 @@ function TableBrowser({
             children: [
               c.name,
               " ",
-              /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("span", { style: { opacity: sort.column === c.name ? 0.9 : 0.3 }, children: sortGlyph(c.name, sort) })
+              /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { style: { opacity: sort.column === c.name ? 0.9 : 0.3 }, children: sortGlyph(c.name, sort) })
             ]
           }
-        ) }) : /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("span", { children: c.name });
-        return /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(
+        ) }) : /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { children: c.name });
+        return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(
           "th",
           {
             style: pins.style(c.name, "head", { ...styles?.header ?? TH_STYLE, ...resizableColumns ? { position: "relative" } : {}, ...cw.styleFor(c.name) }),
             ...styles?.headerClass ? { className: styles.headerClass } : {},
             children: [
               renderHeader ? renderHeader({ column: c, path, defaultNode: label }) : label,
-              /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(PathNote, { note: pathNotes?.get(c.name), onSort: can?.sort ? () => sort.toggle(c.name) : void 0 }),
-              resizableColumns && /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(ColumnResizeHandle, { col: c.name, widths: cw })
+              /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(PathNote, { note: pathNotes?.get(c.name), onSort: can?.sort ? () => sort.toggle(c.name) : void 0 }),
+              resizableColumns && /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(ColumnResizeHandle, { col: c.name, widths: cw })
             ]
           },
           c.name
         );
       }) }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
         TableRows,
         {
           rows,
@@ -1564,23 +1633,24 @@ function TableBrowser({
           ...groups ? { groups } : {},
           ...usePersistedState ? { usePersistedState } : {},
           ...renderCell ? { renderCell } : {},
-          defaultNode: (value, c) => digits(value, c) ?? defaultTableCell(value),
+          defaultNode: (value, c) => alignFraction(digits(value, c) ?? defaultTableCell(value), value, fractions.get(c.name)),
           raw: (value, c) => {
             const s = digits(value, c);
             return s !== void 0 && s !== String(value) ? String(value) : void 0;
           },
+          fractionDigits: (c) => fractions.get(c.name),
           rowIndex: (i) => pageStart + i,
           rowKey: (i) => pageStart + i,
           rowStyle: ROW_STYLE,
           ...onCellHover ? { onCellHover } : {},
-          children: result && rows.length === 0 && !loading && !error && /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("tr", { children: /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("td", { colSpan: Math.max(1, shown.length), style: { ...TD_STYLE, opacity: 0.6 }, children: filter.trim() ? "no rows match" : "no rows" }) })
+          children: result && rows.length === 0 && !loading && !error && /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("tr", { children: /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("td", { colSpan: Math.max(1, shown.length), style: { ...TD_STYLE, opacity: 0.6 }, children: filter.trim() ? "no rows match" : "no rows" }) })
         }
       )
     ] }) }),
-    /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("p", { style: { display: "flex", alignItems: "center", gap: "0.5em", marginTop: "0.6em" }, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("button", { type: "button", style: BTN, disabled: page === 0, onClick: () => setPage(page - 1), children: "\u2039 prev" }),
-      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("span", { style: { opacity: 0.7, fontSize: "0.85em" }, children: can?.randomAccess === false ? `rows ${(pageStart + 1).toLocaleString()}\u2013${(pageStart + rows.length).toLocaleString()}` : `page ${(page + 1).toLocaleString()}${lastPage !== null ? ` / ${(lastPage + 1).toLocaleString()}` : ""}` }),
-      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("p", { style: { display: "flex", alignItems: "center", gap: "0.5em", marginTop: "0.6em" }, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { type: "button", style: BTN, disabled: page === 0, onClick: () => setPage(page - 1), children: "\u2039 prev" }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { style: { opacity: 0.7, fontSize: "0.85em" }, children: can?.randomAccess === false ? `rows ${(pageStart + 1).toLocaleString()}\u2013${(pageStart + rows.length).toLocaleString()}` : `page ${(page + 1).toLocaleString()}${lastPage !== null ? ` / ${(lastPage + 1).toLocaleString()}` : ""}` }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
         "button",
         {
           type: "button",
@@ -1589,13 +1659,25 @@ function TableBrowser({
           onClick: () => setPage(page + 1),
           children: "next \u203A"
         }
-      )
+      ),
+      !embedded && pageSizes !== false && /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { style: { fontSize: "0.85em" }, children: /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
+        PageSizePicker,
+        {
+          size: pageSize,
+          options: pageSizeOptions(pageSizes, fullPageSize, pageSize),
+          total,
+          onChange: (n) => {
+            setChosenSize(n);
+            setPage(Math.floor(page * pageSize / n));
+          }
+        }
+      ) })
     ] })
   ] });
 }
 
 // src/renderers/remoteTable.tsx
-var import_jsx_runtime8 = require("react/jsx-runtime");
+var import_jsx_runtime9 = require("react/jsx-runtime");
 function RemoteTableViewer({
   path,
   usePersistedState,
@@ -1635,14 +1717,14 @@ function RemoteTableViewer({
     };
   }, [catalog]);
   if (error) {
-    return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { style: { color: "crimson", fontSize: "0.9em" }, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("strong", { children: "Tables:" }),
+    return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { style: { color: "crimson", fontSize: "0.9em" }, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("strong", { children: "Tables:" }),
       " ",
       error.message
     ] });
   }
-  if (!objects) return /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("div", { style: { opacity: 0.6 }, children: "loading tables\u2026" });
-  return /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
+  if (!objects) return /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { style: { opacity: 0.6 }, children: "loading tables\u2026" });
+  return /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
     TableBrowser,
     {
       ...browser,

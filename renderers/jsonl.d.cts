@@ -5,7 +5,7 @@ import 'react';
 import '../index.cjs';
 import '../persistedState-CB_wfbcb.cjs';
 import './tableBrowser.cjs';
-import '../table-9WbUBrhx.cjs';
+import '../columnResize-DQAfvZyj.cjs';
 import './tableSource.cjs';
 import './memoryTableSource.cjs';
 

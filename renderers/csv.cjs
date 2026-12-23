@@ -378,6 +378,28 @@ function sortGlyph(column, sort) {
   return sort.dir === "asc" ? "\u25B2" : "\u25BC";
 }
 
+// src/renderers/fraction.tsx
+var import_jsx_runtime3 = require("react/jsx-runtime");
+var MAX_ALIGNED_FRACTION = 6;
+function fractionDigitsOf(v) {
+  if (typeof v === "bigint") return 0;
+  const s = typeof v === "number" ? String(v) : typeof v === "string" ? v.trim() : void 0;
+  if (s === void 0) return void 0;
+  const m = /^[-+]?\d+(?:\.(\d+))?$/.exec(s);
+  return m ? m[1]?.length ?? 0 : void 0;
+}
+function columnFractionDigits(values) {
+  let max;
+  for (const v of values) {
+    if (v === null || v === void 0 || v === "") continue;
+    if (typeof v === "number" && !Number.isFinite(v)) continue;
+    const d = fractionDigitsOf(v);
+    if (d === void 0) return void 0;
+    if (max === void 0 || d > max) max = d;
+  }
+  return max !== void 0 && max <= MAX_ALIGNED_FRACTION ? max : void 0;
+}
+
 // src/renderers/table.ts
 function tableCellCtx(ctx) {
   return Object.defineProperty(ctx, "prevRow", { get: () => ctx.at(-1), enumerable: true });
@@ -495,20 +517,20 @@ var import_react_dom = require("react-dom");
 var import_react6 = require("react");
 
 // src/renderers/elideNode.tsx
-var import_jsx_runtime3 = require("react/jsx-runtime");
+var import_jsx_runtime4 = require("react/jsx-runtime");
 function splitMiddle(text, tail = MIDDLE_TAIL) {
   if (text === void 0 || text.length <= tail + 1) return null;
   return [text.slice(0, text.length - tail), text.slice(text.length - tail)];
 }
 function ellipsisWrap(mode, node, text, tail = MIDDLE_TAIL) {
-  if (mode === "start") return /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("bdi", { children: node });
+  if (mode === "start") return /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("bdi", { children: node });
   if (mode === "middle") {
     const split = splitMiddle(text, tail);
     if (split) {
       const [head, end] = split;
-      return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { style: { display: "flex", minWidth: 0, maxWidth: "100%" }, children: [
-        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { style: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }, children: head }),
-        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { style: { whiteSpace: "nowrap", flexShrink: 0 }, children: end })
+      return /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("span", { style: { display: "flex", minWidth: 0, maxWidth: "100%" }, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { style: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }, children: head }),
+        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { style: { whiteSpace: "nowrap", flexShrink: 0 }, children: end })
       ] });
     }
   }
@@ -727,16 +749,16 @@ function tableLayout(rows, columns, opts) {
 }
 
 // src/renderers/ditto.tsx
-var import_jsx_runtime4 = require("react/jsx-runtime");
+var import_jsx_runtime5 = require("react/jsx-runtime");
 function dittoMark(value) {
   const title = cellTitle(value);
-  return /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { "aria-label": "ditto", ...title != null ? { title } : {}, style: { opacity: 0.3, display: "block", textAlign: "center" }, children: "\u3003" });
+  return /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { "aria-label": "ditto", ...title != null ? { title } : {}, style: { opacity: 0.3, display: "block", textAlign: "center" }, children: "\u3003" });
 }
 var RULE = "1px solid currentColor";
 function runLine(value, end, head = "tick") {
   const title = cellTitle(value);
   const rule = !end ? { top: "-0.2em", bottom: "-0.2em", borderLeft: RULE } : head === "tick" ? { top: "-0.2em", height: "calc(0.2em + 0.5lh)", width: "0.6em", borderLeft: RULE, borderBottom: RULE } : { top: "-0.2em", height: "calc(0.2em + 0.4lh)", borderLeft: RULE };
-  return /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(
+  return /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(
     "span",
     {
       "aria-label": end ? "run end" : "run",
@@ -744,9 +766,9 @@ function runLine(value, end, head = "tick") {
       style: { display: "block", position: "relative" },
       children: [
         "\xA0",
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { style: { position: "absolute", left: "0.3em", opacity: 0.35, ...rule } }),
+        /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { style: { position: "absolute", left: "0.3em", opacity: 0.35, ...rule } }),
         end && head === "arrow" && // A CSS triangle centered on the rule, picking up where it ends.
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { style: {
+        /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { style: {
           position: "absolute",
           left: "0.5px",
           top: "0.4lh",
@@ -782,8 +804,8 @@ function dittoRenderer(ditto) {
 var DIM = 0.4;
 function dimmedPath(path, shared) {
   if (shared <= 0) return path;
-  return /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(import_jsx_runtime4.Fragment, { children: [
-    /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { style: { opacity: DIM }, children: path.slice(0, shared) }),
+  return /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(import_jsx_runtime5.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { style: { opacity: DIM }, children: path.slice(0, shared) }),
     path.slice(shared)
   ] });
 }
@@ -791,16 +813,16 @@ function dimPathNode(path, above) {
   return dimmedPath(path, typeof above === "string" ? sharedPathPrefix(path, above) : 0);
 }
 function treeChildNode(parent, tail, last) {
-  return /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(import_jsx_runtime4.Fragment, { children: [
-    /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { "aria-hidden": true, style: { opacity: DIM, whiteSpace: "pre" }, children: last ? "\u2514 " : "\u251C " }),
-    /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { style: { fontSize: 0 }, children: parent }),
+  return /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(import_jsx_runtime5.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { "aria-hidden": true, style: { opacity: DIM, whiteSpace: "pre" }, children: last ? "\u2514 " : "\u251C " }),
+    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { style: { fontSize: 0 }, children: parent }),
     tail
   ] });
 }
 var RULE_X = "0.9em";
 var pct = (x, span) => `${x / span * 100}%`;
 function arrowhead(top, key) {
-  return /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
     "span",
     {
       style: {
@@ -824,7 +846,7 @@ function runRenderer(mode, opts = {}) {
     if (mode === "mark") {
       for (const o of offsets.slice(1)) {
         deco.push(
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { "aria-label": "ditto", style: {
+          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { "aria-label": "ditto", style: {
             position: "absolute",
             left: 0,
             right: 0,
@@ -841,7 +863,7 @@ function runRenderer(mode, opts = {}) {
       const top = pct(offsets[0] + 1, span);
       const bottom = pct(span - last - 0.5, span);
       deco.push(
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { "aria-label": mode === "line" ? "run line" : "run arrow", style: {
+        /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { "aria-label": mode === "line" ? "run line" : "run arrow", style: {
           position: "absolute",
           left: RULE_X,
           top,
@@ -858,9 +880,9 @@ function runRenderer(mode, opts = {}) {
         deco.push(arrowhead(`calc(${pct(last + 0.5, span)} - 0.2em)`, "end"));
       }
     }
-    return /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(import_jsx_runtime4.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { "aria-hidden": true, style: { position: "absolute", inset: 0, pointerEvents: "none" }, children: deco }),
-      /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { style: {
+    return /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(import_jsx_runtime5.Fragment, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { "aria-hidden": true, style: { position: "absolute", inset: 0, pointerEvents: "none" }, children: deco }),
+      /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { style: {
         position: float ? "sticky" : "relative",
         ...float ? { top: stickyTop } : {},
         background: "var(--ft-run-bg, Canvas)",
@@ -873,7 +895,7 @@ function runRenderer(mode, opts = {}) {
 }
 
 // src/renderers/tableBody.tsx
-var import_jsx_runtime5 = require("react/jsx-runtime");
+var import_jsx_runtime6 = require("react/jsx-runtime");
 function useHeadHeight(tbody, on) {
   const [h, setH] = (0, import_react6.useState)(0);
   (0, import_react6.useLayoutEffect)(() => {
@@ -922,6 +944,7 @@ function TableRows({
   renderCell,
   defaultNode,
   raw,
+  fractionDigits,
   rowIndex,
   rowKey = (i) => i,
   rowStyle,
@@ -1073,13 +1096,13 @@ function TableRows({
   }));
   const cellBase = (c) => bases.get(c.name);
   const indentStyle = (c, depth) => depth ? { paddingLeft: `calc(${cellBase(c).paddingLeft ?? "0.6em"} + ${depth * INDENT_EM}em)` } : {};
-  const groupLabel = (g, collapsed, size, onToggle) => /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(import_jsx_runtime5.Fragment, { children: [
-    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("button", { type: "button", "aria-expanded": !collapsed, "aria-label": collapsed ? "expand" : "collapse", onClick: onToggle ?? (() => toggleFold(g.key)), style: FOLD_BTN, children: collapsed ? "\u25B8" : "\u25BE" }),
-    typeof g.label === "string" && g.prefix ? /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(import_jsx_runtime5.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { style: { fontSize: 0 }, children: g.prefix.slice(0, g.prefix.length - g.label.length) }),
+  const groupLabel = (g, collapsed, size, onToggle) => /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(import_jsx_runtime6.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("button", { type: "button", "aria-expanded": !collapsed, "aria-label": collapsed ? "expand" : "collapse", onClick: onToggle ?? (() => toggleFold(g.key)), style: FOLD_BTN, children: collapsed ? "\u25B8" : "\u25BE" }),
+    typeof g.label === "string" && g.prefix ? /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(import_jsx_runtime6.Fragment, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { style: { fontSize: 0 }, children: g.prefix.slice(0, g.prefix.length - g.label.length) }),
       g.label
     ] }) : g.label,
-    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { style: { opacity: 0.45 }, children: ` \xB7 ${size.toLocaleString()}${collapsed ? ` row${size === 1 ? "" : "s"}` : ""}` })
+    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { style: { opacity: 0.45 }, children: ` \xB7 ${size.toLocaleString()}${collapsed ? ` row${size === 1 ? "" : "s"}` : ""}` })
   ] });
   const dataCell = (it, c) => {
     const { i, depth, group } = it;
@@ -1102,6 +1125,7 @@ function TableRows({
         start = dimPathNode(value, above === void 0 ? void 0 : rows[above][c.name]);
       }
     }
+    const fd = fractionDigits?.(c);
     const ctx = tableCellCtx({
       value,
       column: c,
@@ -1110,7 +1134,8 @@ function TableRows({
       rowIndex: rowIndex(i),
       path,
       defaultNode: start,
-      ...run ? { run } : {}
+      ...run ? { run } : {},
+      ...fd !== void 0 ? { fractionDigits: fd } : {}
     });
     const stated = it.ancestors.some((g) => g.uniform && g.column === c.name);
     const rendered = stated ? null : renderCell ? renderCell(ctx) : start;
@@ -1153,7 +1178,7 @@ function TableRows({
       path
     });
     const slot = `calc(100% / ${span})`;
-    return /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(
+    return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(
       "td",
       {
         rowSpan: span,
@@ -1162,13 +1187,13 @@ function TableRows({
         style: { position: "relative", ...style, overflow: "visible", verticalAlign: "top" },
         ...props,
         children: [
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { "aria-hidden": true, style: {
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { "aria-hidden": true, style: {
             position: "absolute",
             inset: 0,
             overflow: "hidden",
             pointerEvents: "none",
             backgroundImage: `repeating-linear-gradient(to bottom, transparent 0, transparent calc(${slot} - 1px), ${ROW_LINE} calc(${slot} - 1px), ${ROW_LINE} ${slot})`
-          }, children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { style: {
+          }, children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { style: {
             position: "absolute",
             left: 0,
             right: 0,
@@ -1191,19 +1216,19 @@ function TableRows({
       const st = colStyles.get(c.name);
       if (it.kind === "group") {
         const { group: g, depth, collapsed, size } = it;
-        if (c.name !== g.column) return /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("td", { style: cellBase(c), className: st?.cellClass }, c.name);
+        if (c.name !== g.column) return /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("td", { style: cellBase(c), className: st?.cellClass }, c.name);
         return (
           // `ltr`: a header is toggle + label, not a value to clip from the start.
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("td", { style: { ...cellBase(c), direction: "ltr", ...indentStyle(c, depth) }, className: st?.cellClass, ...g.title ? { title: g.title } : {}, children: groupLabel(g, collapsed, size) }, c.name)
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("td", { style: { ...cellBase(c), direction: "ltr", ...indentStyle(c, depth) }, className: st?.cellClass, ...g.title ? { title: g.title } : {}, children: groupLabel(g, collapsed, size) }, c.name)
         );
       }
       const { node, props, style } = dataCell(it, c);
-      return /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("td", { style, className: st?.cellClass, ...props, children: node }, c.name);
+      return /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("td", { style, className: st?.cellClass, ...props, children: node }, c.name);
     });
-    return it.kind === "group" ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("tr", { "data-d": d, "data-group": it.group.key, "data-depth": it.depth, style: rowStyle, children: cells }, `group:${it.group.key}`) : /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("tr", { "data-d": d, style: rowStyle, children: cells }, rowKey(it.i));
+    return it.kind === "group" ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("tr", { "data-d": d, "data-group": it.group.key, "data-depth": it.depth, style: rowStyle, children: cells }, `group:${it.group.key}`) : /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("tr", { "data-d": d, style: rowStyle, children: cells }, rowKey(it.i));
   });
   const crumbBar = crumbHost && crumbs.length > 0 && (0, import_react_dom.createPortal)(
-    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { "data-crumbs": "", style: {
+    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { "data-crumbs": "", style: {
       position: "absolute",
       top: "100%",
       left: 0,
@@ -1213,7 +1238,7 @@ function TableRows({
       textAlign: "left",
       background: "var(--ft-run-bg, Canvas)",
       boxShadow: "0 3px 6px -3px rgba(0,0,0,0.5)"
-    }, children: crumbs.map((g, k) => /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Tip, { content: g.title ?? (typeof g.label === "string" ? g.label : void 0), children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
+    }, children: crumbs.map((g, k) => /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Tip, { content: g.title ?? (typeof g.label === "string" ? g.label : void 0), children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
       "div",
       {
         onClick: () => scrollToGroup(g),
@@ -1230,7 +1255,7 @@ function TableRows({
     ) }, g.key)) }),
     crumbHost
   );
-  return /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("tbody", { ref: tbody, "data-ft": id, onMouseMove, onMouseLeave: () => setHover(null), children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("tbody", { ref: tbody, "data-ft": id, onMouseMove, onMouseLeave: () => setHover(null), children: [
     trs,
     children,
     crumbBar
@@ -1250,10 +1275,10 @@ function PathNote({ note, onSort }) {
     color: "inherit",
     font: "inherit"
   };
-  return /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Tip, { content: note, children: onSort ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("button", { type: "button", onClick: (e) => {
+  return /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Tip, { content: note, children: onSort ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("button", { type: "button", onClick: (e) => {
     e.stopPropagation();
     onSort();
-  }, style: { ...style, cursor: "pointer" }, children: "sort for tree" }) : /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { style, children: "tree needs sort" }) });
+  }, style: { ...style, cursor: "pointer" }, children: "sort for tree" }) : /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { style, children: "tree needs sort" }) });
 }
 
 // src/renderers/columnPin.ts
@@ -1343,7 +1368,7 @@ function useColumnPins({ columns, pin, ruleAfter, headBackground = HEAD_BACKGROU
 
 // src/renderers/columnResize.tsx
 var import_react8 = require("react");
-var import_jsx_runtime6 = require("react/jsx-runtime");
+var import_jsx_runtime7 = require("react/jsx-runtime");
 var MIN_WIDTH = 40;
 var FIT_SLACK = 2;
 var DRAG_THRESHOLD = 3;
@@ -1480,7 +1505,7 @@ function useColumnWidths({ on, scope, columns, path, usePersistedState }) {
 }
 function ColumnResizeHandle({ col, widths }) {
   const [hot, setHot] = (0, import_react8.useState)(false);
-  return /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
     "span",
     {
       role: "separator",
@@ -1502,7 +1527,7 @@ function ColumnResizeHandle({ col, widths }) {
         userSelect: "none",
         borderRight: `2px solid ${hot ? "rgba(127,127,127,0.7)" : "transparent"}`
       },
-      children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Tip, { content: "Drag to resize \xB7 double-click to fit", children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { style: { position: "absolute", inset: 0 } }) })
+      children: /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Tip, { content: "Drag to resize \xB7 double-click to fit", children: /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("span", { style: { position: "absolute", inset: 0 } }) })
     }
   );
 }
@@ -1514,7 +1539,7 @@ var import_react9 = require("react");
 var viewerHeight = (otherwise) => `var(--ft-viewer-height, ${otherwise})`;
 
 // src/react/TextViewer.tsx
-var import_jsx_runtime7 = require("react/jsx-runtime");
+var import_jsx_runtime8 = require("react/jsx-runtime");
 var HEAD_BYTES = 64 * 1024;
 function TextViewer({ store, path, markdownRenderer, jsonRenderer, codeRenderer, codeLang, usePersistedState }) {
   const [text, setText] = (0, import_react9.useState)(null);
@@ -1552,18 +1577,18 @@ function TextViewer({ store, path, markdownRenderer, jsonRenderer, codeRenderer,
       setLoadingMore(false);
     }
   }
-  if (error) return /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("div", { style: { color: "salmon" }, children: [
+  if (error) return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { style: { color: "salmon" }, children: [
     "error: ",
     error
   ] });
-  if (text == null) return /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("div", { style: { opacity: 0.6 }, children: [
+  if (text == null) return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { style: { opacity: 0.6 }, children: [
     "loading ",
     path,
     "\u2026"
   ] });
   const truncated = totalSize != null && text.length < totalSize;
-  return /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(import_jsx_runtime7.Fragment, { children: [
-    markdownRenderer ? /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("div", { className: "rdub-file-tree-markdown", "data-path": path, children: markdownRenderer(text) }) : jsonRenderer ? /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("div", { className: "rdub-file-tree-json", "data-path": path, children: jsonRenderer(text, usePersistedState) }) : codeRenderer ? /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("div", { className: "rdub-file-tree-code", "data-path": path, "data-lang": codeLang, children: codeRenderer(text, codeLang ?? "") }) : /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("pre", { style: {
+  return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(import_jsx_runtime8.Fragment, { children: [
+    markdownRenderer ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("div", { className: "rdub-file-tree-markdown", "data-path": path, children: markdownRenderer(text) }) : jsonRenderer ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("div", { className: "rdub-file-tree-json", "data-path": path, children: jsonRenderer(text, usePersistedState) }) : codeRenderer ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("div", { className: "rdub-file-tree-code", "data-path": path, "data-lang": codeLang, children: codeRenderer(text, codeLang ?? "") }) : /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("pre", { style: {
       background: "rgba(127,127,127,0.08)",
       padding: "0.6em 0.8em",
       borderRadius: 4,
@@ -1573,26 +1598,26 @@ function TextViewer({ store, path, markdownRenderer, jsonRenderer, codeRenderer,
       fontFamily: "ui-monospace, monospace",
       whiteSpace: "pre-wrap"
     }, children: text }),
-    truncated && /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("div", { style: { marginTop: "0.5em", fontSize: "0.85em", opacity: 0.7 }, children: [
+    truncated && /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { style: { marginTop: "0.5em", fontSize: "0.85em", opacity: 0.7 }, children: [
       "showing first ",
       fmtSize(text.length),
       " of ",
       fmtSize(totalSize),
       " ",
-      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("button", { onClick: loadAll, disabled: loadingMore, children: loadingMore ? "loading\u2026" : "load all" })
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { onClick: loadAll, disabled: loadingMore, children: loadingMore ? "loading\u2026" : "load all" })
     ] })
   ] });
 }
 
 // src/renderers/tableOrText.tsx
-var import_jsx_runtime8 = require("react/jsx-runtime");
+var import_jsx_runtime9 = require("react/jsx-runtime");
 function useTableOrText(usePersistedState) {
   const use = usePersistedState ?? defaultUseState;
   const [view, setView] = use("view", "table");
   return [view === "text" ? "text" : "table", setView];
 }
 function TableOrText({ label, mode, setMode }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { role: "group", "aria-label": label, style: { display: "inline-flex", gap: "0.25em" }, children: ["table", "text"].map((m) => /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { role: "group", "aria-label": label, style: { display: "inline-flex", gap: "0.25em" }, children: ["table", "text"].map((m) => /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
     "button",
     {
       type: "button",
@@ -1606,19 +1631,19 @@ function TableOrText({ label, mode, setMode }) {
 }
 
 // src/renderers/csv.tsx
-var import_jsx_runtime9 = require("react/jsx-runtime");
+var import_jsx_runtime10 = require("react/jsx-runtime");
 var csvCell = (value) => value;
 function makeCsvViewer(opts = {}) {
   return function BoundCsvViewer(props) {
-    return /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(CsvViewer, { ...props, ...opts });
+    return /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(CsvViewer, { ...props, ...opts });
   };
 }
 function CsvViewer(props) {
   const { store, path, usePersistedState } = props;
   const [mode, setMode] = useTableOrText(usePersistedState);
-  return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(import_jsx_runtime9.Fragment, { children: [
-    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { style: { margin: "0 0 0.5em" }, children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(TableOrText, { label: "CSV view", mode, setMode }) }),
-    mode === "table" ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(CsvTable, { ...props }) : /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(TextViewer, { store, path })
+  return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(import_jsx_runtime10.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { style: { margin: "0 0 0.5em" }, children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(TableOrText, { label: "CSV view", mode, setMode }) }),
+    mode === "table" ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(CsvTable, { ...props }) : /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(TextViewer, { store, path })
   ] });
 }
 function CsvTable({ store, path, delimiter, usePersistedState, embedded, renderCell, renderHeader, cellProps, headerProps, columnPicker = false, hiddenColumns, fullLoadMaxBytes = DEFAULT_FULL_LOAD_MAX_BYTES, sortComparators, ditto, paths, groups, onPage, onCellHover, elide, resizableColumns = false, pinColumns }) {
@@ -1671,13 +1696,20 @@ function CsvTable({ store, path, delimiter, usePersistedState, embedded, renderC
     () => (rows ?? []).map((r) => Object.fromEntries(allColumns.map((c, i) => [c.name, r[i] ?? ""]))),
     [rows, allColumns]
   );
+  const fractions = (0, import_react10.useMemo)(() => {
+    const src = (smallTable ? allSorted : pageRows) ?? [];
+    return new Map(allColumns.flatMap((c, i) => {
+      const d = columnFractionDigits(src.map((r) => r[i]));
+      return d === void 0 ? [] : [[c.name, d]];
+    }));
+  }, [smallTable, allSorted, pageRows, allColumns]);
   const pageCtxRef = (0, import_react10.useRef)({ rows: [], columns: [], path, pageStart: 0, totalRows: null });
   usePageNotify(onPage, pageCtxRef, [pageRows, allSorted, columns.length, path, smallTable, pageStart]);
-  if (error) return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { style: { color: "salmon" }, children: [
+  if (error) return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { style: { color: "salmon" }, children: [
     "error: ",
     error
   ] });
-  if (total === null || header === null) return /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { style: { opacity: 0.6 }, children: "reading CSV header\u2026" });
+  if (total === null || header === null) return /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { style: { opacity: 0.6 }, children: "reading CSV header\u2026" });
   const pages = smallTable ? previewPages ?? 1 : Math.max(1, Math.ceil(total / PAGE_BYTES));
   const shownPage = smallTable ? previewPage : page;
   pageCtxRef.current = {
@@ -1690,26 +1722,26 @@ function CsvTable({ store, path, delimiter, usePersistedState, embedded, renderC
   const pathNotes = paths ? pathModes(rowObjs, columns, paths).notes : void 0;
   const offsetStart = page * PAGE_BYTES;
   const offsetEnd = Math.min(total, offsetStart + PAGE_BYTES);
-  return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(import_jsx_runtime9.Fragment, { children: [
-    /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("p", { style: { fontSize: "0.95em", margin: "0 0 0.6em", position: "relative", zIndex: 2 }, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("span", { style: { opacity: 0.7 }, children: [
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("b", { children: allColumns.length }),
+  return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(import_jsx_runtime10.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("p", { style: { fontSize: "0.95em", margin: "0 0 0.6em", position: "relative", zIndex: 2 }, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { style: { opacity: 0.7 }, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("b", { children: allColumns.length }),
         " columns",
-        smallTable && rowCount !== null ? /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(import_jsx_runtime9.Fragment, { children: [
+        smallTable && rowCount !== null ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(import_jsx_runtime10.Fragment, { children: [
           " \xB7 ",
-          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("b", { children: rowCount.toLocaleString() }),
+          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("b", { children: rowCount.toLocaleString() }),
           " rows"
         ] }) : null,
         " ",
         "\xB7 ",
         fmtSize(total)
       ] }),
-      columnPicker && /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(import_jsx_runtime9.Fragment, { children: [
+      columnPicker && /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(import_jsx_runtime10.Fragment, { children: [
         " \xB7 ",
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(ColumnPicker, { columns: allColumns, vis: { visible, ...vis } })
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(ColumnPicker, { columns: allColumns, vis: { visible, ...vis } })
       ] })
     ] }),
-    smallTable && /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("p", { style: { opacity: 0.8, fontSize: "0.9em", margin: "0 0 0.5em" }, children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+    smallTable && /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("p", { style: { opacity: 0.8, fontSize: "0.9em", margin: "0 0 0.5em" }, children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
       FilterInput,
       {
         value: filter,
@@ -1718,25 +1750,25 @@ function CsvTable({ store, path, delimiter, usePersistedState, embedded, renderC
         ...sortedKeyed ? { count: { shown: rowCount ?? 0, total: sortedKeyed.length } } : {}
       }
     ) }),
-    !smallTable && /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("p", { style: { opacity: 0.6, fontSize: "0.85em", margin: "0 0 0.4em" }, children: [
+    !smallTable && /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("p", { style: { opacity: 0.6, fontSize: "0.85em", margin: "0 0 0.4em" }, children: [
       fmtSize(total),
       " \u2014 streaming byte ranges; sorting needs the whole file."
     ] }),
-    pages > 1 && /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { style: { display: "flex", alignItems: "center", gap: "0.5em", margin: "0.4em 0", fontSize: "0.9em", flexWrap: "wrap" }, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("button", { disabled: shownPage === 0, onClick: () => setPage(0), children: "\xAB" }),
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("button", { disabled: shownPage === 0, onClick: () => setPage(shownPage - 1), children: "\u2039" }),
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("span", { style: { opacity: 0.8 }, children: [
+    pages > 1 && /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { style: { display: "flex", alignItems: "center", gap: "0.5em", margin: "0.4em 0", fontSize: "0.9em", flexWrap: "wrap" }, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("button", { disabled: shownPage === 0, onClick: () => setPage(0), children: "\xAB" }),
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("button", { disabled: shownPage === 0, onClick: () => setPage(shownPage - 1), children: "\u2039" }),
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { style: { opacity: 0.8 }, children: [
         "page ",
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("b", { children: shownPage + 1 }),
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("b", { children: shownPage + 1 }),
         " / ",
         pages.toLocaleString(),
         " \xB7 ",
-        smallTable ? /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(import_jsx_runtime9.Fragment, { children: [
+        smallTable ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(import_jsx_runtime10.Fragment, { children: [
           "rows ",
           (pageStart + 1).toLocaleString(),
           "\u2013",
           (pageStart + (rows?.length ?? 0)).toLocaleString()
-        ] }) : /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(import_jsx_runtime9.Fragment, { children: [
+        ] }) : /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(import_jsx_runtime10.Fragment, { children: [
           "bytes ",
           offsetStart.toLocaleString(),
           "\u2013",
@@ -1745,13 +1777,13 @@ function CsvTable({ store, path, delimiter, usePersistedState, embedded, renderC
           total.toLocaleString()
         ] })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("button", { disabled: shownPage === pages - 1, onClick: () => setPage(shownPage + 1), children: "\u203A" }),
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("button", { disabled: shownPage === pages - 1, onClick: () => setPage(pages - 1), children: "\xBB" })
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("button", { disabled: shownPage === pages - 1, onClick: () => setPage(shownPage + 1), children: "\u203A" }),
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("button", { disabled: shownPage === pages - 1, onClick: () => setPage(pages - 1), children: "\xBB" })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { ref: pins.boxRef, style: { overflowX: "auto", maxHeight: viewerHeight("70vh"), overflowY: "auto", isolation: "isolate", border: "1px solid rgba(127,127,127,0.3)", borderRadius: 4 }, children: /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("table", { style: { borderCollapse: "collapse", fontSize: "0.82em", fontFamily: "ui-monospace, monospace" }, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("thead", { children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("tr", { style: { position: "sticky", top: 0, zIndex: 2, background: "Canvas" }, children: columns.map((c) => {
+    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { ref: pins.boxRef, style: { overflowX: "auto", maxHeight: viewerHeight("70vh"), overflowY: "auto", isolation: "isolate", border: "1px solid rgba(127,127,127,0.3)", borderRadius: 4 }, children: /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("table", { style: { borderCollapse: "collapse", fontSize: "0.82em", fontFamily: "ui-monospace, monospace" }, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("thead", { children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("tr", { style: { position: "sticky", top: 0, zIndex: 2, background: "Canvas" }, children: columns.map((c) => {
         const st = colStyles.get(c.name);
-        const defaultNode = smallTable ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+        const defaultNode = smallTable ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
           "span",
           {
             role: "button",
@@ -1764,19 +1796,19 @@ function CsvTable({ store, path, delimiter, usePersistedState, embedded, renderC
               }
             },
             style: { cursor: "pointer", userSelect: "none" },
-            children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Tip, { content: `Sort by ${c.name}`, children: /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("span", { children: [
+            children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Tip, { content: `Sort by ${c.name}`, children: /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { children: [
               c.name,
-              /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { style: { opacity: sort.column === c.name ? 0.8 : 0.3, marginLeft: "0.3em", fontSize: "0.85em" }, children: sortGlyph(c.name, sort) })
+              /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { style: { opacity: sort.column === c.name ? 0.8 : 0.3, marginLeft: "0.3em", fontSize: "0.85em" }, children: sortGlyph(c.name, sort) })
             ] }) })
           }
         ) : c.name;
-        return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("th", { style: pins.style(c.name, "head", { ...st?.header ?? TH_STYLE, whiteSpace: "nowrap", ...resizableColumns ? { position: "relative" } : {}, ...cw.styleFor(c.name) }), className: st?.headerClass, children: [
+        return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("th", { style: pins.style(c.name, "head", { ...st?.header ?? TH_STYLE, whiteSpace: "nowrap", ...resizableColumns ? { position: "relative" } : {}, ...cw.styleFor(c.name) }), className: st?.headerClass, children: [
           renderHeader ? renderHeader({ column: c, path, defaultNode }) : defaultNode,
-          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(PathNote, { note: pathNotes?.get(c.name), onSort: smallTable ? () => sort.toggle(c.name) : void 0 }),
-          resizableColumns && /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(ColumnResizeHandle, { col: c.name, widths: cw })
+          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(PathNote, { note: pathNotes?.get(c.name), onSort: smallTable ? () => sort.toggle(c.name) : void 0 }),
+          resizableColumns && /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(ColumnResizeHandle, { col: c.name, widths: cw })
         ] }, c.name);
       }) }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
         TableRows,
         {
           rows: rowObjs,
@@ -1792,10 +1824,11 @@ function CsvTable({ store, path, delimiter, usePersistedState, embedded, renderC
           ...usePersistedState ? { usePersistedState } : {},
           ...renderCell ? { renderCell } : {},
           defaultNode: csvCell,
+          fractionDigits: (c) => fractions.get(c.name),
           rowIndex: (i) => pageStart + i,
           rowStyle: ROW_STYLE,
           ...onCellHover ? { onCellHover } : {},
-          children: rows === null && /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("tr", { children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("td", { colSpan: columns.length, style: { padding: "0.5em", opacity: 0.6 }, children: "loading\u2026" }) })
+          children: rows === null && /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("tr", { children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("td", { colSpan: columns.length, style: { padding: "0.5em", opacity: 0.6 }, children: "loading\u2026" }) })
         }
       )
     ] }) })

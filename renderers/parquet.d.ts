@@ -1,11 +1,11 @@
 import * as react_jsx_runtime from 'react/jsx-runtime';
 import { ReactNode } from 'react';
 import { Compressors } from 'hyparquet';
-import { P as ParquetColumn, a as ParquetColumnStats } from '../parquetData-D6gB7sRs.js';
-export { N as NUMERIC_TYPES, b as ParquetMeta, R as RG_CACHE_SIZE, c as RowGroupInfo, T as TemporalColumn, d as TemporalFormat, e as TemporalPrecision, f as TemporalSource, g as TemporalUnit, h as coarseKind, i as formatTemporal, j as inferColumnFormats, k as inferTemporalFormat, r as readParquetRows, t as toMillis, u as useAllRows, l as useParquetMeta, m as useRowGroup } from '../parquetData-D6gB7sRs.js';
+import { P as ParquetColumn, a as ParquetColumnStats } from '../parquetData-CMQBl4c-.js';
+export { N as NUMERIC_TYPES, b as ParquetMeta, R as RG_CACHE_SIZE, c as RowGroupInfo, T as TemporalColumn, d as TemporalFormat, e as TemporalPrecision, f as TemporalSource, g as TemporalUnit, h as coarseKind, i as formatTemporal, j as inferColumnFormats, k as inferTemporalFormat, r as readParquetRows, t as toMillis, u as useAllRows, l as useParquetMeta, m as useRowGroup } from '../parquetData-CMQBl4c-.js';
 import { V as ViewerProps } from '../viewers-mZBaVGOU.js';
-import { e as TableCellCtx, f as TableCellRenderer, j as TableColumnProps, k as TableHeaderCtx, T as TableViewerOptions } from '../table-CgDDGtDG.js';
-export { D as DittoOption, G as GroupRows, P as PathMode, b as PathsOption, R as RowGroup, c as RunMode, d as RunSpec, a as TableColumn, l as TableHeaderRenderer, g as TableRun, h as chainCellRenderers, p as pathGroups, r as repeatsAbove, i as runGroups } from '../table-CgDDGtDG.js';
+import { e as TableCellCtx, f as TableCellRenderer, j as TableColumnProps, k as TableHeaderCtx, T as TableViewerOptions } from '../columnResize-Djqgt2Js.js';
+export { D as DittoOption, G as GroupRows, P as PathMode, b as PathsOption, R as RowGroup, c as RunMode, d as RunSpec, a as TableColumn, l as TableHeaderRenderer, g as TableRun, h as chainCellRenderers, p as pathGroups, r as repeatsAbove, i as runGroups } from '../columnResize-Djqgt2Js.js';
 export { dittoMark, dittoRenderer, runRenderer } from './ditto.js';
 export { defaultCompressors, withDefaultCompressors } from './parquetCompressors.js';
 import '../index.js';
@@ -67,6 +67,6 @@ interface ParquetViewerOptions extends TableViewerOptions<ParquetColumn> {
  *  component type, so calling it during render would remount the table
  *  on every pass. `ParquetViewer` is this with no options. */
 declare function makeParquetViewer(opts?: ParquetViewerOptions): (props: ViewerProps & ParquetViewerOptions) => react_jsx_runtime.JSX.Element;
-declare function ParquetViewer({ store, path, usePersistedState, embedded, renderCell, renderHeader, cellProps, headerProps, inferTimestamps, alignNumeric, columnPicker, hiddenColumns, fullLoadMaxBytes, sortComparators, pageSize: fullPageSize, ditto, paths, groups, foldConstantColumns, compressors, onPage, onCellHover, elide, resizableColumns, pinColumns, groupDigits }: ViewerProps & ParquetViewerOptions): react_jsx_runtime.JSX.Element;
+declare function ParquetViewer({ store, path, usePersistedState, embedded, renderCell, renderHeader, cellProps, headerProps, inferTimestamps, alignNumeric, columnPicker, hiddenColumns, fullLoadMaxBytes, sortComparators, pageSize: fullPageSize, pageSizes, ditto, paths, groups, foldConstantColumns, compressors, onPage, onCellHover, elide, resizableColumns, pinColumns, groupDigits }: ViewerProps & ParquetViewerOptions): react_jsx_runtime.JSX.Element;
 
 export { type ParquetCellCtx, type ParquetCellRenderer, ParquetColumn, type ParquetColumnProps, ParquetColumnStats, type ParquetHeaderCtx, type ParquetHeaderRenderer, ParquetViewer, type ParquetViewerOptions, TableCellCtx, TableCellRenderer, TableColumnProps, TableHeaderCtx, TableViewerOptions, ParquetViewer as default, makeParquetViewer };

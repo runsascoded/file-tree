@@ -21,11 +21,14 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 var url_state_exports = {};
 __export(url_state_exports, {
   FILE_TREE_PARAMS: () => FILE_TREE_PARAMS,
+  OWNER: () => OWNER,
   makeUrlPersistedState: () => makeUrlPersistedState,
   useUrlPersistedState: () => useUrlPersistedState
 });
 module.exports = __toCommonJS(url_state_exports);
+var import_react = require("react");
 var import_use_prms = require("use-prms");
+var OWNER = "file-tree";
 var FILE_TREE_PARAMS = {
   view: {
     label: "View",
@@ -37,6 +40,7 @@ var FILE_TREE_PARAMS = {
   hide: { label: "Hidden columns", description: "Comma-separated column names" },
   sort: { label: "Sort", description: "Column to sort by; a leading `-` sorts descending" },
   page: { label: "Page", description: "Page of a table, or of a PDF" },
+  rows: { label: "Rows per page", description: "Rows on each page of a table" },
   table: { label: "Table", description: "Which SQLite table or view" },
   fold: { label: "Folded groups", description: "Collapsed row groups" },
   depth: { label: "JSON depth", description: "Levels of a JSON tree shown expanded" },
@@ -86,12 +90,28 @@ function makeUrlPersistedState({ keys = {}, codes = {}, codecs = {}, aliases = f
     }
     return out;
   };
+  const catalogue = Object.fromEntries(KEYS.map((k) => [urlKey(k), describeKey(k, codecOf(k))]));
+  let holders = 0;
+  let undeclare;
+  const declare = () => {
+    if (holders++ === 0) undeclare = (0, import_use_prms.describeParams)(catalogue, { owner: OWNER });
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      if (--holders === 0) {
+        undeclare?.();
+        undeclare = void 0;
+      }
+    };
+  };
   const hook = (key, defaultValue) => {
     const ft = isFileTreeKey(key) ? key : void 0;
     const url = ft && keys[ft] || key;
     const codec = ft ? codecOf(ft) : void 0;
     const describe = ft ? describeKey(ft, codec) : void 0;
-    const opts = describe ? { describe } : {};
+    const opts = describe ? { describe, owner: OWNER } : {};
+    (0, import_react.useEffect)(() => ft ? declare() : void 0, [ft]);
     if (ft && aliases && url !== key) {
       const dec2 = decoder(defaultValue, codec);
       const canonical = {
@@ -117,7 +137,7 @@ function makeUrlPersistedState({ keys = {}, codes = {}, codecs = {}, aliases = f
     };
     return (0, import_use_prms.useUrlState)(url, param, opts);
   };
-  return Object.assign(hook, { urlKey, params });
+  return Object.assign(hook, { urlKey, params, declare });
 }
 function encoder(def, codec) {
   return typeof def === "number" ? (v) => String(v) : (v) => codec ? codec.encode(v) : v;
@@ -135,6 +155,7 @@ var useUrlPersistedState = makeUrlPersistedState();
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
   FILE_TREE_PARAMS,
+  OWNER,
   makeUrlPersistedState,
   useUrlPersistedState
 });
