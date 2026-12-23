@@ -173,4 +173,18 @@ njt and path each get their own spec, in their own repo, to mount it:
 
 **Built** (second commit): `/get` streams through `getStream`, answers `HEAD` from `head`, takes `bytes=a-` / `bytes=-n` (416 past the end), and sends `ETag` / `Last-Modified` (CORS-exposed). `HttpStore` reads them back, and gains `head` (`HEAD /get`) and `getStream`, each falling back when a proxy drops `Content-Length`. Running `HttpStore` through conformance for the first time showed its whole-object `get` had no `totalSize`; fixed. `asyncBufferFromStore` sizes a file with `Store.head` when there is one (signed S3 and GCS stores have no `getUrl` to `HEAD`).
 
-**Next:** mount on the demo Worker at `/v1/s3` (the site already has an `/s3` route) and run the real clients under `wrangler dev`.
+**Built** (third commit): the demo Worker serves `/v1/s3` (`/s3` is the SPA's in-browser bucket browser) with two buckets: `demo`, the R2 bucket whole, and `mock`, the `/mock` fixture, built on first use, for Parquet to glob. The `ctbk` and `crashes` children of `/v1/files` are left out: a recursive listing would walk their APIs one directory per request.
+
+Real clients, run under `wrangler dev` (remote R2), all against `http://localhost:8732/v1/s3` with no credentials. The commands are in `docs/s3.md`.
+- **aws-cli 2.44:** `s3 ls --recursive` (44 keys), `s3 sync` (44 files; a second run copies nothing), and `s3 cp`. Made-up keys work too.
+- **rclone 1.76** (keyless `Other` remote): `lsf -R` with and without `--fast-list` (44 each), `copy`, and `check`. `check` reports 44 matching on R2's MD5 ETags; on the fixture's derived ETags it compares sizes and reports "hashes could not be checked". `diff -r` of the aws and rclone copies is empty.
+- **DuckDB 1.5.4:** a `read_parquet` glob over `s3://mock/samples/*.parquet` (240 + 204 rows) and a `read_csv` glob over the R2 CSVs (720 rows), with empty keys and with made-up ones.
+- **pandas 3.1 / s3fs 2026.9:** `read_parquet` gives 240 × 7; `find` and `glob` work.
+- **polars 2.2:** `read_parquet` and a `scan_parquet` glob.
+- Every tool accepted an endpoint with a path.
+
+**Found by the real clients:**
+- polars' `object_store` refused the fixture's objects ("Content-Length Header missing"). workerd sends a JS-built `ReadableStream` chunked, dropping the declared `Content-Length`, which R2's bodies keep. `src/server/body.ts`'s `withLength` pipes such bodies through `FixedLengthStream` on Workers, for both the S3 handlers and `/get`.
+- While idle, `wrangler dev` logs `internal error; reference = …` in bursts of three, starting about 40–60 s after an R2 `head()` call; it doesn't happen after `get` or `list`. No request fails, and the plain `/v1/files` `HEAD /get` triggers it the same way. It seems to be the remote-binding proxy (`remote = true`), which a deployed Worker doesn't use.
+
+**Done.** Left for later: the demo run against the deployed Worker (`https://file-tree.rbw.sh/v1/s3`) once it ships; and the njt mount, which is njt's to do (see "After this").

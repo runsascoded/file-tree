@@ -27,16 +27,37 @@ function presignFor(env: Env, bucketName: string): R2PresignOptions | undefined 
 const CTBK_API = 'https://ctbk-gbfs-api.hccs-ctbk.workers.dev/api/files'
 const CRASHES_API = 'https://crashes-cells.hccs.dev/v1/files'
 
+/** Our own bucket, whole: the `demo` child below, and the S3 API's `demo`
+ *  bucket. Only this one is served as S3: a recursive listing of the
+ *  other two would walk their APIs a directory at a time. */
+export function r2DemoBucket(env: Env): Store {
+  const presign = presignFor(env, 'file-tree-demo')
+  return R2Store(env.DEMO, { prefixes: [''], ...(presign ? { presign } : {}) })
+}
+
 /** `MultiStore({ demo, ctbk, crashes })`, what `/http` browses: our own
  *  bucket, and two projects' APIs. Those decide which prefixes to show, so
  *  this Worker can't reveal anything they don't already serve. */
 export function r2DemoStore(env: Env): Store {
-  const presign = presignFor(env, 'file-tree-demo')
   return MultiStore({
-    demo: R2Store(env.DEMO, { prefixes: [''], ...(presign ? { presign } : {}) }),
+    demo: r2DemoBucket(env),
     ctbk: HttpStore(CTBK_API),
     crashes: HttpStore(CRASHES_API),
   })
+}
+
+/** The `/mock` fixture as a store, for the S3 API's `mock` bucket: built on
+ *  first use (it builds parquet files), so other requests don't pay for it. */
+export function fixtureBucket(): Store {
+  const store = () => fixtureCardSource().then(c => c.store)
+  return {
+    list: async (prefix, opts) => (await store()).list(prefix, opts),
+    listAll: async (prefix, opts) => (await store()).listAll!(prefix, opts),
+    get: async (path, range) => (await store()).get(path, range),
+    head: async path => (await store()).head!(path),
+    getStream: async (path, range) => (await store()).getStream!(path, range),
+    capabilities: { range: true },
+  }
 }
 
 /** What `ogCardData` resolves a mount's cards against. */

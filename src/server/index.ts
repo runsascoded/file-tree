@@ -13,6 +13,7 @@
  *     ignore it use their built-in default.
  */
 import type { HeadResult, Store } from '../types'
+import { withLength } from './body'
 import { closedRange, parseRangeHeader, resolveRange } from './range'
 
 export { createS3Handlers } from './s3'
@@ -139,9 +140,9 @@ export function createHandlers(store: Store, opts: CreateHandlersOptions = {}): 
           headers.set('Content-Disposition', `${disposition}; filename="${basename.replace(/"/g, '\\"')}"`)
           if (range && result.totalSize != null) {
             headers.set('Content-Range', `bytes ${range.offset}-${range.offset + result.size - 1}/${result.totalSize}`)
-            return new Response(result.body, { status: 206, headers })
+            return new Response(withLength(result.body, result.size), { status: 206, headers })
           }
-          return new Response(result.body, { status: 200, headers })
+          return new Response(withLength(result.body, result.size), { status: 200, headers })
         } catch (e) {
           return errorResponse(e, corsHeaders)
         }

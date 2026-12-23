@@ -2,6 +2,9 @@
  *
  *   - `/v1/files/*` — the file-tree HTTP protocol over a `MultiStore` of
  *     an R2 bucket and two other projects' file APIs (what `<HttpDemo>` at `/http` browses);
+ *   - `/v1/s3/*` — a read-only, anonymous S3 API (`createS3Handlers`) with
+ *     two buckets: `demo` (the R2 bucket) and `mock` (the `/mock` fixture,
+ *     which has parquet); for `aws s3 sync --no-sign-request`, rclone, DuckDB;
  *   - `/og/<mount>/<splat>.<png|svg>` — per-path share cards
  *     (`@rdub/file-tree/og`, rasterized with resvg-wasm);
  *   - everything else — the built SPA (`site/dist`, the `[assets]`
@@ -10,13 +13,15 @@
  *
  *  See `specs/done/cfw-og-images.md` (the as-built spec) and `README.md`.
  */
-import { createHandlers } from '@rdub/file-tree/server'
+import { createHandlers, createS3Handlers } from '@rdub/file-tree/server'
 import type { Env } from './env'
 import { serveOgImage, stampHtml } from './og'
 import { parseOgImagePath } from './routes'
-import { r2DemoStore } from './stores'
+import { fixtureBucket, r2DemoBucket, r2DemoStore } from './stores'
 
 const BASE_PATH = '/v1/files'
+/** Not `/s3`: that's the SPA's in-browser S3 bucket browser. */
+const S3_BASE_PATH = '/v1/s3'
 
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
@@ -39,6 +44,11 @@ export default {
       const resp = await handlers.handle(request)
       if (resp) return resp
       return new Response('not found', { status: 404, headers: { 'Access-Control-Allow-Origin': corsOrigin } })
+    }
+
+    if (url.pathname === S3_BASE_PATH || url.pathname.startsWith(`${S3_BASE_PATH}/`)) {
+      const s3 = createS3Handlers({ buckets: { demo: r2DemoBucket(env), mock: fixtureBucket() }, basePath: S3_BASE_PATH, corsOrigin })
+      return (await s3.handle(request, ctx))!
     }
 
     const og = parseOgImagePath(url.pathname)

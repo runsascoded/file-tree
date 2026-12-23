@@ -28,6 +28,7 @@
  */
 import { compareKeys, dirOf } from '../keys'
 import type { Entry, HeadResult, Range, Store } from '../types'
+import { withLength } from './body'
 import type { HandlerContext, Handlers } from './index'
 import { closedRange, parseRangeHeader, resolveRange } from './range'
 
@@ -561,10 +562,10 @@ async function getObject(store: Store, key: string, request: Request, q: URLSear
       const length = body ? body.size : range.length
       headers.set('Content-Range', `bytes ${range.offset}-${range.offset + length - 1}/${totalSize}`)
       headers.set('Content-Length', String(length))
-      return new Response(body?.body ?? null, { status: 206, headers })
+      return new Response(body ? withLength(body.body, length) : null, { status: 206, headers })
     }
     headers.set('Content-Length', String(body ? body.size : totalSize))
-    return new Response(body?.body ?? null, { status: 200, headers })
+    return new Response(body ? withLength(body.body, body.size) : null, { status: 200, headers })
   } catch (e) {
     if (isMissing(e)) return r.error('NoSuchKey', { Key: key })
     return r.error('InternalError', { Key: key }, e instanceof Error ? e.message : String(e))
