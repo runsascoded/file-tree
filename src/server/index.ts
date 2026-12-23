@@ -13,6 +13,9 @@
  */
 import type { Store } from '../types'
 
+export { createS3Handlers } from './s3'
+export type { CreateS3HandlersOptions } from './s3'
+
 /** The parts of Cloudflare's `ExecutionContext` a handler can use.
  *
  *  Structural on purpose: a Worker passes its `ctx` straight through,

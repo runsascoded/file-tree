@@ -15,6 +15,9 @@ export interface Entry {
   /** Rows in the table this file holds, when the store knows without
    *  opening it (from a manifest, say). Listings with any show a column. */
   rows?: number
+  /** The object's entity tag, unquoted: R2's and S3's are the MD5 of a
+   *  single-part upload, which is what `rclone --checksum` compares. */
+  etag?: string
   isDir: boolean
 }
 
@@ -30,6 +33,35 @@ export interface ListOptions {
   limit?: number
 }
 
+export interface ListAllOptions extends ListOptions {
+  /** List only keys after this one (in key order). Any key, listed or not. */
+  startAfter?: string
+}
+
+/** An object's metadata, without its bytes. */
+export interface HeadResult {
+  /** The whole object's size, in bytes. */
+  size: number
+  contentType?: string
+  /** Unquoted, as in `Entry.etag`. */
+  etag?: string
+  /** ISO-8601. */
+  lastModified?: string
+}
+
+/** An object's bytes as a stream, for a server to pass through without
+ *  buffering them (a Worker has 128 MB). */
+export interface GetStreamResult {
+  body: ReadableStream<Uint8Array>
+  /** Bytes in `body`: the range's length, or the whole object's. */
+  size: number
+  /** The whole object's size. */
+  totalSize: number
+  contentType?: string
+  etag?: string
+  lastModified?: string
+}
+
 export interface Range {
   /** Byte offset into the object (inclusive). */
   offset: number
@@ -43,6 +75,10 @@ export interface GetResult {
   totalSize?: number
   /** MIME type from the store, when known. */
   contentType?: string
+  /** Unquoted, as in `Entry.etag`. */
+  etag?: string
+  /** ISO-8601, as in `Entry.lastModified`. */
+  lastModified?: string
 }
 
 export interface StoreCapabilities {
@@ -53,11 +89,32 @@ export interface StoreCapabilities {
 
 export interface Store {
   /** List one page of entries under `prefix`. The store presents directories
-   *  as entries with `isDir: true` and `key` ending in `/`. */
+   *  as entries with `isDir: true` and `key` ending in `/`.
+   *
+   *  Pages are consecutive in key order (`compareKeys`, UTF-8 byte order):
+   *  every key on a page sorts before every key on the next. Within a page
+   *  the order is the store's to choose, and `<DirListing>` shows it as is;
+   *  the built-in stores put directories first. The S3 facade
+   *  (`createS3Handlers`) sorts each page, and relies on the rest. */
   list(prefix: string, opts?: ListOptions): Promise<ListResult>
+
+  /** Optional: every file under `prefix`, recursively, in key order, with
+   *  no directory entries. `prefix` is a plain string prefix, as in S3:
+   *  `data/20` matches `data/2024/q1.csv`. What the S3 facade answers
+   *  delimiter-less listings with (`aws s3 sync`, rclone, DuckDB globs);
+   *  without it, the facade walks `list()` instead. */
+  listAll?(prefix: string, opts?: ListAllOptions): Promise<ListResult>
 
   /** Fetch one object's bytes, optionally a byte range. Throws on 404. */
   get(path: string, range?: Range): Promise<GetResult>
+
+  /** Optional: one object's metadata, without reading it. Throws on 404.
+   *  Servers otherwise answer `HEAD` with a 1-byte ranged `get`. */
+  head?(path: string): Promise<HeadResult>
+
+  /** Optional: like `get`, but streamed, so a server can pass a large
+   *  object through without holding it. Throws on 404. */
+  getStream?(path: string, range?: Range): Promise<GetStreamResult>
 
   /** Optional metadata. UI can use this to disable features the store
    *  doesn't support (e.g. zip preview when `range` is false). */

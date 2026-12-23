@@ -29,6 +29,7 @@
  *  See `specs/tree-sources-and-treemap.md`.
  */
 import { parquetMetadataAsync, parquetRead, type Compressors, type FileMetaData } from 'hyparquet'
+import { compareKeys } from '../keys'
 import { asyncBufferFromStore, type AsyncBuffer } from '../react/asyncBuffer'
 import { NotFoundError, type Store } from '../types'
 import { withDefaultCompressors } from './parquetCompressors'
@@ -125,19 +126,8 @@ function statNumber(v: unknown): number | undefined {
 }
 
 /** Code-point order, which is UTF-8 byte order — what parquet's string
- *  statistics use. (JS `<` compares UTF-16 units, which disagrees past
- *  the BMP.) */
-function cmpBytes(a: string, b: string): number {
-  if (a === b) return 0
-  const ai = a[Symbol.iterator](), bi = b[Symbol.iterator]()
-  for (;;) {
-    const x = ai.next(), y = bi.next()
-    if (x.done) return y.done ? 0 : -1
-    if (y.done) return 1
-    const cx = x.value.codePointAt(0)!, cy = y.value.codePointAt(0)!
-    if (cx !== cy) return cx - cy
-  }
-}
+ *  statistics use. */
+const cmpBytes = compareKeys
 
 function inRange(p: string, r: DepthRange): boolean {
   if (r.lo !== undefined && cmpBytes(p, r.lo) < 0) return false

@@ -13,25 +13,37 @@
  * SigV4 URL.
  */
 import { AwsV4Signer } from 'aws4fetch'
-import type { Entry, GetResult, ListOptions, ListResult, Range, Store } from '../types'
+import type { Entry, GetResult, GetStreamResult, HeadResult, ListAllOptions, ListOptions, ListResult, Range, Store } from '../types'
 import { ForbiddenPathError, NotFoundError } from '../types'
+import { scopedListAll } from './_listAll'
 
 /** Cloudflare's `R2Bucket` shape — minimal subset we use. Avoid pulling in
  *  `@cloudflare/workers-types` as a dep so non-CFW consumers can install
  *  the package without a phantom type. Exported for tests / mock impls. */
 export interface R2Bucket {
-  list(opts: { prefix?: string; delimiter?: string; cursor?: string; limit?: number }): Promise<{
-    objects: Array<{ key: string; size: number; uploaded: Date; httpMetadata?: { contentType?: string } }>
+  list(opts: { prefix?: string; delimiter?: string; cursor?: string; limit?: number; startAfter?: string }): Promise<{
+    objects: Array<R2ObjectMeta & { key: string }>
     delimitedPrefixes?: string[]
     truncated: boolean
     cursor?: string
   }>
-  get(key: string, opts?: { range?: { offset: number; length: number } }): Promise<{
+  get(key: string, opts?: { range?: { offset: number; length: number } }): Promise<(R2ObjectMeta & {
     body: ReadableStream<Uint8Array>
     arrayBuffer: () => Promise<ArrayBuffer>
-    size: number
-    httpMetadata?: { contentType?: string }
-  } | null>
+  }) | null>
+  /** Metadata only. Optional here so test doubles needn't have it; a real
+   *  binding always does, and `R2Store` then offers `head`. */
+  head?(key: string): Promise<R2ObjectMeta | null>
+}
+
+/** The parts of an `R2Object` `R2Store` reads. `etag` and `uploaded` are
+ *  optional here so test doubles needn't fake them; a real binding always
+ *  sends both. */
+export interface R2ObjectMeta {
+  size: number
+  etag?: string
+  uploaded?: Date
+  httpMetadata?: { contentType?: string }
 }
 
 export interface R2PresignOptions {
@@ -123,12 +135,7 @@ export function R2Store(bucket: R2Bucket, opts: R2StoreOptions = {}): Store {
       }
       for (const obj of result.objects ?? []) {
         if (obj.key === p) continue  // self-as-zero-byte-object pattern (R2 console)
-        entries.push({
-          key: obj.key,
-          size: obj.size,
-          lastModified: obj.uploaded.toISOString(),
-          isDir: false,
-        })
+        entries.push(fileEntry(obj.key, obj))
       }
       entries.sort((a, b) => {
         if (a.isDir !== b.isDir) return a.isDir ? -1 : 1
@@ -139,15 +146,48 @@ export function R2Store(bucket: R2Bucket, opts: R2StoreOptions = {}): Store {
       return out
     },
 
+    async listAll(prefix, opts: ListAllOptions = {}): Promise<ListResult> {
+      return scopedListAll(allowedPrefixes, prefix, opts, 1000, async (p, o) => {
+        const result = await bucket.list({
+          prefix: p,
+          limit: o.limit ?? 1000,
+          ...(o.cursor ? { cursor: o.cursor } : {}),
+          ...(o.startAfter !== undefined ? { startAfter: o.startAfter } : {}),
+        })
+        // Keys ending in `/` are the R2 console's folder markers, not files.
+        const entries = (result.objects ?? []).filter(obj => !obj.key.endsWith('/')).map(obj => fileEntry(obj.key, obj))
+        const out: ListResult = { entries }
+        if (result.truncated && result.cursor) out.cursor = result.cursor
+        return out
+      })
+    },
+
     async get(path: string, range?: Range): Promise<GetResult> {
       checkPrefix(path, 'get path')
       const obj = await bucket.get(path, range ? { range: { offset: range.offset, length: range.length } } : undefined)
       if (!obj) throw new NotFoundError(path)
       const bytes = new Uint8Array(await obj.arrayBuffer())
-      const out: GetResult = { bytes, totalSize: obj.size }
-      if (obj.httpMetadata?.contentType) out.contentType = obj.httpMetadata.contentType
-      return out
+      return { bytes, totalSize: obj.size, ...meta(obj) }
     },
+
+    async getStream(path: string, range?: Range): Promise<GetStreamResult> {
+      checkPrefix(path, 'get path')
+      const obj = await bucket.get(path, range ? { range: { offset: range.offset, length: range.length } } : undefined)
+      if (!obj) throw new NotFoundError(path)
+      const size = range ? Math.max(0, Math.min(range.length, obj.size - range.offset)) : obj.size
+      return { body: obj.body, size, totalSize: obj.size, ...meta(obj) }
+    },
+
+    ...(bucket.head
+      ? {
+          async head(path: string): Promise<HeadResult> {
+            checkPrefix(path, 'head path')
+            const obj = await bucket.head!(path)
+            if (!obj) throw new NotFoundError(path)
+            return { size: obj.size, ...meta(obj) }
+          },
+        }
+      : {}),
 
     capabilities: { range: true },
 
@@ -170,6 +210,21 @@ export function R2Store(bucket: R2Bucket, opts: R2StoreOptions = {}): Store {
         }
       : {}),
   }
+}
+
+function fileEntry(key: string, obj: R2ObjectMeta): Entry {
+  const e: Entry = { key, size: obj.size, isDir: false }
+  if (obj.uploaded) e.lastModified = obj.uploaded.toISOString()
+  if (obj.etag) e.etag = obj.etag
+  return e
+}
+
+function meta(obj: R2ObjectMeta): Omit<HeadResult, 'size'> {
+  const out: Omit<HeadResult, 'size'> = {}
+  if (obj.httpMetadata?.contentType) out.contentType = obj.httpMetadata.contentType
+  if (obj.etag) out.etag = obj.etag
+  if (obj.uploaded) out.lastModified = obj.uploaded.toISOString()
+  return out
 }
 
 async function presignR2Url(presign: R2PresignOptions, path: string, expiresIn?: number): Promise<string> {

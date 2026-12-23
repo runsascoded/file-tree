@@ -1,111 +1,27 @@
-/** Tests for `GcsStore`. Uses a hand-rolled fake GCS server (fetch impl
- *  that translates the S3-compat XML API into calls against an
- *  in-memory `MockStore`). Runs the full conformance harness through it
+/** Tests for `GcsStore`. Uses a fake GCS server (the S3 facade,
+ *  `createS3Handlers`, over an in-memory `MockStore`). Runs the full conformance harness through it
  *  in all three auth modes (unsigned, HMAC, bearer), plus targeted
  *  assertions on URL shape, auth-header shape, and presign shape. */
 import { describe, expect, it } from 'vitest'
 import { MockStore } from '../src/stores/mock'
 import { GcsStore } from '../src/stores/gcs'
-import type { Range, Store } from '../src/types'
+import { createS3Handlers } from '../src/server/s3'
+import type { Store } from '../src/types'
 import { CONFORMANCE_FIXTURE, runStoreConformance } from '../src/test/conformance'
 
-/** Fake `fetch` for GCS's S3-interop endpoint. Path-style URLs at
- *  `storage.googleapis.com`. Translates ListObjectsV2 + GetObject
- *  requests into calls against an in-memory `MockStore`. */
-function fakeGcsFetch(backing: Store, bucket: string) {
-  const expectedHost = 'storage.googleapis.com'
-  function xmlEscape(s: string): string {
-    return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-  }
-  function parseRange(h: string | null): Range | undefined {
-    if (!h) return undefined
-    const m = h.match(/^bytes=(\d+)-(\d+)$/)
-    if (!m) return undefined
-    return { offset: parseInt(m[1], 10), length: parseInt(m[2], 10) - parseInt(m[1], 10) + 1 }
-  }
-
-  const f: typeof globalThis.fetch = async (input, init) => {
+/** Fake `fetch` for GCS's S3-interop endpoint: path-style URLs at
+ *  `storage.googleapis.com`, answered by the S3 facade over `backing`.
+ *  Signatures (SigV4 or bearer) are ignored, as the facade ignores them. */
+function fakeGcsFetch(backing: Store, bucket: string): typeof globalThis.fetch {
+  const facade = createS3Handlers({ buckets: { [bucket]: backing } })
+  return async (input, init) => {
     // aws4fetch signs then calls global fetch with a `Request`; other
-    // callers pass a URL string. Normalize both — reading `.url` gives
-    // us the full URL for a Request, whereas `.toString()` yields
-    // `[object Request]` (a bug that dogged the S3 fake fetch too).
-    let urlStr: string
-    let headers: Headers
-    if (input instanceof Request) {
-      urlStr = input.url
-      headers = new Headers(input.headers)
-    } else {
-      urlStr = typeof input === 'string' ? input : (input as URL).toString()
-      headers = new Headers(init?.headers)
-    }
-    const url = new URL(urlStr)
-    if (url.host !== expectedHost) {
-      return new Response(`unexpected host: ${url.host}`, { status: 400 })
-    }
-    // Path-style: /<bucket>/<key>
-    const path = url.pathname.replace(/^\//, '')
-    const slash = path.indexOf('/')
-    const bkt = slash === -1 ? path : path.slice(0, slash)
-    const rest = slash === -1 ? '' : path.slice(slash + 1)
-    if (bkt !== bucket) {
-      return new Response(`unexpected bucket: ${bkt}`, { status: 400 })
-    }
-
-    // ListObjectsV2: /<bucket>/?list-type=2&prefix=...
-    if (url.searchParams.get('list-type') === '2') {
-      const prefix = url.searchParams.get('prefix') ?? ''
-      const cursor = url.searchParams.get('continuation-token') ?? undefined
-      const limit = parseInt(url.searchParams.get('max-keys') ?? '1000', 10)
-      const opts = cursor ? { cursor, limit } : { limit }
-      const r = await backing.list(prefix, opts)
-      const dirs = r.entries.filter(e => e.isDir)
-      const files = r.entries.filter(e => !e.isDir)
-      const parts: string[] = [
-        '<?xml version="1.0" encoding="UTF-8"?>',
-        // GCS's XML API uses the historical S3 XMLNS.
-        '<ListBucketResult xmlns="http://doc.s3.amazonaws.com/2006-03-01">',
-        `  <Name>${xmlEscape(bucket)}</Name>`,
-        `  <Prefix>${xmlEscape(prefix)}</Prefix>`,
-        `  <Delimiter>/</Delimiter>`,
-        `  <KeyCount>${files.length}</KeyCount>`,
-        `  <IsTruncated>${r.cursor ? 'true' : 'false'}</IsTruncated>`,
-      ]
-      if (r.cursor) parts.push(`  <NextContinuationToken>${xmlEscape(r.cursor)}</NextContinuationToken>`)
-      for (const d of dirs) parts.push(`  <CommonPrefixes><Prefix>${xmlEscape(d.key)}</Prefix></CommonPrefixes>`)
-      for (const fEntry of files) {
-        parts.push(
-          `  <Contents>`,
-          `    <Key>${xmlEscape(fEntry.key)}</Key>`,
-          `    <LastModified>${xmlEscape(fEntry.lastModified ?? '')}</LastModified>`,
-          `    <Size>${fEntry.size ?? 0}</Size>`,
-          `  </Contents>`,
-        )
-      }
-      parts.push('</ListBucketResult>')
-      return new Response(parts.join('\n'), { status: 200, headers: { 'Content-Type': 'application/xml' } })
-    }
-
-    // GetObject: /<bucket>/<key>[Range: bytes=a-b]
-    const key = decodeURIComponent(rest)
-    const range = parseRange(headers.get('Range'))
-    try {
-      const r = await backing.get(key, range)
-      const headers = new Headers()
-      headers.set('Content-Length', String(r.bytes.byteLength))
-      if (r.contentType) headers.set('Content-Type', r.contentType)
-      if (range && r.totalSize != null) {
-        headers.set('Content-Range', `bytes ${range.offset}-${range.offset + r.bytes.byteLength - 1}/${r.totalSize}`)
-        return new Response(r.bytes as BodyInit, { status: 206, headers })
-      }
-      return new Response(r.bytes as BodyInit, { status: 200, headers })
-    } catch (e) {
-      if (e instanceof Error && e.name === 'NotFoundError') {
-        return new Response(`<Error><Code>NoSuchKey</Code></Error>`, { status: 404 })
-      }
-      throw e
-    }
+    // callers pass a URL string.
+    const req = new Request(input instanceof Request ? input : String(input), init)
+    const host = new URL(req.url).host
+    if (host !== 'storage.googleapis.com') return new Response(`unexpected host: ${host}`, { status: 400 })
+    return (await facade.handle(req)) ?? new Response('no route', { status: 404 })
   }
-  return f
 }
 
 describe('GcsStore (conformance via fake GCS fetch — unsigned)', () => {
@@ -159,7 +75,10 @@ describe('GcsStore (conformance via fake GCS fetch — HMAC/SigV4)', () => {
     }
     return {
       list: (prefix, opts) => wrap(() => inner.list(prefix, opts)),
+      listAll: (prefix, opts) => wrap(() => inner.listAll!(prefix, opts)),
       get: (path, range) => wrap(() => inner.get(path, range)),
+      head: path => wrap(() => inner.head!(path)),
+      getStream: (path, range) => wrap(() => inner.getStream!(path, range)),
       capabilities: inner.capabilities,
     }
   })

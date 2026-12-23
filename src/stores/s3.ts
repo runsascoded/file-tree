@@ -101,7 +101,10 @@ export function S3Store(opts: S3StoreOptions): Store {
 
   return {
     list: core.list,
+    listAll: core.listAll,
     get: core.get,
+    head: core.head,
+    getStream: core.getStream,
     capabilities: { range: true },
 
     // Names the bucket in the breadcrumb root, which otherwise reads

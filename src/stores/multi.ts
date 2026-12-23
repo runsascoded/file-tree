@@ -18,8 +18,10 @@
  * `range` capability is the AND of all children — if any child can't
  * range-read, neither can the composite.
  */
-import type { Entry, GetResult, GetUrlOptions, ListOptions, ListResult, Range, Store } from '../types'
+import { compareKeys } from '../keys'
+import type { Entry, GetResult, GetStreamResult, GetUrlOptions, HeadResult, ListAllOptions, ListOptions, ListResult, Range, Store } from '../types'
 import { NotFoundError } from '../types'
+import { concatListAll } from './_listAll'
 
 export type MultiStoreInput = Record<string, Store>
 
@@ -31,6 +33,7 @@ export function MultiStore(children: MultiStoreInput): Store {
     }
   }
   const sortedNames = [...names].sort()
+  const every = (has: (s: Store) => boolean) => names.length > 0 && names.every(n => has(children[n]))
 
   function split(path: string): { name: string; child: Store; rest: string } | null {
     const slashIdx = path.indexOf('/')
@@ -70,8 +73,67 @@ export function MultiStore(children: MultiStoreInput): Store {
     },
 
     capabilities: {
-      range: names.length > 0 && names.every(n => children[n].capabilities?.range === true),
+      range: every(s => s.capabilities?.range === true),
     },
+
+    // `listAll`, `head` and `getStream` follow the same all-or-nothing rule
+    // as `getUrl` below: a server checks for each once, not per path.
+    ...(every(s => typeof s.listAll === 'function')
+      ? {
+          async listAll(prefix: string, opts: ListAllOptions = {}): Promise<ListResult> {
+            // A prefix past the first `/` is inside one child; one before it
+            // (`''`, or a partial name) spans each child it's a prefix of,
+            // in key order of `<name>/`.
+            const slash = prefix.indexOf('/')
+            const targets = slash >= 0
+              ? (children[prefix.slice(0, slash)] ? [{ name: prefix.slice(0, slash), rest: prefix.slice(slash + 1) }] : [])
+              : names
+                  .filter(n => `${n}/`.startsWith(prefix))
+                  .sort((a, b) => compareKeys(`${a}/`, `${b}/`))
+                  .map(name => ({ name, rest: '' }))
+            return concatListAll(
+              targets.map(({ name, rest }) => {
+                const base = `${name}/`
+                return {
+                  base,
+                  async listAll(o) {
+                    const r = await children[name].listAll!(rest, {
+                      limit: o.limit,
+                      ...(o.cursor ? { cursor: o.cursor } : {}),
+                      ...(o.startAfter !== undefined ? { startAfter: o.startAfter.slice(base.length) } : {}),
+                    })
+                    const out: ListResult = { entries: r.entries.map(e => ({ ...e, key: base + e.key })) }
+                    if (r.cursor) out.cursor = r.cursor
+                    return out
+                  },
+                }
+              }),
+              opts,
+              1000,
+            )
+          },
+        }
+      : {}),
+
+    ...(every(s => typeof s.head === 'function')
+      ? {
+          async head(path: string): Promise<HeadResult> {
+            const s = split(path)
+            if (!s) throw new NotFoundError(path)
+            return s.child.head!(s.rest)
+          },
+        }
+      : {}),
+
+    ...(every(s => typeof s.getStream === 'function')
+      ? {
+          async getStream(path: string, range?: Range): Promise<GetStreamResult> {
+            const s = split(path)
+            if (!s) throw new NotFoundError(path)
+            return s.child.getStream!(s.rest, range)
+          },
+        }
+      : {}),
 
     // Only expose `getUrl` if *every* child can produce one — that way
     // the UI's "is download supported here?" check is a simple

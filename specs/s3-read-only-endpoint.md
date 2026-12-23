@@ -156,3 +156,19 @@ njt and path each get their own spec, in their own repo, to mount it:
 
 [njt.hccs.dev]: https://njt.hccs.dev/files
 [pa.hccs.dev]: https://pa.hccs.dev
+
+## Status
+
+**Built** (first commit):
+- `createS3Handlers` in `src/server/s3.ts`, exported from `@rdub/file-tree/server` (string-template XML, nothing heavy). Every operation in the table; request ids; S3 error XML (`InvalidRange` also sends `RangeRequested` / `ActualObjectSize`, and `Content-Range: bytes */size`).
+- `Store` gains `listAll?`, `head?`, `getStream?`; `Entry.etag`, `GetResult.etag` / `.lastModified`. `MockStore`, `R2Store`, `S3Store` and `GcsStore` have all three; `MultiStore` when every child does (the same all-or-nothing rule as `getUrl`). `R2Bucket`'s subset gains `startAfter` and an optional `head`.
+- Scoped stores (`prefixes`) list across their allowed prefixes for a `listAll` above them, and refuse others, as `list` does (`src/stores/_listAll.ts`).
+- Ranges: `src/server/range.ts` parses `bytes=a-b`, `a-`, `-n`. Open and suffix ranges `HEAD` first; closed ones go straight to the store, which may clamp (then the facade checks the start against `totalSize`) or refuse (then it `HEAD`s, and answers 416 or retries with the range that fits).
+- Continuation tokens are `ft1.` + base64url JSON, and v1's `NextMarker` is one too; a v1 `marker` that doesn't decode as ours is a key. A `listAll` token is the last key (resumed with `startAfter`). A walk's token is a stack of `[cursor, last]` per directory (a frame's directory is its parent's `last`), so a page re-fetches one store page rather than re-listing directories from their start. Both ask for one key more than `max-keys`, so `IsTruncated` is exact.
+- Tests: `test/s3-facade.test.ts` (golden XML and parsed pages for each listing case, ListBuckets, GetBucketLocation, HeadBucket, base paths, every error code, the Range forms with and without `head`/`getStream`, 304s, `response-*`, signed and presigned requests, hidden prefixes, listAll ≡ walk over 7 prefixes × 6 page sizes and 5 `start-after`s, and the walk's resume cost). `S3Store` and `GcsStore` (unsigned, bearer, and SigV4-signed) run the conformance suite through the facade, replacing their hand-rolled fakes; `R2Store` runs it against a new fake bucket (`test/fakeR2.ts`).
+
+**Changed from the spec:**
+- **Key order.** Requiring stores to list in key order would reorder every listing in the UI: `<DirListing>` shows a store's order, and the shipped stores put directories first within a page. The facade only needs pages to be consecutive key ranges, and sorts each page itself. That's the documented contract and the conformance check. Only `MockStore` broke it (it sorted directories first before paging); it now pages in key order and then shows each page directories first.
+- **Docs** went to `docs/s3.md` (linked from the README's docs table), as the README is now an index of `docs/` pages.
+
+**Next:** `/get` on `head` / `getStream` and the wider ranges (separate commit); mount on the demo Worker at `/v1/s3` (the site already has an `/s3` route) and run the real clients under `wrangler dev`.

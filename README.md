@@ -35,6 +35,7 @@ Swap `MockStore` for `S3Store`, `GcsStore`, `R2Store` (in a Worker) or `HttpStor
 | [Stores](docs/stores.md) | The `Store` interface and every shipped implementation's options |
 | [Quick start](docs/quick-start.md) | R2 + Cloudflare Worker + React; the server handlers |
 | [Downloads](docs/downloads.md) | Public, presigned, or proxied download URLs |
+| [S3 API](docs/s3.md) | A read-only, anonymous S3 endpoint over any store: `aws s3 sync`, rclone, DuckDB, pandas, polars |
 | [Listings](docs/listings.md) | Row counts, previews in place, READMEs |
 | [Viewers](docs/viewers.md) | Per-format renderers, the viewer registry, customizing one |
 | [Tables](docs/tables.md) | Parquet / CSV / in-memory tables: cell hooks, ditto runs, path elision, row groups |

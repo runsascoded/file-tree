@@ -9,8 +9,11 @@ Live: [MockStore](https://file-tree.rbw.sh/mock), [HttpStore](https://file-tree.
 ```ts
 interface Store {
   list(prefix, opts?): Promise<{ entries: Entry[]; cursor?: string }>
-  get(path, range?): Promise<{ bytes: Uint8Array; totalSize?: number; contentType?: string }>
+  get(path, range?): Promise<{ bytes: Uint8Array; totalSize?: number; contentType?: string; etag?; lastModified? }>
   capabilities?: { range: boolean }
+  listAll?(prefix, opts?: { cursor?, limit?, startAfter? }): Promise<ListResult>  // every file under a prefix
+  head?(path): Promise<{ size; contentType?; etag?; lastModified? }>             // metadata, no bytes
+  getStream?(path, range?): Promise<{ body: ReadableStream; size; totalSize; … }>  // bytes, unbuffered
   getUrl?(path): string                                                   // sync, public/static URL
   getDownloadUrl?(path, opts?: { expiresIn? }): Promise<string>           // async, signed/dynamic URL
   getZipEntries?(path): Promise<ZipEntriesResult>                         // server-side zip
@@ -18,9 +21,17 @@ interface Store {
 }
 ```
 
-An `Entry` is `{ key, isDir, size?, lastModified?, rows? }`. Give what the store knows; listings leave out a column nothing fills. `rows` is a table file's [row count](listings.md#row-counts).
+An `Entry` is `{ key, isDir, size?, lastModified?, etag?, rows? }`. Give what the store knows; listings leave out a column nothing fills. `rows` is a table file's [row count](listings.md#row-counts); `etag` is unquoted, and for R2 and S3 the MD5 of a single-part upload.
 
 `list` + `get` are required; the rest are optional capabilities the UI uses when present (download anchor, server-accelerated zip preview, etc.).
+
+**Key order.** `list`'s pages are consecutive in key order (UTF-8 bytes, `compareKeys` from the package root): every key on a page sorts before every key on the next. Within a page the order is the store's; the shipped stores put directories first, and `<DirListing>` shows a page as it comes. The [S3 API](s3.md) sorts each page, and relies on the rest. `runStoreConformance` checks it.
+
+**`listAll`, `head`, `getStream`** are what the [S3 API](s3.md) prefers, and every shipped store but `HttpStore` has them (`MultiStore` when all its children do):
+
+- `listAll(prefix)` lists every file under `prefix`, recursively, in key order, with no directory entries. `prefix` is a plain string prefix, as in S3 (`data/20` matches `data/2024/q1.csv`), and `startAfter` takes any key. Without it, the S3 API walks `list()`.
+- `head(path)` gives the size and metadata without reading; without it, a server's `HEAD` is a 1-byte ranged `get`.
+- `getStream(path, range?)` passes bytes through without buffering them (a Worker has 128 MB).
 
 **`describe()`** is optional and display-only: what the store is fronting, for the breadcrumb root. Without it the root crumb reads `root`, which hides the one thing a reader can't infer from the page — *which* bucket they're looking at.
 

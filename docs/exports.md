@@ -4,7 +4,7 @@ Every entry point, and the optional peer each one needs.
 
 | Path | What |
 |---|---|
-| `@rdub/file-tree` | `Store` types, `NotFoundError`, `ZipEntry` types |
+| `@rdub/file-tree` | `Store` types, `NotFoundError`, `ZipEntry` types, `compareKeys` (key order) |
 | `@rdub/file-tree/react` | `<FileTree>`, `<DirListing>`, `<TextViewer>`, `<Breadcrumb>`, `<MediaViewer>`, `<ZipEntryList>`, `<ZipEntryPreview>`, `parsePath`, `asyncBufferFromStore`, `breakable`, `Tip`/`TooltipProvider`/`TooltipProps` ([tooltips](theming.md#tooltips)), `AUDIO`/`CODE_LANG`/`MarkdownRenderer`/`ParquetRenderer`/`ViewerActionCtx`/`CellRenderer`/`CrumbRenderer` |
 | `@rdub/file-tree/stores` | Every `Store` impl, plus the `Store` / `Entry` / … types |
 | `@rdub/file-tree/stores/r2` | `R2Store`, `R2StoreOptions`, `R2PresignOptions` |
@@ -12,7 +12,7 @@ Every entry point, and the optional peer each one needs.
 | `@rdub/file-tree/stores/http` | `HttpStore`, `HttpStoreOptions` |
 | `@rdub/file-tree/stores/multi` | `MultiStore` |
 | `@rdub/file-tree/stores/mock` | `MockStore` (in-memory) |
-| `@rdub/file-tree/server` | `createHandlers` (HTTP endpoints over any Store) |
+| `@rdub/file-tree/server` | `createHandlers` (HTTP endpoints over any Store); `createS3Handlers` (a read-only, anonymous [S3 API](s3.md) over Stores) |
 | `@rdub/file-tree/server/tree` | `createTreeHandlers` (HTTP endpoints over any `TreeSource`) |
 | `@rdub/file-tree/renderers/treeSource` | `TreeSource` types, `TreeTooLargeError`, `SnapshotNotFoundError`, `diffLevels` |
 | `@rdub/file-tree/renderers/walkTreeSource` | `walkTreeSource` (also re-exported from `/react`) |

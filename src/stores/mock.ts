@@ -10,7 +10,8 @@
  *     'foo/bar/b.txt': new Uint8Array([1, 2, 3]),
  *   })
  */
-import type { Entry, GetResult, ListOptions, ListResult, Range, Store } from '../types'
+import { compareKeys, maxKey } from '../keys'
+import type { Entry, GetResult, GetStreamResult, HeadResult, ListAllOptions, ListOptions, ListResult, Range, Store } from '../types'
 import { NotFoundError } from '../types'
 
 export interface MockStoreFile {
@@ -44,6 +45,18 @@ function toFile(v: string | Uint8Array | MockStoreFile, defaultLM: string | unde
   return { ...v, lastModified: v.lastModified ?? defaultLM }
 }
 
+function fileEntry(key: string, file: MockStoreFile): Entry {
+  const e: Entry = { key, size: file.bytes.byteLength, isDir: false }
+  if (file.lastModified) e.lastModified = file.lastModified
+  return e
+}
+
+function slice(file: MockStoreFile, range: Range | undefined): Uint8Array {
+  if (!range) return file.bytes
+  const total = file.bytes.byteLength
+  return file.bytes.slice(Math.max(0, range.offset), Math.min(total, range.offset + range.length))
+}
+
 export function MockStore(input: MockStoreInput, opts: MockStoreOptions = {}): Store {
   const pageSize = opts.pageSize ?? DEFAULT_PAGE_SIZE
   const defaultLM = opts.defaultLastModified === null ? undefined : opts.defaultLastModified ?? DEFAULT_LM
@@ -67,37 +80,73 @@ export function MockStore(input: MockStoreInput, opts: MockStoreOptions = {}): S
         if (slashIdx >= 0) {
           dirs.add(p + rest.slice(0, slashIdx) + '/')
         } else {
-          const e: Entry = { key, size: file.bytes.byteLength, isDir: false }
-          if (file.lastModified) e.lastModified = file.lastModified
-          fileEntries.push(e)
+          fileEntries.push(fileEntry(key, file))
         }
       }
+      // Pages are consecutive in key order, as R2's and S3's are; each is
+      // then shown directories first.
       const all: Entry[] = [
-        ...Array.from(dirs).sort().map(key => ({ key, isDir: true } as Entry)),
-        ...fileEntries.sort((a, b) => a.key.localeCompare(b.key)),
-      ]
+        ...Array.from(dirs).map(key => ({ key, isDir: true } as Entry)),
+        ...fileEntries,
+      ].sort((a, b) => compareKeys(a.key, b.key))
       // Page using the (decoded) cursor as a numeric offset. We
       // base64-encode it just to mimic real stores' opaque cursors.
       const offset = listOpts.cursor ? parseInt(atob(listOpts.cursor), 10) : 0
       const limit = listOpts.limit ?? pageSize
       const page = all.slice(offset, offset + limit)
       const nextOffset = offset + page.length
-      const result: ListResult = { entries: page }
+      const result: ListResult = {
+        entries: [
+          ...page.filter(e => e.isDir),
+          ...page.filter(e => !e.isDir).sort((a, b) => a.key.localeCompare(b.key)),
+        ],
+      }
       if (nextOffset < all.length) result.cursor = btoa(String(nextOffset))
+      return result
+    },
+
+    async listAll(prefix, listOpts: ListAllOptions = {}): Promise<ListResult> {
+      // The cursor is the last key listed; resuming is `startAfter` it.
+      const after = maxKey(listOpts.startAfter, listOpts.cursor)
+      const keys = Array.from(files.keys())
+        .filter(k => k.startsWith(prefix) && !k.endsWith('/') && (after === undefined || compareKeys(k, after) > 0))
+        .sort(compareKeys)
+      const limit = listOpts.limit ?? pageSize
+      const entries = keys.slice(0, limit).map(key => fileEntry(key, files.get(key)!))
+      const result: ListResult = { entries }
+      if (keys.length > limit) result.cursor = entries[entries.length - 1].key
       return result
     },
 
     async get(path: string, range?: Range): Promise<GetResult> {
       const file = files.get(path)
       if (!file) throw new NotFoundError(path)
-      const total = file.bytes.byteLength
-      const out: GetResult = { bytes: file.bytes, totalSize: total }
+      const out: GetResult = { bytes: slice(file, range), totalSize: file.bytes.byteLength }
       if (file.contentType) out.contentType = file.contentType
-      if (range) {
-        const start = Math.max(0, range.offset)
-        const end = Math.min(total, range.offset + range.length)
-        out.bytes = file.bytes.slice(start, end)
+      if (file.lastModified) out.lastModified = file.lastModified
+      return out
+    },
+
+    async head(path: string): Promise<HeadResult> {
+      const file = files.get(path)
+      if (!file) throw new NotFoundError(path)
+      const out: HeadResult = { size: file.bytes.byteLength }
+      if (file.contentType) out.contentType = file.contentType
+      if (file.lastModified) out.lastModified = file.lastModified
+      return out
+    },
+
+    async getStream(path: string, range?: Range): Promise<GetStreamResult> {
+      const file = files.get(path)
+      if (!file) throw new NotFoundError(path)
+      const bytes = slice(file, range)
+      const out: GetStreamResult = {
+        body: new ReadableStream({ start(c) { c.enqueue(bytes); c.close() } }),
+        size: bytes.byteLength,
+        totalSize: file.bytes.byteLength,
       }
+      if (file.contentType) out.contentType = file.contentType
+      if (file.lastModified) out.lastModified = file.lastModified
       return out
     },
 

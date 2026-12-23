@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest'
 import { MockStore } from '../src/stores/mock'
 import { MultiStore } from '../src/stores/multi'
 import type { Entry, ListResult, Store } from '../src/types'
+import { NotFoundError } from '../src/types'
 import { CONFORMANCE_FIXTURE, runStoreConformance } from '../src/test/conformance'
 
 /** Wrap a `MultiStore` so the conformance suite (which uses unprefixed
@@ -155,5 +156,43 @@ describe('MultiStore (multi-child semantics)', () => {
     expect(multi.getUrl!('a/foo.txt')).toBe('https://x/foo.txt')
     expect(multi.getUrl!('b/sub/bar')).toBe('https://x/sub/bar')
     expect(() => multi.getUrl!('unknown/x')).toThrow(/no child for/)
+  })
+})
+
+describe('MultiStore listAll', () => {
+  const multi = () => MultiStore({
+    'a-b': MockStore({ 'x.txt': '1' }),
+    a: MockStore({ 'one.txt': 'A1', 'sub/two.txt': 'A2' }),
+    b: MockStore({ 'three.txt': 'B1' }),
+  })
+  const keys = async (store: Store, prefix: string, o = {}) => (await store.listAll!(prefix, o)).entries.map(e => e.key)
+
+  it('lists children in key order of `<name>/` (`a-b/` before `a/`)', async () => {
+    expect(await keys(multi(), '')).toEqual(['a-b/x.txt', 'a/one.txt', 'a/sub/two.txt', 'b/three.txt'])
+  })
+
+  it('routes a prefix past the first `/`, and spans children for a partial name', async () => {
+    expect(await keys(multi(), 'a/s')).toEqual(['a/sub/two.txt'])
+    expect(await keys(multi(), 'a')).toEqual(['a-b/x.txt', 'a/one.txt', 'a/sub/two.txt'])
+    expect(await keys(multi(), 'zz/')).toEqual([])
+  })
+
+  it('startAfter, and paging across children', async () => {
+    expect(await keys(multi(), '', { startAfter: 'a/one.txt' })).toEqual(['a/sub/two.txt', 'b/three.txt'])
+    expect(await keys(multi(), '', { startAfter: 'a-b/' })).toEqual(['a-b/x.txt', 'a/one.txt', 'a/sub/two.txt', 'b/three.txt'])
+    const pages: string[][] = []
+    let cursor: string | undefined
+    do {
+      const r: ListResult = await multi().listAll!('', { limit: 3, ...(cursor ? { cursor } : {}) })
+      pages.push(r.entries.map(e => e.key))
+      cursor = r.cursor
+    } while (cursor)
+    expect(pages).toEqual([['a-b/x.txt', 'a/one.txt', 'a/sub/two.txt'], ['b/three.txt']])
+  })
+
+  it('is absent unless every child has it', () => {
+    const httpLike: Store = { list: async () => ({ entries: [] }), get: async p => { throw new NotFoundError(p) } }
+    const mixed = MultiStore({ a: MockStore({}), b: httpLike })
+    expect([mixed.listAll, mixed.head, mixed.getStream]).toEqual([undefined, undefined, undefined])
   })
 })

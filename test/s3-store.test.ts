@@ -1,101 +1,30 @@
-/** Tests for `S3Store`. Uses a hand-rolled fake S3 server (a fetch impl
- *  that translates S3's REST/XML protocol into calls against an
- *  in-memory `MockStore`). Runs the full conformance harness through it,
- *  plus targeted assertions on URL shape, prefix-scoping, and
- *  Range-header propagation that the harness doesn't cover. */
+/** Tests for `S3Store`. Runs the full conformance harness through the S3
+ *  facade (`createS3Handlers`) over an in-memory `MockStore`, plus
+ *  targeted assertions on URL shape, prefix-scoping, and Range-header
+ *  propagation that the harness doesn't cover. */
 import { describe, expect, it } from 'vitest'
 import { MockStore } from '../src/stores/mock'
 import { S3Store } from '../src/stores/s3'
-import type { Range, Store } from '../src/types'
+import { createS3Handlers } from '../src/server/s3'
+import type { Store } from '../src/types'
 import { CONFORMANCE_FIXTURE, runStoreConformance } from '../src/test/conformance'
 
-/** Build a fake `fetch` that translates S3 ListObjectsV2 + GetObject
- *  requests into calls against an in-memory `MockStore`. Only handles
- *  the slice of the S3 protocol that `S3Store` actually issues. */
-function fakeS3Fetch(backing: Store, bucket: string, region: string) {
-  const expectedHost = `${bucket}.s3.${region}.amazonaws.com`
-  function xmlEscape(s: string): string {
-    return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+/** `fetch` straight into the S3 facade, the way `S3Store` with `endpoint`
+ *  would reach a Worker running it. */
+function facadeFetch(buckets: Record<string, Store>): typeof globalThis.fetch {
+  const facade = createS3Handlers({ buckets })
+  return async (input, init) => {
+    const res = await facade.handle(new Request(input instanceof Request ? input : String(input), init))
+    return res ?? new Response('no route', { status: 404 })
   }
-  function parseRange(h: string | null): Range | undefined {
-    if (!h) return undefined
-    const m = h.match(/^bytes=(\d+)-(\d+)$/)
-    if (!m) return undefined
-    return { offset: parseInt(m[1], 10), length: parseInt(m[2], 10) - parseInt(m[1], 10) + 1 }
-  }
-
-  const f: typeof globalThis.fetch = async (input, init) => {
-    const url = typeof input === 'string' ? new URL(input) : new URL((input as URL | Request).toString())
-    if (url.host !== expectedHost) {
-      return new Response(`unexpected host: ${url.host}`, { status: 400 })
-    }
-
-    // ListObjectsV2: GET /?list-type=2&prefix=...&delimiter=/&max-keys=N[&continuation-token=...]
-    if (url.searchParams.get('list-type') === '2') {
-      const prefix = url.searchParams.get('prefix') ?? ''
-      const cursor = url.searchParams.get('continuation-token') ?? undefined
-      const limit = parseInt(url.searchParams.get('max-keys') ?? '1000', 10)
-      const opts = cursor ? { cursor, limit } : { limit }
-      const r = await backing.list(prefix, opts)
-      const dirs = r.entries.filter(e => e.isDir)
-      const files = r.entries.filter(e => !e.isDir)
-      const parts: string[] = [
-        '<?xml version="1.0" encoding="UTF-8"?>',
-        '<ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/">',
-        `  <Name>${xmlEscape(bucket)}</Name>`,
-        `  <Prefix>${xmlEscape(prefix)}</Prefix>`,
-        `  <Delimiter>/</Delimiter>`,
-        `  <KeyCount>${files.length}</KeyCount>`,
-        `  <IsTruncated>${r.cursor ? 'true' : 'false'}</IsTruncated>`,
-      ]
-      if (r.cursor) parts.push(`  <NextContinuationToken>${xmlEscape(r.cursor)}</NextContinuationToken>`)
-      for (const d of dirs) parts.push(`  <CommonPrefixes><Prefix>${xmlEscape(d.key)}</Prefix></CommonPrefixes>`)
-      for (const fEntry of files) {
-        parts.push(
-          `  <Contents>`,
-          `    <Key>${xmlEscape(fEntry.key)}</Key>`,
-          `    <LastModified>${xmlEscape(fEntry.lastModified ?? '')}</LastModified>`,
-          `    <Size>${fEntry.size ?? 0}</Size>`,
-          `  </Contents>`,
-        )
-      }
-      parts.push('</ListBucketResult>')
-      return new Response(parts.join('\n'), { status: 200, headers: { 'Content-Type': 'application/xml' } })
-    }
-
-    // GetObject: GET /<key>[Range: bytes=a-b]
-    const key = decodeURIComponent(url.pathname.replace(/^\//, ''))
-    const rangeHeader = init?.headers ? new Headers(init.headers).get('Range') : null
-    const range = parseRange(rangeHeader)
-    try {
-      const r = await backing.get(key, range)
-      const headers = new Headers()
-      headers.set('Content-Length', String(r.bytes.byteLength))
-      if (r.contentType) headers.set('Content-Type', r.contentType)
-      if (range && r.totalSize != null) {
-        headers.set('Content-Range', `bytes ${range.offset}-${range.offset + r.bytes.byteLength - 1}/${r.totalSize}`)
-        return new Response(r.bytes as BodyInit, { status: 206, headers })
-      }
-      return new Response(r.bytes as BodyInit, { status: 200, headers })
-    } catch (e) {
-      if (e instanceof Error && e.name === 'NotFoundError') {
-        return new Response(`<Error><Code>NoSuchKey</Code></Error>`, { status: 404 })
-      }
-      throw e
-    }
-  }
-  return f
 }
 
-describe('S3Store (conformance via fake S3 fetch)', () => {
-  runStoreConformance(() => {
-    const backing = MockStore(CONFORMANCE_FIXTURE, { pageSize: 3 })
-    return S3Store({
-      bucket: 'test-bucket',
-      region: 'us-east-1',
-      fetch: fakeS3Fetch(backing, 'test-bucket', 'us-east-1'),
-    })
-  })
+describe('S3Store (conformance via the S3 facade over a MockStore)', () => {
+  runStoreConformance(() => S3Store({
+    bucket: 'test-bucket',
+    endpoint: 'https://s3.example.test',
+    fetch: facadeFetch({ 'test-bucket': MockStore(CONFORMANCE_FIXTURE, { pageSize: 3 }) }),
+  }))
 })
 
 describe('S3Store (request shape)', () => {

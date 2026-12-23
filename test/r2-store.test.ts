@@ -5,6 +5,8 @@
  */
 import { describe, expect, it } from 'vitest'
 import { R2Store } from '../src/stores/r2'
+import { CONFORMANCE_FIXTURE, runStoreConformance } from '../src/test/conformance'
+import { fakeR2Bucket } from './fakeR2'
 
 interface FakeObj {
   key: string
@@ -177,5 +179,46 @@ describe('R2Store getDownloadUrl (presign)', () => {
     const store = R2Store(bucket, { presign })
     const url = new URL(await store.getDownloadUrl!('weird"name.txt'))
     expect(url.searchParams.get('response-content-disposition')).toBe('attachment; filename="weird\\"name.txt"')
+  })
+})
+
+describe('R2Store (conformance via a fake bucket)', () => {
+  runStoreConformance(() => R2Store(fakeR2Bucket(CONFORMANCE_FIXTURE)))
+})
+
+describe('R2Store scoped listAll', () => {
+  const bucket = fakeR2Bucket({
+    'avail/sys/2024.csv': 'a',
+    'gbfs/sys/2024.json': 'g',
+    'gbfs/sys/2025.json': 'gg',
+    'private/secrets.txt': 's',
+  })
+  const store = R2Store(bucket, { prefixes: ['gbfs/', 'avail/'] })
+  const keys = async (prefix: string, o = {}) => (await store.listAll!(prefix, o)).entries.map(e => e.key)
+
+  it('lists each allowed prefix in turn from above them', async () => {
+    expect(await keys('')).toEqual(['avail/sys/2024.csv', 'gbfs/sys/2024.json', 'gbfs/sys/2025.json'])
+    expect(await keys('', { startAfter: 'avail/sys/2024.csv' })).toEqual(['gbfs/sys/2024.json', 'gbfs/sys/2025.json'])
+    expect(await keys('g')).toEqual(['gbfs/sys/2024.json', 'gbfs/sys/2025.json'])
+  })
+
+  it('pages across prefixes with its own cursor', async () => {
+    const p1 = await store.listAll!('', { limit: 2 })
+    expect(p1.entries.map(e => e.key)).toEqual(['avail/sys/2024.csv', 'gbfs/sys/2024.json'])
+    const p2 = await store.listAll!('', { limit: 2, cursor: p1.cursor! })
+    expect([p2.entries.map(e => e.key), p2.cursor]).toEqual([['gbfs/sys/2025.json'], undefined])
+  })
+
+  it('lists inside an allowed prefix directly, and refuses others', async () => {
+    expect(await keys('gbfs/sys/2025')).toEqual(['gbfs/sys/2025.json'])
+    await expect(store.listAll!('private/')).rejects.toMatchObject({ name: 'ForbiddenPathError', message: 'listAll prefix "private/" not under an allowed prefix' })
+  })
+
+  it('carries R2 etags and upload times', async () => {
+    expect((await store.listAll!('avail/')).entries).toEqual([
+      { key: 'avail/sys/2024.csv', size: 1, lastModified: '2026-01-01T00:00:00.000Z', etag: 'etag-18-1', isDir: false },
+    ])
+    expect(await store.head!('avail/sys/2024.csv')).toEqual({ size: 1, etag: 'etag-18-1', lastModified: '2026-01-01T00:00:00.000Z' })
+    await expect(store.head!('private/secrets.txt')).rejects.toMatchObject({ name: 'ForbiddenPathError' })
   })
 })
