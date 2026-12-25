@@ -17,6 +17,8 @@ import { snapshotTreeSource } from '@rdub/file-tree/renderers/snapshotTreeSource
 const treeSource = snapshotTreeSource({ store, path: 'scans' })   // newest scan; `snapshot: '<id>'` pins one
 ```
 
+In split view the two halves point at each other: hovering (or tapping) a row rings its tile, and hovering a tile lights its row. Clicking a file's tile pins it; clicking anywhere else, or Esc, lets it go. A folder's tile opens the folder, as its row does.
+
 ## Snapshot libraries
 
 A snapshot library is a directory of precomputed rollups, one parquet per scan, that any `Store` can serve:

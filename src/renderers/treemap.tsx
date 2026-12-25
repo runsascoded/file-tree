@@ -53,7 +53,7 @@ export interface TreeMapViewProps {
   selectedPath?: string | null
   /** Called to toggle selection when a file (leaf) tile is clicked — the
    *  clicked node's path, or `null` to clear (clicking the selected tile
-   *  again, or clicking the map's empty background). */
+   *  again, pressing anywhere off the map's cells, or Esc). */
   onSelectPath?: (path: string | null) => void
   /** Called with a *directory* tile's tree-relative path when it's clicked,
    *  so the consumer can navigate the browser there (the lockstep model:
@@ -152,6 +152,29 @@ export function TreeMapView({ source, path = '', rootLabel = 'root', height = '7
    *  `<Treemap>`'s own concern — it re-renders off its internal cache,
    *  not ours. Reset when the source or root path changes. */
   const kids = useRef<Map<string, readonly TreeNode[]>>(new Map())
+  const box = useRef<HTMLDivElement>(null)
+
+  // Click-away de-pin: while a tile is selected, a press anywhere but one of
+  // this map's cells clears it (a press on a cell is left to the cell's click,
+  // which toggles). `pointerdown`, not `click`: iOS Safari doesn't dispatch
+  // `click` for a tap on a non-interactive element, so a document `click`
+  // listener never hears a tap on empty page. Esc clears too.
+  useEffect(() => {
+    if (selectedPath == null || onSelectPath == null) return
+    const clear = () => onSelectPath(null)
+    const onDown = (e: PointerEvent) => {
+      const t = e.target
+      if (t instanceof Element && t.closest('.dt-treemap-cell') && box.current?.contains(t)) return
+      clear()
+    }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') clear() }
+    document.addEventListener('pointerdown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [selectedPath, onSelectPath])
 
   useEffect(() => {
     let cancelled = false
@@ -186,15 +209,7 @@ export function TreeMapView({ source, path = '', rootLabel = 'root', height = '7
   if (!root) return <div style={{ opacity: 0.7 }}>Loading treemap…</div>
 
   return (
-    // A click that reaches this outer div (rather than a cell — cells
-    // `stopPropagation`) landed on the map's empty background/gutter, so
-    // clear any pinned selection. Lets you de-pin without having to find
-    // and re-click the exact tile.
-    <div
-      className={className}
-      style={{ height, ...style }}
-      onClick={onSelectPath ? () => onSelectPath(null) : undefined}
-    >
+    <div ref={box} className={className} style={{ height, ...style }}>
       <Treemap<TreeNode>
         root={root}
         formatSize={fmtSize}
@@ -215,8 +230,7 @@ export function TreeMapView({ source, path = '', rootLabel = 'root', height = '7
         // the map's built-in internal drill. With no `onNavigate` wired, the
         // dir click falls through to that internal drill. A *file* tile toggles
         // its selection. `true` marks the click handled so the map skips its
-        // default; `stopPropagation` (the map's own) keeps it off the
-        // background-click de-pin handler above.
+        // default.
         onCellClick={onSelectPath == null && onNavigate == null ? undefined : n => {
           if (n.kind === 'dir') {
             if (onNavigate == null) return

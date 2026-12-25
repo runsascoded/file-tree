@@ -142,26 +142,57 @@ test.describe('MockDemo', () => {
     await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toContainText('samples')
   })
 
-  test('pinning a file tile lights its listing row; a background click clears it', async ({ page }) => {
+  test('pinning a file tile lights its listing row; a press anywhere off the map\'s cells, or Esc, clears it', async ({ page }) => {
     await page.goto('/mock')
     // A *file* tile toggles a persistent selection that lights the matching
     // listing row (the split-view cross-highlight). The row carries no
     // background until pinned.
     const cfgRow = page.getByRole('row').filter({ hasText: 'config.json' })
-    await expect(cfgRow).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+    const cfgTile = page.locator('.dt-treemap-cell', { hasText: 'config.json' }).first()
+    const heading = page.getByRole('heading', { name: 'MockStore demo' })
+    const none = 'rgba(0, 0, 0, 0)'
+    const pinned = 'rgba(74, 158, 255, 0.18)'
+    await expect(cfgRow).toHaveCSS('background-color', none)
 
-    await page.locator('.dt-treemap-cell', { hasText: 'config.json' }).first().click()
-    // Move the cursor off the map: a live hover highlight (grey) intentionally
-    // takes visual priority over the selection, and a real click leaves the
-    // cursor on the tile — so read the selection colour with hover cleared.
-    await page.getByRole('heading', { name: 'MockStore demo' }).hover()
-    await expect(cfgRow).toHaveCSS('background-color', 'rgba(74, 158, 255, 0.18)')
+    const pin = async () => {
+      await cfgTile.click()
+      // Move the cursor off the map: a live hover highlight (grey) takes visual
+      // priority over the selection, and a real click leaves the cursor on the
+      // tile, so read the selection colour with hover cleared. A move is no
+      // press, so it leaves the pin.
+      await heading.hover()
+      await expect(cfgRow).toHaveCSS('background-color', pinned)
+    }
 
-    // Clicking the map's empty background (dispatched on the map container,
-    // which no cell handler stops) clears the pin — you don't have to find
-    // and re-click the exact tile.
-    await page.locator('.dt-treemap-map').dispatchEvent('click')
-    await expect(cfgRow).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+    // A press anywhere off the map's cells clears it: no hunting for the tile.
+    await pin()
+    await heading.click()
+    await expect(cfgRow).toHaveCSS('background-color', none)
+
+    // So does Esc…
+    await pin()
+    await page.keyboard.press('Escape')
+    await expect(cfgRow).toHaveCSS('background-color', none)
+
+    // …and a second click on the same tile (the press on a cell is left to
+    // the cell's own toggle).
+    await pin()
+    await cfgTile.click()
+    await heading.hover()
+    await expect(cfgRow).toHaveCSS('background-color', none)
+  })
+
+  test.describe('on touch', () => {
+    // Tablet-wide, so `config.json`'s tile is big enough to carry its label.
+    test.use({ hasTouch: true, isMobile: true, viewport: { width: 1024, height: 1366 } })
+    test('tapping empty page clears a pinned tile', async ({ page }) => {
+      await page.goto('/mock')
+      const cfgRow = page.getByRole('row').filter({ hasText: 'config.json' })
+      await page.locator('.dt-treemap-cell', { hasText: 'config.json' }).first().tap()
+      await expect(cfgRow).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+      await page.getByRole('heading', { name: 'MockStore demo' }).tap()
+      await expect(cfgRow).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+    })
   })
 
   test('filters entries', async ({ page }) => {
