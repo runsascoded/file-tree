@@ -5,8 +5,10 @@ import { expect, test } from '@playwright/test'
 test.describe('Home (docs browser)', () => {
   test('root lists README + docs and renders the README beneath', async ({ page }) => {
     await page.goto('/')
-    const rows = page.locator('table').first().locator('tbody a')
-    await expect(rows).toHaveText(['📁 docs/', 'README.md'])
+    // The 📁 is a link of its own in the leading column, kept out of the a11y
+    // tree, so the name links are the only ones by role.
+    const rows = page.locator('table').first().locator('tbody').getByRole('link')
+    await expect(rows).toHaveText(['docs/', 'README.md'])
     await expect(page.getByRole('main').getByRole('heading', { level: 1, name: '@rdub/file-tree' })).toBeVisible()
   })
 

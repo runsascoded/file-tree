@@ -32,24 +32,24 @@ test.describe('MockDemo', () => {
     await expect(page.getByRole('link', { name: 'README.md', exact: true })).toBeVisible()
     await expect(page.getByRole('link', { name: 'config.json', exact: true })).toBeVisible()
     await expect(page.getByRole('link', { name: 'config.yaml', exact: true })).toBeVisible()
-    await expect(page.getByRole('link', { name: /^📁\s*docs\/$/ })).toBeVisible()
-    await expect(page.getByRole('link', { name: /^📁\s*data\/$/ })).toBeVisible()
-    await expect(page.getByRole('link', { name: /^📁\s*logs\/$/ })).toBeVisible()
-    await expect(page.getByRole('link', { name: /^📁\s*samples\/$/ })).toBeVisible()
-    await expect(page.getByRole('link', { name: /^📁\s*formats\/$/ })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'docs/', exact: true })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'data/', exact: true })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'logs/', exact: true })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'samples/', exact: true })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'formats/', exact: true })).toBeVisible()
 
     await expect(page.getByText('8 entries')).toBeVisible()
   })
 
   test('navigates into a directory', async ({ page }) => {
     await page.goto('/mock')
-    await page.getByRole('link', { name: /^📁\s*docs\/$/ }).click()
+    await page.getByRole('link', { name: 'docs/', exact: true }).click()
     await expect(page).toHaveURL(/\/mock\/docs\/?$/)
 
     await expect(page.getByRole('link', { name: 'intro.md', exact: true })).toBeVisible()
     await expect(page.getByRole('link', { name: 'squarified-treemaps.pdf', exact: true })).toBeVisible()
-    await expect(page.getByRole('link', { name: /^📁\s*guide\/$/ })).toBeVisible()
-    await expect(page.getByRole('link', { name: /^📁\s*regions\/$/ })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'guide/', exact: true })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'regions/', exact: true })).toBeVisible()
     await expect(page.getByText('4 entries')).toBeVisible()
 
     // The root crumb names the store, not "root" — which bucket you're
@@ -70,7 +70,7 @@ test.describe('MockDemo', () => {
 
     // Drilling in, the level's own rows roll up their subtrees and stay
     // additive with the parent.
-    await page.getByRole('link', { name: /^📁\s*docs\/$/ }).click()
+    await page.getByRole('link', { name: 'docs/', exact: true }).click()
     const guideRow = page.getByRole('row').filter({ hasText: /📁\s*guide\// })
     await expect(guideRow.getByRole('cell').nth(2)).toHaveText('698 B')
     const regionsRow = page.getByRole('row').filter({ hasText: /📁\s*regions\// })

@@ -289,8 +289,11 @@ export function DirListing({ store, prefix, routeBase, rootPrefix = '', q: qExte
     return n === undefined ? cell(e, 'rows', pending(e)) : cell({ ...e, rows: n }, 'rows', n.toLocaleString())
   }
   const expands = (e: Entry) => !e.isDir && !!renderPreview && (typeof expandable === 'function' ? expandable(e) : expandable)
-  const showDisclosure = entries.some(expands)
-  const columnCount = 2 + [showDisclosure, showRows, showModified].filter(Boolean).length
+  // A leading column holds each row's marker: 📁 for a dir, the preview
+  // toggle for an expandable file. Out of the name cell, the names line up
+  // (dirs and files alike) and keep that width for themselves.
+  const showLead = entries.some(e => e.isDir || expands(e))
+  const columnCount = 2 + [showLead, showRows, showModified].filter(Boolean).length
 
   const table = filtered.length === 0
     ? (
@@ -302,7 +305,7 @@ export function DirListing({ store, prefix, routeBase, rootPrefix = '', q: qExte
       <table style={{ borderCollapse: 'collapse', width: '100%' }}>
         <thead>
           <tr style={{ textAlign: 'left', opacity: 0.7 }}>
-            {showDisclosure && <td style={{ padding: 0, width: 0 }} />}
+            {showLead && <td style={{ padding: 0, width: 0 }} />}
             <th style={{ padding: '0.2em 0.6em 0.2em 0', fontWeight: 400 }}>name</th>
             {showRows && <th style={{ padding: '0.2em 0.6em', fontWeight: 400, textAlign: 'right' }}>rows</th>}
             <th style={{ padding: '0.2em 0.6em', fontWeight: 400, textAlign: 'right' }}>size</th>
@@ -328,8 +331,13 @@ export function DirListing({ store, prefix, routeBase, rootPrefix = '', q: qExte
                         : undefined,
                   }}
                 >
-                  {showDisclosure && (
-                    <td style={{ padding: 0 }}>
+                  {showLead && (
+                    <td style={e.isDir ? LEAD_DIR : { padding: 0 }}>
+                      {e.isDir && (
+                        // A second, mouse-only way into the dir: the name link
+                        // is the one in the tab order and the a11y tree.
+                        <Link to={hrefOf(e)} tabIndex={-1} aria-hidden style={FOLDER}>📁</Link>
+                      )}
                       {canOpen && (
                         <Tip content={isOpen ? 'Hide preview' : 'Preview'}>
                           <button
@@ -349,7 +357,6 @@ export function DirListing({ store, prefix, routeBase, rootPrefix = '', q: qExte
                   <td style={{ padding: '0.3em 0.6em 0.3em 0', fontFamily: 'ui-monospace, monospace' }}>
                     {cell(e, 'name', (
                       <Link to={hrefOf(e)}>
-                        {e.isDir ? <span style={{ opacity: 0.6 }}>📁 </span> : null}
                         {breakable(name)}{e.isDir ? '/' : ''}
                       </Link>
                     ))}
@@ -397,6 +404,12 @@ const DISCLOSURE: CSSProperties = {
   font: 'inherit', fontSize: '1.3em', lineHeight: 1, color: 'inherit', background: 'none', border: 0, borderRadius: 3,
   cursor: 'pointer', opacity: 0.7, width: '1.4em', height: '1.4em', padding: 0,
 }
+/** A dir's marker cell: top-aligned with the name's first line (the name
+ *  cell wraps tall on narrow screens), at the name cell's top padding. */
+const LEAD_DIR: CSSProperties = { padding: '0.3em 0 0', verticalAlign: 'top', textAlign: 'center' }
+/** As wide as the `DISCLOSURE` button (1.4em at 1.3×), so 📁s and ▸s share
+ *  one column width. */
+const FOLDER: CSSProperties = { display: 'inline-block', width: '1.82em', opacity: 0.6, textDecoration: 'none' }
 
 /** A file's preview, below its row. Mounted when first opened, then kept
  *  (hidden) while closed, so reopening it finds it as it was. Memoized: the

@@ -12,9 +12,9 @@ test.describe('HttpDemo', () => {
     await page.goto('/http')
 
     await expect(page.getByRole('heading', { name: 'R2 browser' })).toBeVisible()
-    await expect(page.getByRole('link', { name: /^📁\s*demo\/$/ })).toBeVisible()
-    await expect(page.getByRole('link', { name: /^📁\s*ctbk\/$/ })).toBeVisible()
-    await expect(page.getByRole('link', { name: /^📁\s*crashes\/$/ })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'demo/', exact: true })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'ctbk/', exact: true })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'crashes/', exact: true })).toBeVisible()
     await expect(page.getByText('3 entries')).toBeVisible()
   })
 
@@ -22,10 +22,10 @@ test.describe('HttpDemo', () => {
     await page.goto('/http/demo/')
 
     // Top-level dirs (alphabetical from R2 delimited list).
-    await expect(page.getByRole('link', { name: /^📁\s*data\/$/ })).toBeVisible()
-    await expect(page.getByRole('link', { name: /^📁\s*docs\/$/ })).toBeVisible()
-    await expect(page.getByRole('link', { name: /^📁\s*logs\/$/ })).toBeVisible()
-    await expect(page.getByRole('link', { name: /^📁\s*schemas\/$/ })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'data/', exact: true })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'docs/', exact: true })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'logs/', exact: true })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'schemas/', exact: true })).toBeVisible()
 
     // Top-level files (frozen fixture; safe to assert exact names).
     await expect(page.getByRole('link', { name: 'README.md', exact: true })).toBeVisible()
@@ -76,11 +76,11 @@ test.describe('HttpDemo', () => {
 
   test('navigates ctbk/ → its allowed prefixes', async ({ page }) => {
     await page.goto('/http')
-    await page.getByRole('link', { name: /^📁\s*ctbk\/$/ }).click()
+    await page.getByRole('link', { name: 'ctbk/', exact: true }).click()
     await expect(page).toHaveURL(/\/http\/ctbk\/?$/)
 
-    await expect(page.getByRole('link', { name: /^📁\s*gbfs\/$/ })).toBeVisible()
-    await expect(page.getByRole('link', { name: /^📁\s*avail\/$/ })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'gbfs/', exact: true })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'avail/', exact: true })).toBeVisible()
 
     const breadcrumb = page.getByRole('navigation', { name: 'Breadcrumb' })
     await expect(breadcrumb.getByRole('link', { name: 'root', exact: true })).toBeVisible()
@@ -89,10 +89,10 @@ test.describe('HttpDemo', () => {
 
   test('navigates crashes/ → raw/', async ({ page }) => {
     await page.goto('/http')
-    await page.getByRole('link', { name: /^📁\s*crashes\/$/ }).click()
+    await page.getByRole('link', { name: 'crashes/', exact: true }).click()
     await expect(page).toHaveURL(/\/http\/crashes\/?$/)
 
-    await expect(page.getByRole('link', { name: /^📁\s*raw\/$/ })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'raw/', exact: true })).toBeVisible()
     await expect(page.getByText('1 entries')).toBeVisible()
   })
 
@@ -101,7 +101,7 @@ test.describe('HttpDemo', () => {
 
     // gbfs has multiple sub-prefixes (heartbeat/info/stations/status/avail).
     // Don't assert exact set — just that several dirs are visible.
-    const dirLinks = page.getByRole('link', { name: /^📁\s*[a-z]+\/$/ })
+    const dirLinks = page.getByRole('link', { name: /^[a-z]+\/$/ })
     await expect(dirLinks.first()).toBeVisible()
     expect(await dirLinks.count()).toBeGreaterThanOrEqual(2)
   })
@@ -111,7 +111,7 @@ test.describe('HttpDemo', () => {
     const breadcrumb = page.getByRole('navigation', { name: 'Breadcrumb' })
     await breadcrumb.getByRole('link', { name: 'root', exact: true }).click()
     await expect(page).toHaveURL(/\/http\/?$/)
-    await expect(page.getByRole('link', { name: /^📁\s*ctbk\/$/ })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'ctbk/', exact: true })).toBeVisible()
   })
 
   test('shows error for non-existent file path', async ({ page }) => {

@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test'
  *  snapshot library (`site/src/fixtures/snapshots.ts`), in a `MockStore`. */
 test.describe('snapshot demo', () => {
   const sizeOf = (page: import('@playwright/test').Page, dir: string) =>
-    page.getByRole('row').filter({ hasText: new RegExp(`📁\\s*${dir}/`) }).getByRole('cell').nth(1)
+    page.getByRole('row').filter({ hasText: new RegExp(`📁\\s*${dir}/`) }).getByRole('cell').nth(2)
 
   test('dir sizes come from the snapshot, and follow the picked one', async ({ page }) => {
     await page.goto('/snapshots')

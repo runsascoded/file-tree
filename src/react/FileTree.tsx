@@ -533,7 +533,9 @@ function DirView({ treeSource, treemapRenderer: Map, prefix, routeBase, rootPref
 }
 
 /** Three-state segmented toggle (list / treemap / split). Inline SVGs,
- *  `currentColor` so they track the theme. */
+ *  `currentColor` so they track the theme. The selected button is a solid
+ *  accent with a light icon (`--ft-toggle-on` / `--ft-toggle-on-fg`), so it
+ *  reads in light and dark mode alike. */
 function ViewToggle({ view, setView }: { view: DirViewMode; setView: (v: DirViewMode) => void }) {
   const btn = (v: DirViewMode, label: string, path: ReactNode) => (
     <Tip content={label}>
@@ -543,10 +545,11 @@ function ViewToggle({ view, setView }: { view: DirViewMode; setView: (v: DirView
         aria-pressed={view === v}
         aria-label={label}
         style={{
-          display: 'inline-flex', alignItems: 'center', padding: '0.15em 0.45em',
-          background: view === v ? 'var(--ft-toggle-on, #e0e0e0)' : 'transparent',
-          border: '1px solid var(--ft-border, #ccc)', cursor: 'pointer', color: 'inherit',
-          lineHeight: 1,
+          display: 'inline-flex', alignItems: 'center', padding: '0.25em 0.5em',
+          background: view === v ? 'var(--ft-toggle-on, #4a9eff)' : 'transparent',
+          color: view === v ? 'var(--ft-toggle-on-fg, #fff)' : 'inherit',
+          opacity: view === v ? 1 : 0.75,
+          border: 'none', cursor: 'pointer', lineHeight: 1,
         }}
       >
         <svg viewBox="0 0 24 24" width="1.15em" height="1.15em" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -556,7 +559,7 @@ function ViewToggle({ view, setView }: { view: DirViewMode; setView: (v: DirView
     </Tip>
   )
   return (
-    <div style={{ display: 'inline-flex', gap: 0, marginBottom: '0.5em' }} role="group" aria-label="View">
+    <div style={{ display: 'inline-flex', gap: 0, marginBottom: '0.5em', border: '1px solid var(--ft-border, #8884)', borderRadius: 6, overflow: 'hidden' }} role="group" aria-label="View">
       {btn('list', 'List view', <><path d="M8 6h13" /><path d="M8 12h13" /><path d="M8 18h13" /><path d="M3 6h.01" /><path d="M3 12h.01" /><path d="M3 18h.01" /></>)}
       {btn('tree', 'Treemap view', <><rect x="3" y="3" width="8" height="8" rx="1" /><rect x="13" y="3" width="8" height="5" rx="1" /><rect x="13" y="10" width="8" height="11" rx="1" /><rect x="3" y="13" width="8" height="8" rx="1" /></>)}
       {btn('split', 'Split view (list + map)', <><path d="M4 6h16" /><path d="M4 9h16" /><rect x="4" y="13" width="7" height="7" rx="1" /><rect x="13" y="13" width="7" height="7" rx="1" /></>)}
