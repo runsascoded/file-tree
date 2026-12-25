@@ -29,7 +29,7 @@ export type { PersistedState }
 export const OWNER = 'file-tree'
 
 /** Every URL key file-tree's components persist. */
-export type FileTreeKey = 'view' | 'open' | 'q' | 'hide' | 'sort' | 'page' | 'rows' | 'table' | 'fold' | 'depth' | 'jq' | 'cw'
+export type FileTreeKey = 'view' | 'open' | 'q' | 'hide' | 'sort' | 'page' | 'rows' | 'table' | 'fold' | 'depth' | 'jq' | 'cw' | 'cmp'
 
 interface KeyDescribe {
   label: string
@@ -46,7 +46,7 @@ export const FILE_TREE_PARAMS: Readonly<Record<FileTreeKey, KeyDescribe>> = {
   view: {
     label: 'View',
     description: 'A folder\'s layout, or a file\'s table/text view',
-    values: { list: 'List', tree: 'Treemap', split: 'List + treemap', table: 'Table', text: 'Text' },
+    values: { list: 'List', tree: 'Treemap', split: 'List + treemap', diff: 'Compare', table: 'Table', text: 'Text' },
   },
   open: { label: 'Expanded rows', description: 'Listing rows showing their previews, by file name' },
   q: { label: 'Filter', description: 'Filter text for the listing or table' },
@@ -59,6 +59,7 @@ export const FILE_TREE_PARAMS: Readonly<Record<FileTreeKey, KeyDescribe>> = {
   depth: { label: 'JSON depth', description: 'Levels of a JSON tree shown expanded' },
   jq: { label: 'jq filter', description: 'jq expression applied to a JSON file' },
   cw: { label: 'Column widths', description: 'Resized column widths' },
+  cmp: { label: 'Compared snapshots', description: 'The two snapshots a folder compares, `from..to`' },
 }
 
 /** A string value's URL form, for values that aren't a fixed set (sort

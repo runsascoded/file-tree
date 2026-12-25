@@ -13,7 +13,9 @@ import { cloneElement, isValidElement, useEffect, useMemo, useState, type Compon
 import { useLocation, useNavigate } from 'react-router-dom'
 import { markdownCtx, type MarkdownCtx } from './markdownLinks'
 import type { Entry, Store } from '../types'
-import type { TreeSource } from '../renderers/treeSource'
+import type { Snapshot, TreeDiffNode, TreeSource } from '../renderers/treeSource'
+import { DiffList } from './DiffList'
+import { fmtSize } from './fmt'
 import { Breadcrumb, type Crumb, type CrumbRenderer } from './Breadcrumb'
 import { DirListing, type CellRenderer } from './DirListing'
 import { MediaViewer } from './MediaViewer'
@@ -99,6 +101,27 @@ export interface TreemapRendererProps {
 }
 export type TreemapRenderer = ComponentType<TreemapRendererProps>
 
+/** Optional component that draws a diff of two snapshots of a `TreeSource`
+ *  as a map. `<DiffMapView>` from `@rdub/file-tree/renderers/diffTreemap`
+ *  is the reference impl (`@open-athena/treemap`'s `<DiffTreemap>`); lazy-load
+ *  it, as for `TreemapRenderer`. Shown above the compare table in Compare
+ *  mode, which a source with `capabilities.diff` and two or more snapshots
+ *  gets with or without it. */
+export interface DiffRendererProps {
+  source: TreeSource
+  /** Snapshot ids: compare `a` (before) to `b` (after). */
+  a: string
+  b: string
+  /** The compared dir, tree-relative (`''` for the root). */
+  path?: string
+  rootLabel?: string
+  height?: number | string
+  /** Navigate the browser to a dir cell's tree-relative path, staying in
+   *  Compare mode. */
+  onNavigate?: (path: string) => void
+}
+export type DiffRenderer = ComponentType<DiffRendererProps>
+
 /** Whatever `R` accepts *beyond* the three props `<FileTree>` supplies
  *  itself — i.e. exactly what's left to configure. Collapses to `never`
  *  for a renderer that takes nothing extra, so handing options to one
@@ -181,6 +204,11 @@ export interface FileTreeProps<R extends ParquetRenderer = ParquetRenderer> {
    *  lib doesn't bundle `@open-athena/treemap`; wire `<TreeMapView>` from
    *  `@rdub/file-tree/renderers/treemap` (lazy-loaded). */
   treemapRenderer?: TreemapRenderer
+  /** Optional diff map (see `DiffRenderer`), for Compare mode: a
+   *  `treeSource` with `capabilities.diff` and two or more snapshots gets a
+   *  Compare button beside list / map / split, which compares two picked
+   *  snapshots of the current dir in a table, and with this, a map above it. */
+  diffRenderer?: DiffRenderer
   /** Viewer registry — an ordered list of `{ id, match, load, options }`,
    *  consulted for every file before the built-in renderers, so a
    *  consumer can add formats (or override one) without the library
@@ -266,7 +294,7 @@ export interface ViewerActionCtx {
   entry?: string
 }
 
-export function FileTree<R extends ParquetRenderer = ParquetRenderer>({ store, routeBase, rootPrefix = '', extraTexty, title, titleHref, home, className, style, markdownRenderer, readmePosition, countRows, expandable, parquetRenderer, parquetOptions, viewers, jsonRenderer, jsonlRenderer, csvRenderer, notebookRenderer, pdfRenderer, codeRenderer, viewerActions, renderCell, renderCrumb, filterPlaceholder, usePersistedState, treeSource, treemapRenderer, tooltipRenderer }: FileTreeProps<R>) {
+export function FileTree<R extends ParquetRenderer = ParquetRenderer>({ store, routeBase, rootPrefix = '', extraTexty, title, titleHref, home, className, style, markdownRenderer, readmePosition, countRows, expandable, parquetRenderer, parquetOptions, viewers, jsonRenderer, jsonlRenderer, csvRenderer, notebookRenderer, pdfRenderer, codeRenderer, viewerActions, renderCell, renderCrumb, filterPlaceholder, usePersistedState, treeSource, treemapRenderer, diffRenderer, tooltipRenderer }: FileTreeProps<R>) {
   const location = useLocation()
   const baseRe = new RegExp(`^${routeBase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/?`)
   const splat = location.pathname.replace(baseRe, '')
@@ -319,7 +347,7 @@ export function FileTree<R extends ParquetRenderer = ParquetRenderer>({ store, r
           </h1>
         )}
         <Breadcrumb crumbs={crumbs} rightSlot={right} renderCrumb={renderCrumb} />
-        <Body store={store} parsed={parsed} texty={texty} routeBase={routeBase} rootPrefix={rootPrefix} markdownRenderer={markdownRenderer} readmePosition={readmePosition} countRows={countRows} expandable={expandable} parquetRenderer={parquetRenderer} parquetOptions={parquetOptions} viewers={viewers} jsonRenderer={jsonRenderer} jsonlRenderer={jsonlRenderer} csvRenderer={csvRenderer} notebookRenderer={notebookRenderer} pdfRenderer={pdfRenderer} codeRenderer={codeRenderer} renderCell={renderCell} filterPlaceholder={filterPlaceholder} usePersistedState={usePersistedState} treeSource={treeSource} treemapRenderer={treemapRenderer} />
+        <Body store={store} parsed={parsed} texty={texty} routeBase={routeBase} rootPrefix={rootPrefix} markdownRenderer={markdownRenderer} readmePosition={readmePosition} countRows={countRows} expandable={expandable} parquetRenderer={parquetRenderer} parquetOptions={parquetOptions} viewers={viewers} jsonRenderer={jsonRenderer} jsonlRenderer={jsonlRenderer} csvRenderer={csvRenderer} notebookRenderer={notebookRenderer} pdfRenderer={pdfRenderer} codeRenderer={codeRenderer} renderCell={renderCell} filterPlaceholder={filterPlaceholder} usePersistedState={usePersistedState} treeSource={treeSource} treemapRenderer={treemapRenderer} diffRenderer={diffRenderer} />
       </div>
     </TooltipProvider>
   )
@@ -351,10 +379,11 @@ interface BodyProps {
   usePersistedState?: PersistedState
   treeSource?: TreeSource
   treemapRenderer?: TreemapRenderer
+  diffRenderer?: DiffRenderer
 }
 
 function Body(props: BodyProps) {
-  const { store, parsed, texty, routeBase, rootPrefix, markdownRenderer, readmePosition, countRows, expandable, embedded, parquetRenderer, parquetOptions, viewers, jsonRenderer, jsonlRenderer, csvRenderer, notebookRenderer, pdfRenderer, codeRenderer, renderCell, filterPlaceholder, usePersistedState, treeSource, treemapRenderer } = props
+  const { store, parsed, texty, routeBase, rootPrefix, markdownRenderer, readmePosition, countRows, expandable, embedded, parquetRenderer, parquetOptions, viewers, jsonRenderer, jsonlRenderer, csvRenderer, notebookRenderer, pdfRenderer, codeRenderer, renderCell, filterPlaceholder, usePersistedState, treeSource, treemapRenderer, diffRenderer } = props
   // Bytes that aren't an object in `store` (a decompressed file, an
   // archive member) render through this same dispatch, over a one-file
   // store holding them — so every viewer, registry entries included,
@@ -379,11 +408,12 @@ function Body(props: BodyProps) {
   switch (parsed.kind) {
     case 'dir': {
       const listing = <DirListing store={store} prefix={parsed.prefix} routeBase={routeBase} rootPrefix={rootPrefix} markdownRenderer={markdownRenderer} readmePosition={readmePosition} countRows={countRows} expandable={expandable} renderPreview={renderPreview} renderCell={renderCell} filterPlaceholder={filterPlaceholder} usePersistedState={usePersistedState} treeSource={treeSource} />
-      if (!treeSource || !treemapRenderer) return listing
+      if (!treeSource || (!treemapRenderer && !diffable(treeSource))) return listing
       return (
         <DirView
           treeSource={treeSource}
-          treemapRenderer={treemapRenderer}
+          {...(treemapRenderer ? { treemapRenderer } : {})}
+          {...(diffRenderer ? { diffRenderer } : {})}
           prefix={parsed.prefix}
           routeBase={routeBase}
           rootPrefix={rootPrefix}
@@ -458,21 +488,57 @@ function Body(props: BodyProps) {
   }
 }
 
-/** The three view modes offered when a treemap is wired: `list` (the
- *  listing alone), `tree` (the map alone), `split` (listing above a
- *  shorter map, both off the one shared source). */
-type DirViewMode = 'list' | 'tree' | 'split'
+/** A folder's view modes: `list` (the listing alone), `tree` (the map
+ *  alone), `split` (listing above a shorter map, both off the one shared
+ *  source), and `diff` (two snapshots compared). `tree`/`split` need a
+ *  `treemapRenderer`; `diff` needs a source that can diff, with two or more
+ *  snapshots. */
+type DirViewMode = 'list' | 'tree' | 'split' | 'diff'
 
-/** The directory body when both a `treeSource` and a `treemapRenderer`
- *  are wired: a list / map / split toggle over one shared source.
- *  `view` persists via the same `usePersistedState` the rest of the
- *  browser uses, so `useUrlPersistedState` puts it in `?view=tree` /
- *  `?view=split`. The listing is passed in already-built; the map's own
- *  drill state is cheap to rebuild on toggle, so `list`/`tree` mount
- *  only the selected view, while `split` mounts both. */
-function DirView({ treeSource, treemapRenderer: Map, prefix, routeBase, rootPrefix, rootLabel, usePersistedState, listing }: {
+/** The source can compare snapshots: Compare mode is on offer (once
+ *  `snapshots()` shows two or more). */
+function diffable(source: TreeSource): boolean {
+  return source.capabilities.diff && typeof source.diff === 'function' && typeof source.snapshots === 'function'
+}
+
+/** The source's snapshots, newest first, for the compare pickers: `null`
+ *  while loading, `[]` when it can't diff (or listing them failed). */
+function useSnapshots(source: TreeSource): readonly Snapshot[] | null {
+  const [snaps, setSnaps] = useState<readonly Snapshot[] | null>(null)
+  useEffect(() => {
+    if (!diffable(source)) { setSnaps([]); return }
+    let cancelled = false
+    setSnaps(null)
+    source.snapshots!().then(
+      s => { if (!cancelled) setSnaps(s) },
+      () => { if (!cancelled) setSnaps([]) },
+    )
+    return () => { cancelled = true }
+  }, [source])
+  return snaps
+}
+
+/** `?cmp=a..b` ↔ the two snapshot ids; `''` (the default) is the newest
+ *  two, older first. An id that isn't in `snaps` falls back the same way. */
+function pickPair(cmp: string, snaps: readonly Snapshot[]): [string, string] | null {
+  if (snaps.length < 2) return null
+  const ids = new Set(snaps.map(s => s.id))
+  const [a, b] = cmp.split('..')
+  return a && b && ids.has(a) && ids.has(b) ? [a, b] : [snaps[1]!.id, snaps[0]!.id]
+}
+
+/** The directory body when a `treeSource` is wired with a `treemapRenderer`,
+ *  a diffable source, or both: a toggle over the modes on offer (see
+ *  `DirViewMode`), all off the one shared source. `view` (and Compare's
+ *  `cmp`) persist via the same `usePersistedState` the rest of the browser
+ *  uses, so `useUrlPersistedState` puts them in `?view=split` /
+ *  `?view=diff&cmp=11..12`. The listing is passed in already-built; the
+ *  map's own drill state is cheap to rebuild on toggle, so each mode mounts
+ *  only what it shows. */
+function DirView({ treeSource, treemapRenderer: Map, diffRenderer: Diff, prefix, routeBase, rootPrefix, rootLabel, usePersistedState, listing }: {
   treeSource: TreeSource
-  treemapRenderer: TreemapRenderer
+  treemapRenderer?: TreemapRenderer
+  diffRenderer?: DiffRenderer
   prefix: string
   routeBase: string
   rootPrefix: string
@@ -482,8 +548,15 @@ function DirView({ treeSource, treemapRenderer: Map, prefix, routeBase, rootPref
 }) {
   const use = usePersistedState ?? defaultUseState
   const navigate = useNavigate()
-  const [stored, setView] = use('view', 'split' as DirViewMode)
-  const view: DirViewMode = stored === 'tree' || stored === 'split' ? stored : 'list'
+  const fallback: DirViewMode = Map ? 'split' : 'list'
+  const [stored, setView] = use('view', fallback as DirViewMode)
+  const [cmp, setCmp] = use<string>('cmp', '')
+  const snaps = useSnapshots(treeSource)
+  const pair = snaps ? pickPair(cmp, snaps) : null
+  const modes: DirViewMode[] = ['list', ...(Map ? ['tree', 'split'] as const : []), ...(pair ? ['diff'] as const : [])]
+  // A stored `diff` holds while the snapshots load, rather than flashing the
+  // fallback and back.
+  const view: DirViewMode = modes.includes(stored) || (stored === 'diff' && snaps === null) ? stored : fallback
   const treePath = keyToSplat(prefix, rootPrefix).replace(/\/+$/, '')
   // Cross-highlight ("scrub") state, both tree-relative paths. `hovered`
   // is transient (a listing row under the cursor); `selected` is
@@ -502,9 +575,24 @@ function DirView({ treeSource, treemapRenderer: Map, prefix, routeBase, rootPref
   // name looks like it has an extension). The URL change re-roots the map (its
   // `path` prop) and re-lists the table — one source of truth — and the
   // `[treePath]` effect above clears any stale pin.
+  //
+  // The link keeps this view's mode (and Compare's pair): URL state lives in
+  // the query string, which a bare path would drop, landing a map or compare
+  // drill back in the default mode. A `params`-bearing hook (`makeUrlPersistedState`)
+  // writes them under its own keys; plain state survives the move as is.
   const baseTrimmed = routeBase.replace(/\/+$/, '')
-  const navigateTo = (p: string) => navigate(`${baseTrimmed}/${p}/`)
-  const map = (height?: string, onHover?: (p: string | null) => void) =>
+  const carried = (): string => {
+    const params = (use as { params?: (v: Record<string, string>) => URLSearchParams }).params
+    if (typeof params !== 'function') return ''
+    const keep: Record<string, string> = {}
+    if (view !== fallback) keep.view = view
+    if (view === 'diff' && cmp) keep.cmp = cmp
+    const qs = params(keep).toString()
+    return qs ? `?${qs}` : ''
+  }
+  const dirHref = (p: string) => `${baseTrimmed}/${p}/${carried()}`
+  const navigateTo = (p: string) => navigate(dirHref(p))
+  const map = (height?: string, onHover?: (p: string | null) => void) => Map &&
     <Map source={treeSource} path={treePath} rootLabel={rootLabel} height={height}
       highlightedPath={hovered} selectedPath={selected} onSelectPath={setSelected}
       onNavigate={navigateTo} onHoverPath={onHover} />
@@ -517,9 +605,13 @@ function DirView({ treeSource, treemapRenderer: Map, prefix, routeBase, rootPref
         { highlightedPath: hovered, selectedPath: selected, onHoverPath: setHovered },
       )
     : listing
+  // Compare rows link a dir to its own compare view, a file (if it's still
+  // there) to its page.
+  const diffHref = (n: TreeDiffNode): string | null =>
+    n.kind === 'dir' ? dirHref(n.path) : n.status === 'removed' ? null : `${baseTrimmed}/${n.path}`
   return (
     <div>
-      <ViewToggle view={view} setView={setView} />
+      {modes.length > 1 && <ViewToggle modes={modes} view={view} setView={setView} />}
       {view === 'tree' && map()}
       {view === 'list' && listing}
       {view === 'split' && (
@@ -528,22 +620,63 @@ function DirView({ treeSource, treemapRenderer: Map, prefix, routeBase, rootPref
           {map('45vh', setHovered)}
         </div>
       )}
+      {view === 'diff' && (
+        !snaps || !pair
+          ? <div style={{ opacity: 0.7 }}>Loading snapshots…</div>
+          : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1em' }}>
+              <ComparePicker snaps={snaps} pair={pair} onPick={(a, b) => setCmp(a === snaps[1]!.id && b === snaps[0]!.id ? '' : `${a}..${b}`)} />
+              {Diff && <Diff source={treeSource} a={pair[0]} b={pair[1]} path={treePath} rootLabel={rootLabel} height="45vh" onNavigate={navigateTo} />}
+              <DiffList source={treeSource} a={pair[0]} b={pair[1]} path={treePath} hrefFor={diffHref} />
+            </div>
+          )
+      )}
     </div>
   )
 }
 
-/** Three-state segmented toggle (list / treemap / split). Inline SVGs,
- *  `currentColor` so they track the theme. The selected button is a solid
- *  accent with a light icon (`--ft-toggle-on` / `--ft-toggle-on-fg`), so it
- *  reads in light and dark mode alike. */
-function ViewToggle({ view, setView }: { view: DirViewMode; setView: (v: DirViewMode) => void }) {
-  const btn = (v: DirViewMode, label: string, path: ReactNode) => (
-    <Tip content={label}>
+/** Compare mode's "from" / "to" snapshot pickers. */
+function ComparePicker({ snaps, pair: [a, b], onPick }: {
+  snaps: readonly Snapshot[]
+  pair: [string, string]
+  onPick: (a: string, b: string) => void
+}) {
+  const option = (s: Snapshot) => (
+    <option key={s.id} value={s.id}>#{s.id} · {s.time.slice(0, 10)}{s.size == null ? '' : ` · ${fmtSize(s.size)}`}</option>
+  )
+  const select = (label: string, value: string, set: (v: string) => void) => (
+    <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4em' }}>
+      <span style={{ opacity: 0.7 }}>{label}</span>
+      <select value={value} onChange={e => set(e.target.value)} aria-label={`Compare ${label}`}>{snaps.map(option)}</select>
+    </label>
+  )
+  return (
+    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.4em 1em' }}>
+      {select('from', a, v => onPick(v, b))}
+      {select('to', b, v => onPick(a, v))}
+    </div>
+  )
+}
+
+const VIEW_BUTTONS: Record<DirViewMode, { label: string; icon: ReactNode }> = {
+  list: { label: 'List view', icon: <><path d="M8 6h13" /><path d="M8 12h13" /><path d="M8 18h13" /><path d="M3 6h.01" /><path d="M3 12h.01" /><path d="M3 18h.01" /></> },
+  tree: { label: 'Treemap view', icon: <><rect x="3" y="3" width="8" height="8" rx="1" /><rect x="13" y="3" width="8" height="5" rx="1" /><rect x="13" y="10" width="8" height="11" rx="1" /><rect x="3" y="13" width="8" height="8" rx="1" /></> },
+  split: { label: 'Split view (list + map)', icon: <><path d="M4 6h16" /><path d="M4 9h16" /><rect x="4" y="13" width="7" height="7" rx="1" /><rect x="13" y="13" width="7" height="7" rx="1" /></> },
+  diff: { label: 'Compare snapshots', icon: <><path d="M12 3v18" /><path d="M3 12h6" /><path d="M15 12h6" /><path d="M18 9v6" /></> },
+}
+
+/** Segmented toggle over the modes on offer. Inline SVGs, `currentColor` so
+ *  they track the theme. The selected button is a solid accent with a light
+ *  icon (`--ft-toggle-on` / `--ft-toggle-on-fg`), so it reads in light and
+ *  dark mode alike. */
+function ViewToggle({ modes, view, setView }: { modes: readonly DirViewMode[]; view: DirViewMode; setView: (v: DirViewMode) => void }) {
+  const btn = (v: DirViewMode) => (
+    <Tip key={v} content={VIEW_BUTTONS[v].label}>
       <button
         type="button"
         onClick={() => setView(v)}
         aria-pressed={view === v}
-        aria-label={label}
+        aria-label={VIEW_BUTTONS[v].label}
         style={{
           display: 'inline-flex', alignItems: 'center', padding: '0.25em 0.5em',
           background: view === v ? 'var(--ft-toggle-on, #4a9eff)' : 'transparent',
@@ -553,16 +686,14 @@ function ViewToggle({ view, setView }: { view: DirViewMode; setView: (v: DirView
         }}
       >
         <svg viewBox="0 0 24 24" width="1.15em" height="1.15em" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          {path}
+          {VIEW_BUTTONS[v].icon}
         </svg>
       </button>
     </Tip>
   )
   return (
     <div style={{ display: 'inline-flex', gap: 0, marginBottom: '0.5em', border: '1px solid var(--ft-border, #8884)', borderRadius: 6, overflow: 'hidden' }} role="group" aria-label="View">
-      {btn('list', 'List view', <><path d="M8 6h13" /><path d="M8 12h13" /><path d="M8 18h13" /><path d="M3 6h.01" /><path d="M3 12h.01" /><path d="M3 18h.01" /></>)}
-      {btn('tree', 'Treemap view', <><rect x="3" y="3" width="8" height="8" rx="1" /><rect x="13" y="3" width="8" height="5" rx="1" /><rect x="13" y="10" width="8" height="11" rx="1" /><rect x="3" y="13" width="8" height="8" rx="1" /></>)}
-      {btn('split', 'Split view (list + map)', <><path d="M4 6h16" /><path d="M4 9h16" /><rect x="4" y="13" width="7" height="7" rx="1" /><rect x="13" y="13" width="7" height="7" rx="1" /></>)}
+      {modes.map(btn)}
     </div>
   )
 }

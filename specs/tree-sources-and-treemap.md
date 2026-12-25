@@ -369,9 +369,10 @@ library like ours. Plan:
 - **How much of the level to prefetch.** `children({depth:2})` cuts drill
   latency but inflates the first payload. DT defaults `depth=2`; adopt that and
   expose it.
-- **Diff rendering.** Reuse `<Treemap>` + a diverging `lens` (DT's CompareView
-  does exactly this), or a dedicated side-by-side? Start with the lens — it's
-  one source swap and one color function.
+- **Diff rendering.** ~~Reuse `<Treemap>` + a diverging `lens`?~~ Settled:
+  disky moved its compare view into the treemap package as `<DiffTreemap>`
+  (`buildDiffTree`, `churn`, `divergingColor`), so file-tree adapts
+  `diff()` to its `DiffInput` rather than re-deriving a lens. See Status.
 - **Does the `—` fill want its own capability?** Filling dir sizes calls
   `children()` per level even when the user never opens the map. Cheap for a
   snapshot/http source, a full walk for Layer 0. Maybe gate the auto-fill behind
@@ -490,19 +491,36 @@ library like ours. Plan:
 - Demo: `/snapshots` (`site/src/routes/SnapshotDemo.tsx`) —
   `snapshotTreeSource` over an in-browser-built library of two scans of the
   `/mock` tree (`site/src/fixtures/snapshots.ts`, DT's layout written by
-  `hyparquet-writer` in 8-row groups), a demo-level snapshot picker, the
-  split treemap, and a root `diff()` table. e2e `snapshot-demo.spec.ts`
-  (+2): newest rollups agree with `/mock`'s live walk (`docs/` 4.8 KB);
+  `hyparquet-writer` in 8-row groups), a demo-level snapshot picker, and
+  the split treemap. e2e `snapshot-demo.spec.ts`: newest rollups agree with `/mock`'s live walk (`docs/` 4.8 KB);
   picking the older scan changes sizes and shows its since-deleted `tmp/` as
-  a map tile with no listing row; the diff table's rows exactly.
+  a map tile with no listing row.
+- **Compare mode in `<FileTree>`**, shown when the source has `diff` and at
+  least two snapshots: a fourth view (`?view=diff`), `from`/`to` pickers
+  (newest two by default; the pair persists as `?cmp=a..b` only when it
+  isn't), and `<DiffList>` (`src/react/DiffList.tsx`, no peer): one
+  `diff()` level, rows by signed Δ, green/red Δ, `added`/`removed`/`touched`
+  tagged after the name. `diffRenderer={DiffMapView}`
+  (`@rdub/file-tree/renderers/diffTreemap`) puts the peer's `<DiffTreemap>`
+  above it, fed by `walkDiff` (`src/renderers/treeDiff.ts`): `diff()` at
+  the base, then changed dirs in waves, biggest |Δ| first, up to `maxLevels`
+  (48) reads, the rest `pruned` and fetched on drill via `fetchSubtree`;
+  unchanged children past `unchangedTop` (24) per dir summed into
+  `unchangedRest`; `countDelta` from `nDesc`. `diffInput` maps a walk to
+  `DiffInput`. Drills (table row or map cell) keep `view`/`cmp`; a map
+  drill in tree/split view now keeps `view` too, via the hook's `params`.
+  Unit `test/tree-diff.test.ts` (walk order, pruning, fillers, subdir base,
+  `buildDiffTree` over the result); e2e `snapshot-demo.spec.ts` (Compare
+  rows exactly, the map's churn strip, pair in/out of the URL, drill by
+  row and by cell). The demo's diff table is gone; its snapshot pin picker
+  stays, as the history half of the chrome.
 
 **Not built yet:**
 
-- **Snapshot / diff / rescan chrome in `<FileTree>`**, capability-gated: a
-  snapshot dropdown when `history`, a compare toggle + diverging `lens` on
-  the treemap when `diff`, a rescan button (`scan()` + `scanStatus()`
-  polling) when `scan`. The `/snapshots` demo's picker and diff table are
-  scaffolding standing in for it.
+- **Snapshot / rescan chrome in `<FileTree>`**, capability-gated: a
+  snapshot dropdown when `history` (the `/snapshots` demo's picker stands
+  in for it), a rescan button (`scan()` + `scanStatus()` polling) when
+  `scan`.
 - A writer for snapshot libraries, now that file-tree owns the format: the demo's in-browser writer (`site/src/fixtures/snapshots.ts`) promoted to a library export or a CLI, so a scan job can publish one without disky.
 - A demo/dev-middleware mount of `createTreeHandlers` (the SQLite engine
   toggle's analogue) — the protocol is covered by unit tests only.

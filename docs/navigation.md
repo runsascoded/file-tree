@@ -43,7 +43,7 @@ The shipped helper binds:
 |-----|-------|
 | `q` | filter text: the dir listing's, a table's, or the JSON viewer's search |
 | `open` | listing rows [previewed in place](listings.md#previews-in-place), `a,b` |
-| `view` | `list` / `tree` / `split` on a folder; `text` for a CSV or JSONL shown as text |
+| `view` | `list` / `tree` / `split` / `diff` on a folder; `text` for a CSV or JSONL shown as text |
 | `page` | page of a table or PDF, 1-based, as the pager shows it |
 | `rows` | rows per page of a table, when not the default |
 | `sort` | sort column, `-` prefix for descending |
@@ -52,6 +52,7 @@ The shipped helper binds:
 | `fold` | collapsed row groups |
 | `depth`, `jq` | JSON viewer: expansion depth, jq filter |
 | `cw` | resized column widths |
+| `cmp` | the [compared](tree-sources.md#compare) snapshots, `from..to`, when not the newest two |
 
 Defaults are omitted from the URL.
 
@@ -64,7 +65,7 @@ import { makeUrlPersistedState } from '@rdub/file-tree/url-state'
 
 export const usePersisted = makeUrlPersistedState({
   keys: { view: 'v', open: 'o', page: 'p', table: 't' },
-  codes: { view: { list: 'l', tree: 't', split: 's', text: 'x' } },
+  codes: { view: { list: 'l', tree: 't', split: 's', diff: 'd', text: 'x' } },
 })
 // ?view=list&open=a.pqt,b.pqt → ?v=l&o=a.pqt,b.pqt
 ```

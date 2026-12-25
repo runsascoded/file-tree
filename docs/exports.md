@@ -5,7 +5,7 @@ Every entry point, and the optional peer each one needs.
 | Path | What |
 |---|---|
 | `@rdub/file-tree` | `Store` types, `NotFoundError`, `ZipEntry` types, `compareKeys` (key order) |
-| `@rdub/file-tree/react` | `<FileTree>`, `<DirListing>`, `<TextViewer>`, `<Breadcrumb>`, `<MediaViewer>`, `<ZipEntryList>`, `<ZipEntryPreview>`, `parsePath`, `asyncBufferFromStore`, `breakable`, `Tip`/`TooltipProvider`/`TooltipProps` ([tooltips](theming.md#tooltips)), `AUDIO`/`CODE_LANG`/`MarkdownRenderer`/`ParquetRenderer`/`ViewerActionCtx`/`CellRenderer`/`CrumbRenderer` |
+| `@rdub/file-tree/react` | `<FileTree>`, `<DirListing>`, `<TextViewer>`, `<Breadcrumb>`, `<MediaViewer>`, `<ZipEntryList>`, `<ZipEntryPreview>`, `<DiffList>`, `parsePath`, `asyncBufferFromStore`, `breakable`, `Tip`/`TooltipProvider`/`TooltipProps` ([tooltips](theming.md#tooltips)), `AUDIO`/`CODE_LANG`/`MarkdownRenderer`/`ParquetRenderer`/`ViewerActionCtx`/`CellRenderer`/`CrumbRenderer` |
 | `@rdub/file-tree/stores` | Every `Store` impl, plus the `Store` / `Entry` / … types |
 | `@rdub/file-tree/stores/r2` | `R2Store`, `R2StoreOptions`, `R2PresignOptions` |
 | `@rdub/file-tree/stores/s3` | `S3Store`, `S3StoreOptions` (works for AWS S3, R2 via S3 API, MinIO) |
@@ -18,6 +18,8 @@ Every entry point, and the optional peer each one needs.
 | `@rdub/file-tree/renderers/walkTreeSource` | `walkTreeSource` (also re-exported from `/react`) |
 | `@rdub/file-tree/renderers/snapshotTreeSource` | `snapshotTreeSource` (peer: `hyparquet`) |
 | `@rdub/file-tree/renderers/httpTreeSource` | `httpTreeSource` (also re-exported from `/react`) |
+| `@rdub/file-tree/renderers/treemap` | `TreeMapView`, for `<FileTree treemapRenderer>` (peer: `@open-athena/treemap`) |
+| `@rdub/file-tree/renderers/diffTreemap` | `DiffMapView`, for `<FileTree diffRenderer>`; `walkDiff` / `diffInput` (`TreeSource.diff()` → the peer's `DiffInput`) (peer: `@open-athena/treemap`) |
 | `@rdub/file-tree/renderers/parquet` | `ParquetViewer` (peer: `hyparquet`) |
 | `@rdub/file-tree/renderers/parquetRows` | `parquetRows`, for `<FileTree countRows>` (peer: `hyparquet`) |
 | `@rdub/file-tree/renderers/markdown` | `renderMarkdown` (peers: `react-markdown`, `remark-gfm`) |

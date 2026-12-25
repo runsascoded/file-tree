@@ -30,6 +30,7 @@ export default defineConfig({
     'src/renderers/httpTreeSource.ts',
     'src/renderers/parquetCompressors.ts',
     'src/renderers/treemap.tsx',
+    'src/renderers/diffTreemap.tsx',
     'src/renderers/columnResize.tsx',
     'src/og/index.ts',
     'src/renderers/httpTableSource.ts',

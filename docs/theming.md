@@ -1,6 +1,6 @@
 # Theming
 
-The library ships no CSS and defines no palette beyond one [accent](#accent). Every other surface it draws is either inherited (text color, font) or a 50%-gray alpha — `rgba(127,127,127,0.08)` fills, `…,0.4)` borders — which reads correctly against a light *or* a dark background without knowing which it's on. So `<FileTree>` adopts the host page's theme rather than imposing one, and there's nothing to configure in the common case.
+The library ships no CSS and defines no palette beyond one [accent](#accent), and a green and red for [change](#change). Every other surface it draws is either inherited (text color, font) or a 50%-gray alpha — `rgba(127,127,127,0.08)` fills, `…,0.4)` borders — which reads correctly against a light *or* a dark background without knowing which it's on. So `<FileTree>` adopts the host page's theme rather than imposing one, and there's nothing to configure in the common case.
 
 The one thing it can't infer is a theme your app keeps in application state. If you have your own toggle, mirror it onto [`color-scheme`] at the root — that's what tells the browser which UA defaults to hand down, and it's what FileTree ends up inheriting:
 
@@ -22,13 +22,17 @@ Viewers scroll in a box of their own, 70vh or 80vh tall at most. Two CSS variabl
 
 ## Accent
 
-One color isn't gray: a blue (`#4a9eff`) that marks what's selected. It's on the treemap's pinned tile and its listing row, and on the pressed button of the list / map / split toggle, as a solid fill under a white icon (a pale fill under the inherited icon color washes out in light mode or dark). The toggle's colors are variables:
+One color isn't gray: a blue (`#4a9eff`) that marks what's selected. It's on the treemap's pinned tile and its listing row, and on the pressed button of the view toggle (list / map / split / compare), as a solid fill under a white icon (a pale fill under the inherited icon color washes out in light mode or dark). The toggle's colors are variables:
 
 | Variable | Sets | Default |
 |---|---|---|
 | `--ft-toggle-on` | the pressed view button's fill | `#4a9eff` |
 | `--ft-toggle-on-fg` | its icon | `#fff` |
 | `--ft-border` | the toggle's outline | `#8884` |
+
+## Change
+
+[Compare](tree-sources.md#compare) adds two: green (`#3fb950`) for what grew or was added, red (`#f85149`) for what shrank or was removed, on the table's Δ and status tags and the diff map's tiles. They're the diff map's own colors, so the table matches the map, and mid-tone enough to read on light or dark.
 
 ## Tooltips
 

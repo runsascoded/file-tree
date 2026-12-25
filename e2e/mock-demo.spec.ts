@@ -110,12 +110,12 @@ test.describe('MockDemo', () => {
 
     // Clicking a directory tile *navigates the browser* (the lockstep
     // model): the same navigation a listing-row click performs, so the URL
-    // moves to the dir, the map re-roots there (biggest child catalog.sqlite,
-    // 72 KB, now dominant), and — like a row click — the transient ?view is
-    // dropped (back to the default split view). Click the label strip
-    // (top-left) so a nested child tile can't intercept.
+    // moves to the dir and the map re-roots there (biggest child
+    // catalog.sqlite, 72 KB, now dominant). The map view comes along
+    // (`?v=t`): drilling a map shouldn't drop you back in split view. Click
+    // the label strip (top-left) so a nested child tile can't intercept.
     await samples.click({ position: { x: 30, y: 10 } })
-    await expect(page).toHaveURL(/\/mock\/samples\/?$/)
+    await expect(page).toHaveURL(/\/mock\/samples\/\?v=t$/)
     await expect(page.getByText('100.7 KB')).toBeVisible()
     const catalog = page.locator('.dt-treemap-cell', { hasText: 'catalog.sqlite' }).first()
     await expect(catalog).toBeVisible()
@@ -487,7 +487,7 @@ test.describe('MockDemo', () => {
       const handle = (globalThis as unknown as Record<symbol, { reflectParams: (o: object) => Row[] }>)[Symbol.for('use-prms.reflection')]!
       return handle.reflectParams({ strategy: 'query' }).map(r => [r.key, r.owner ?? null, r.conflicts ?? []])
     })
-    expect(rows.sort()).toEqual(['d', 'f', 'h', 'j', 'n', 'o', 'p', 'q', 's', 't', 'v', 'w'].map(k => [k, 'file-tree', []]))
+    expect(rows.sort()).toEqual(['c', 'd', 'f', 'h', 'j', 'n', 'o', 'p', 'q', 's', 't', 'v', 'w'].map(k => [k, 'file-tree', []]))
   })
 
   test('a small table sorts, and the sort is in the URL', async ({ page }) => {
