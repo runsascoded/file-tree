@@ -11,12 +11,12 @@ importers:
       '@floating-ui/react':
         specifier: ^0.27.20
         version: 0.27.20(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      '@open-athena/treemap':
+        specifier: github:Open-Athena/disky#fe41b383cd1135b0e95c1d4e7b80b27c89422a5e
+        version: https://codeload.github.com/Open-Athena/disky/tar.gz/fe41b383cd1135b0e95c1d4e7b80b27c89422a5e(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       '@rdub/file-tree':
         specifier: link:..
         version: link:..
-      '@rdub/treemap':
-        specifier: github:runsascoded/disk-tree#b047e3754dd1d49dc8bfcbc2d45998b10b2753fc
-        version: https://codeload.github.com/runsascoded/disk-tree/tar.gz/b047e3754dd1d49dc8bfcbc2d45998b10b2753fc(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       highlight.js:
         specifier: ^11.11.1
         version: 11.11.1
@@ -351,15 +351,9 @@ packages:
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
 
-  '@pdf-lib/standard-fonts@1.0.0':
-    resolution: {integrity: sha512-hU30BK9IUN/su0Mn9VdlVKsWBS6GyhVfqjwl1FjZN4TxP6cCw0jP2w7V3Hf5uX7M0AZJ16vey9yE0ny7Sa59ZA==}
-
-  '@pdf-lib/upng@1.0.1':
-    resolution: {integrity: sha512-dQK2FUMQtowVP00mtIksrlZhdFXQZPC+taih1q4CvPZ5vqdxR/LKBaFg0oAfzd1GlHZXXSPdQfzQnt+ViGvEIQ==}
-
-  '@rdub/treemap@https://codeload.github.com/runsascoded/disk-tree/tar.gz/b047e3754dd1d49dc8bfcbc2d45998b10b2753fc':
-    resolution: {tarball: https://codeload.github.com/runsascoded/disk-tree/tar.gz/b047e3754dd1d49dc8bfcbc2d45998b10b2753fc}
-    version: 0.1.0-dist.25f3dc0
+  '@open-athena/treemap@https://codeload.github.com/Open-Athena/disky/tar.gz/fe41b383cd1135b0e95c1d4e7b80b27c89422a5e':
+    resolution: {tarball: https://codeload.github.com/Open-Athena/disky/tar.gz/fe41b383cd1135b0e95c1d4e7b80b27c89422a5e}
+    version: 0.1.1-dist.c978064
     peerDependencies:
       d3-hierarchy: '>=3'
       d3-voronoi-treemap: '>=1.1'
@@ -370,6 +364,12 @@ packages:
         optional: true
       d3-voronoi-treemap:
         optional: true
+
+  '@pdf-lib/standard-fonts@1.0.0':
+    resolution: {integrity: sha512-hU30BK9IUN/su0Mn9VdlVKsWBS6GyhVfqjwl1FjZN4TxP6cCw0jP2w7V3Hf5uX7M0AZJ16vey9yE0ny7Sa59ZA==}
+
+  '@pdf-lib/upng@1.0.1':
+    resolution: {integrity: sha512-dQK2FUMQtowVP00mtIksrlZhdFXQZPC+taih1q4CvPZ5vqdxR/LKBaFg0oAfzd1GlHZXXSPdQfzQnt+ViGvEIQ==}
 
   '@remix-run/router@1.23.2':
     resolution: {integrity: sha512-Ic6m2U/rMjTkhERIa/0ZtXJP17QUi2CbWE7cqx4J58M8aA3QTfW+2UlQ4psvTX9IO1RfNVhK3pcpdjej7L+t2w==}
@@ -1314,6 +1314,11 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.2
       '@jridgewell/sourcemap-codec': 1.5.5
 
+  '@open-athena/treemap@https://codeload.github.com/Open-Athena/disky/tar.gz/fe41b383cd1135b0e95c1d4e7b80b27c89422a5e(react-dom@18.3.1(react@18.3.1))(react@18.3.1)':
+    dependencies:
+      react: 18.3.1
+      react-dom: 18.3.1(react@18.3.1)
+
   '@pdf-lib/standard-fonts@1.0.0':
     dependencies:
       pako: 1.0.11
@@ -1321,11 +1326,6 @@ snapshots:
   '@pdf-lib/upng@1.0.1':
     dependencies:
       pako: 1.0.11
-
-  '@rdub/treemap@https://codeload.github.com/runsascoded/disk-tree/tar.gz/b047e3754dd1d49dc8bfcbc2d45998b10b2753fc(react-dom@18.3.1(react@18.3.1))(react@18.3.1)':
-    dependencies:
-      react: 18.3.1
-      react-dom: 18.3.1(react@18.3.1)
 
   '@remix-run/router@1.23.2': {}
 

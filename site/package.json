@@ -11,8 +11,8 @@
   },
   "dependencies": {
     "@floating-ui/react": "^0.27.20",
+    "@open-athena/treemap": "github:Open-Athena/disky#fe41b383cd1135b0e95c1d4e7b80b27c89422a5e",
     "@rdub/file-tree": "link:..",
-    "@rdub/treemap": "github:runsascoded/disk-tree#b047e3754dd1d49dc8bfcbc2d45998b10b2753fc",
     "highlight.js": "^11.11.1",
     "hyparquet": "^1.25.8",
     "react": "^18.3.1",

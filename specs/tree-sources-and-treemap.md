@@ -57,7 +57,7 @@ and it's already shaped for a foreign data source:
 So we do **not** vendor a treemap. We wrap this one, adapt our neutral node to
 its accessors, and pin it — which also makes the DT⇄FT relationship
 bidirectional (they get our browser; we get their map). Packaging caveat in
-[§ Depending on `@disk-tree/react`](#depending-on-disk-treereact).
+[§ Depending on the treemap package](#depending-on-the-treemap-package).
 
 ## The seam: `TreeSource`, a third sibling to `Store` and `TableSource`
 
@@ -317,9 +317,11 @@ the treemap wiring. DT owns the scan engine.
 
 The snapshot format was DT's at first (`disk-tree snapshots`). disky removed that command in `360be7d` (2026-10-01), along with the Flask server, so file-tree now owns snapshot layout version 1 (documented in `docs/tree-sources.md`).
 
-## Depending on `@disk-tree/react`
+## Depending on the treemap package
 
-`@disk-tree/react` is **source-only** today: `main`/`types` → `./src/index.ts`,
+The package was renamed twice after this was written: `@disk-tree/react` → `@rdub/treemap` (`046514b`) → `@open-athena/treemap`, now built by disky's `dist/treemap` branch and published to npm. What follows is the original plan; the Status section has the current pin.
+
+`@disk-tree/react` was **source-only** at first: `main`/`types` → `./src/index.ts`,
 no build/dist, `files: [src]`, ESM (`packages/react/package.json`). A consumer's
 Vite compiles the TS fine, but that shape doesn't pin cleanly for a `tsup`-built
 library like ours. Plan:
@@ -419,16 +421,10 @@ library like ours. Plan:
   enter/leave (and lights the matched row), and `<TreeMapView>` takes
   `highlightedPath` and passes a `lens` that rings the matched tile white — safe,
   since non-matches are left unchanged, so a drilled-elsewhere map never dims
-  wrongly. The **map → table** half needs `<Treemap>` to emit hover outward;
-  speced to DT as `onCellHover` (`~/c/disk-tree/specs/treemap-cell-hover.md`).
-  When it lands, `DirView` passes `onHoverPath` to the map and the
-  row-highlight-in path (already built) completes the loop with no consumer glue.
-- The pin that unblocked this: `@disk-tree/react` is now git-pinnable at the
-  dist-branch root — DT added an npm-dist `package_dir` input that flattens
-  `packages/react` to the branch root, so
-  `github:runsascoded/disk-tree#<dist-sha>` resolves `@disk-tree/react`
-  directly (was a nested workspace before). file-tree + site pin
-  `#bdfe23ac…` (`0.1.0-dist.6ed3eed`); `--frozen-lockfile` CI resolves it.
+  wrongly. The **map → table** half is built too: DT added `onCellHover`
+  (disky `78f1fc2`, from `specs/done/treemap-cell-hover.md`), `<TreeMapView>`
+  forwards it as `onHoverPath`, and the row highlight completes the loop.
+- The pin: DT added an npm-dist `package_dir` input that flattens the treemap package to the dist branch's root, so a `github:<repo>#<dist-sha>` spec resolves it directly. file-tree and the site now pin `@open-athena/treemap` at `github:Open-Athena/disky#fe41b38` (`0.1.1-dist.c978064`, 2026-12-08), moved from `@rdub/treemap` at `runsascoded/disk-tree#b047e37` (2026-09-04) on 2026-12-24. The Dec 8 build is ahead of npm `0.1.1` (2026-10-19): it adds `cellHref`, `spotlight` and canvas hover rings. It is ESM-only with a built `dist/`, and its root entry imports only React (the d3 peers are optional, for `./voronoi`). `--frozen-lockfile` CI fetches the same tarball.
 - Exports: subpath `./renderers/treemap`, `/react` re-exports the
   `TreemapRenderer`/`TreemapRendererProps` types (not the component — it pulls
   the peer). Demo passes `treemapRenderer={TreeMapView}`; e2e asserts the
@@ -511,6 +507,4 @@ library like ours. Plan:
 - A demo/dev-middleware mount of `createTreeHandlers` (the SQLite engine
   toggle's analogue) — the protocol is covered by unit tests only.
 
-Companion: `~/c/disky/specs/file-tree-integration.md` (the reciprocal half —
-DT adopts `<FileTree>`, publishes the snapshot contract, ships the
-`@rdub/treemap` dist branch).
+Companion: `~/c/disky/specs/done/file-tree-integration.md` (the reciprocal half — DT adopts `<FileTree>`, published the snapshot contract, ships the treemap dist branch).

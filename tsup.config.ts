@@ -72,6 +72,6 @@ export default defineConfig({
     'pdfjs-dist',
     'wa-sqlite',
     'use-prms',
-    '@rdub/treemap',
+    '@open-athena/treemap',
   ],
 })

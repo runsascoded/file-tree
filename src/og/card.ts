@@ -5,7 +5,7 @@
  *     no network, no React, no DOM; runs in a Worker and is tested by
  *     asserting SVG structure. A *file* card is breadcrumb + name + size
  *     + type badge; a *dir* card draws its children as a treemap via
- *     `@rdub/treemap`'s pure `squarify` + `DEFAULT_PALETTE`, so the
+ *     `@open-athena/treemap`'s pure `squarify` + `DEFAULT_PALETTE`, so the
  *     share image and the interactive view read the same.
  *   - `ogCardData({ store, treeSource?, splat })` — the impure resolver
  *     that fills `OgCardData` from a `Store` (+ optional `TreeSource`).
@@ -14,11 +14,11 @@
  *
  *  The edge (the demo's Worker, `site/worker/src/og.ts`) resolves data,
  *  renders SVG, and rasterizes to PNG with `@resvg/resvg-wasm`;
- *  unfurlers want PNG at 1200×630. `@rdub/treemap` is an optional peer here, imported
+ *  unfurlers want PNG at 1200×630. `@open-athena/treemap` is an optional peer here, imported
  *  statically and marked `external`, exactly as `renderers/treemap` does.
  *  See `specs/done/cfw-og-images.md`.
  */
-import { squarifyRemainder, DEFAULT_PALETTE } from '@rdub/treemap'
+import { squarifyRemainder, DEFAULT_PALETTE } from '@open-athena/treemap'
 import type { Store } from '../types'
 import { fmtSize } from '../react/fmt'
 import { basename, keyToSplat, parsePath, extOf, type ParsePathOptions } from '../react/parsePath'
@@ -55,7 +55,7 @@ export interface OgCardOptions {
   background?: string
   ink?: string
   muted?: string
-  /** Palette for treemap tiles. Default `@rdub/treemap`'s. */
+  /** Palette for treemap tiles. Default `@open-athena/treemap`'s. */
   palette?: readonly string[]
   /** Font families to put first in the sans / monospace stacks. A
    *  rasterizer with bundled fonts (resvg in a Worker) should name them

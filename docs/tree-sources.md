@@ -2,7 +2,7 @@
 
 Live: [Snapshots](https://file-tree.rbw.sh/snapshots) (history and diffs) and the [MockStore demo](https://file-tree.rbw.sh/mock) (walked sizes and the treemap).
 
-A `TreeSource` answers what a `Store` can't: a directory's recursive size, over time, diffable. Pass one as `<FileTree treeSource>` and dir rows show rolled-up sizes instead of `—`; add `treemapRenderer={TreeMapView}` (`@rdub/file-tree/renderers/treemap`, peer `@rdub/treemap`) for a list / map / split toggle. Three impls:
+A `TreeSource` answers what a `Store` can't: a directory's recursive size, over time, diffable. Pass one as `<FileTree treeSource>` and dir rows show rolled-up sizes instead of `—`; add `treemapRenderer={TreeMapView}` (`@rdub/file-tree/renderers/treemap`, peer `@open-athena/treemap`) for a list / map / split toggle. Three impls:
 
 | Source | Reads | `history` / `diff` / `scan` |
 |---|---|---|

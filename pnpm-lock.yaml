@@ -18,12 +18,12 @@ importers:
         specifier: ^0.6
         version: 0.6.2
     devDependencies:
+      '@open-athena/treemap':
+        specifier: github:Open-Athena/disky#fe41b383cd1135b0e95c1d4e7b80b27c89422a5e
+        version: https://codeload.github.com/Open-Athena/disky/tar.gz/fe41b383cd1135b0e95c1d4e7b80b27c89422a5e(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       '@playwright/test':
         specifier: ^1.59.1
         version: 1.59.1
-      '@rdub/treemap':
-        specifier: github:runsascoded/disk-tree#b047e3754dd1d49dc8bfcbc2d45998b10b2753fc
-        version: https://codeload.github.com/runsascoded/disk-tree/tar.gz/b047e3754dd1d49dc8bfcbc2d45998b10b2753fc(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       '@types/react':
         specifier: ^18.3.27
         version: 18.3.28
@@ -455,14 +455,9 @@ packages:
     resolution: {integrity: sha512-dTFJYKi4eE9Yr9FlLi7hN/Q+15VVmpnA1HrKkTzGQuWiVw5MWBL2reLXAaXUMENmzKxtlqYCtCp1NIeQqx+uEA==}
     engines: {node: '>= 10'}
 
-  '@playwright/test@1.59.1':
-    resolution: {integrity: sha512-PG6q63nQg5c9rIi4/Z5lR5IVF7yU5MqmKaPOe0HSc0O2cX1fPi96sUQu5j7eo4gKCkB2AnNGoWt7y4/Xx3Kcqg==}
-    engines: {node: '>=18'}
-    hasBin: true
-
-  '@rdub/treemap@https://codeload.github.com/runsascoded/disk-tree/tar.gz/b047e3754dd1d49dc8bfcbc2d45998b10b2753fc':
-    resolution: {tarball: https://codeload.github.com/runsascoded/disk-tree/tar.gz/b047e3754dd1d49dc8bfcbc2d45998b10b2753fc}
-    version: 0.1.0-dist.25f3dc0
+  '@open-athena/treemap@https://codeload.github.com/Open-Athena/disky/tar.gz/fe41b383cd1135b0e95c1d4e7b80b27c89422a5e':
+    resolution: {tarball: https://codeload.github.com/Open-Athena/disky/tar.gz/fe41b383cd1135b0e95c1d4e7b80b27c89422a5e}
+    version: 0.1.1-dist.c978064
     peerDependencies:
       d3-hierarchy: '>=3'
       d3-voronoi-treemap: '>=1.1'
@@ -473,6 +468,11 @@ packages:
         optional: true
       d3-voronoi-treemap:
         optional: true
+
+  '@playwright/test@1.59.1':
+    resolution: {integrity: sha512-PG6q63nQg5c9rIi4/Z5lR5IVF7yU5MqmKaPOe0HSc0O2cX1fPi96sUQu5j7eo4gKCkB2AnNGoWt7y4/Xx3Kcqg==}
+    engines: {node: '>=18'}
+    hasBin: true
 
   '@remix-run/router@1.23.2':
     resolution: {integrity: sha512-Ic6m2U/rMjTkhERIa/0ZtXJP17QUi2CbWE7cqx4J58M8aA3QTfW+2UlQ4psvTX9IO1RfNVhK3pcpdjej7L+t2w==}
@@ -1597,14 +1597,14 @@ snapshots:
       '@napi-rs/canvas-win32-x64-msvc': 1.2.1
     optional: true
 
-  '@playwright/test@1.59.1':
-    dependencies:
-      playwright: 1.59.1
-
-  '@rdub/treemap@https://codeload.github.com/runsascoded/disk-tree/tar.gz/b047e3754dd1d49dc8bfcbc2d45998b10b2753fc(react-dom@18.3.1(react@18.3.1))(react@18.3.1)':
+  '@open-athena/treemap@https://codeload.github.com/Open-Athena/disky/tar.gz/fe41b383cd1135b0e95c1d4e7b80b27c89422a5e(react-dom@18.3.1(react@18.3.1))(react@18.3.1)':
     dependencies:
       react: 18.3.1
       react-dom: 18.3.1(react@18.3.1)
+
+  '@playwright/test@1.59.1':
+    dependencies:
+      playwright: 1.59.1
 
   '@remix-run/router@1.23.2': {}
 

@@ -296,7 +296,7 @@
     "url": "https://github.com/runsascoded/file-tree"
   },
   "peerDependencies": {
-    "@rdub/treemap": "*",
+    "@open-athena/treemap": "*",
     "highlight.js": "^11",
     "hyparquet": "^1",
     "jq-web": "^0.6",
@@ -351,13 +351,13 @@
     "wa-sqlite": {
       "optional": true
     },
-    "@rdub/treemap": {
+    "@open-athena/treemap": {
       "optional": true
     }
   },
   "devDependencies": {
+    "@open-athena/treemap": "github:Open-Athena/disky#fe41b383cd1135b0e95c1d4e7b80b27c89422a5e",
     "@playwright/test": "^1.59.1",
-    "@rdub/treemap": "github:runsascoded/disk-tree#b047e3754dd1d49dc8bfcbc2d45998b10b2753fc",
     "@types/react": "^18.3.27",
     "@types/react-dom": "^18.3.0",
     "highlight.js": "^11.11.1",
