@@ -588,8 +588,8 @@ function DirListing({ store, prefix, routeBase, rootPrefix = "", q: qExternal, s
     return n === void 0 ? cell(e, "rows", pending(e)) : cell({ ...e, rows: n }, "rows", n.toLocaleString());
   };
   const expands = (e) => !e.isDir && !!renderPreview && (typeof expandable === "function" ? expandable(e) : expandable);
-  const showDisclosure = entries.some(expands);
-  const columnCount = 2 + [showDisclosure, showRows, showModified].filter(Boolean).length;
+  const showLead = entries.some((e) => e.isDir || expands(e));
+  const columnCount = 2 + [showLead, showRows, showModified].filter(Boolean).length;
   const table = filtered.length === 0 ? /* @__PURE__ */ jsx6("div", { style: { opacity: 0.6 }, children: q ? /* @__PURE__ */ jsxs4(Fragment3, { children: [
     "no entries match ",
     /* @__PURE__ */ jsx6("code", { children: q })
@@ -598,7 +598,7 @@ function DirListing({ store, prefix, routeBase, rootPrefix = "", q: qExternal, s
     /* @__PURE__ */ jsx6("code", { children: prefix })
   ] }) }) : /* @__PURE__ */ jsxs4("table", { style: { borderCollapse: "collapse", width: "100%" }, children: [
     /* @__PURE__ */ jsx6("thead", { children: /* @__PURE__ */ jsxs4("tr", { style: { textAlign: "left", opacity: 0.7 }, children: [
-      showDisclosure && /* @__PURE__ */ jsx6("td", { style: { padding: 0, width: 0 } }),
+      showLead && /* @__PURE__ */ jsx6("td", { style: { padding: 0, width: 0 } }),
       /* @__PURE__ */ jsx6("th", { style: { padding: "0.2em 0.6em 0.2em 0", fontWeight: 400 }, children: "name" }),
       showRows && /* @__PURE__ */ jsx6("th", { style: { padding: "0.2em 0.6em", fontWeight: 400, textAlign: "right" }, children: "rows" }),
       /* @__PURE__ */ jsx6("th", { style: { padding: "0.2em 0.6em", fontWeight: 400, textAlign: "right" }, children: "size" }),
@@ -621,20 +621,24 @@ function DirListing({ store, prefix, routeBase, rootPrefix = "", q: qExternal, s
               background: scrubMatchesRow(highlightedPath, rowPath) ? "rgba(127,127,127,0.16)" : scrubMatchesRow(selectedPath, rowPath) ? "rgba(74,158,255,0.18)" : void 0
             },
             children: [
-              showDisclosure && /* @__PURE__ */ jsx6("td", { style: { padding: 0 }, children: canOpen && /* @__PURE__ */ jsx6(Tip, { content: isOpen ? "Hide preview" : "Preview", children: /* @__PURE__ */ jsx6(
-                "button",
-                {
-                  type: "button",
-                  "aria-expanded": isOpen,
-                  ...isOpen ? { "aria-controls": previewId } : {},
-                  "aria-label": `Preview ${name}`,
-                  onClick: () => setOpenText(toggleOpen(openText, name)),
-                  style: DISCLOSURE,
-                  children: isOpen ? "\u25BE" : "\u25B8"
-                }
-              ) }) }),
+              showLead && /* @__PURE__ */ jsxs4("td", { style: e.isDir ? LEAD_DIR : { padding: 0 }, children: [
+                e.isDir && // A second, mouse-only way into the dir: the name link
+                // is the one in the tab order and the a11y tree.
+                /* @__PURE__ */ jsx6(Link2, { to: hrefOf(e), tabIndex: -1, "aria-hidden": true, style: FOLDER, children: "\u{1F4C1}" }),
+                canOpen && /* @__PURE__ */ jsx6(Tip, { content: isOpen ? "Hide preview" : "Preview", children: /* @__PURE__ */ jsx6(
+                  "button",
+                  {
+                    type: "button",
+                    "aria-expanded": isOpen,
+                    ...isOpen ? { "aria-controls": previewId } : {},
+                    "aria-label": `Preview ${name}`,
+                    onClick: () => setOpenText(toggleOpen(openText, name)),
+                    style: DISCLOSURE,
+                    children: isOpen ? "\u25BE" : "\u25B8"
+                  }
+                ) })
+              ] }),
               /* @__PURE__ */ jsx6("td", { style: { padding: "0.3em 0.6em 0.3em 0", fontFamily: "ui-monospace, monospace" }, children: cell(e, "name", /* @__PURE__ */ jsxs4(Link2, { to: hrefOf(e), children: [
-                e.isDir ? /* @__PURE__ */ jsx6("span", { style: { opacity: 0.6 }, children: "\u{1F4C1} " }) : null,
                 breakable(name),
                 e.isDir ? "/" : ""
               ] })) }),
@@ -671,6 +675,8 @@ var DISCLOSURE = {
   height: "1.4em",
   padding: 0
 };
+var LEAD_DIR = { padding: "0.3em 0 0", verticalAlign: "top", textAlign: "center" };
+var FOLDER = { display: "inline-block", width: "1.82em", opacity: 0.6, textDecoration: "none" };
 var PreviewRow = memo(function PreviewRow2({ id, entry, open, colSpan, render }) {
   const [opened, setOpened] = useState2(open);
   if (open && !opened) setOpened(true);
@@ -1953,17 +1959,18 @@ function ViewToggle({ view, setView }) {
       style: {
         display: "inline-flex",
         alignItems: "center",
-        padding: "0.15em 0.45em",
-        background: view === v ? "var(--ft-toggle-on, #e0e0e0)" : "transparent",
-        border: "1px solid var(--ft-border, #ccc)",
+        padding: "0.25em 0.5em",
+        background: view === v ? "var(--ft-toggle-on, #4a9eff)" : "transparent",
+        color: view === v ? "var(--ft-toggle-on-fg, #fff)" : "inherit",
+        opacity: view === v ? 1 : 0.75,
+        border: "none",
         cursor: "pointer",
-        color: "inherit",
         lineHeight: 1
       },
       children: /* @__PURE__ */ jsx17("svg", { viewBox: "0 0 24 24", width: "1.15em", height: "1.15em", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", children: path })
     }
   ) });
-  return /* @__PURE__ */ jsxs13("div", { style: { display: "inline-flex", gap: 0, marginBottom: "0.5em" }, role: "group", "aria-label": "View", children: [
+  return /* @__PURE__ */ jsxs13("div", { style: { display: "inline-flex", gap: 0, marginBottom: "0.5em", border: "1px solid var(--ft-border, #8884)", borderRadius: 6, overflow: "hidden" }, role: "group", "aria-label": "View", children: [
     btn("list", "List view", /* @__PURE__ */ jsxs13(Fragment10, { children: [
       /* @__PURE__ */ jsx17("path", { d: "M8 6h13" }),
       /* @__PURE__ */ jsx17("path", { d: "M8 12h13" }),

@@ -24,7 +24,7 @@ interface TreeMapViewProps {
     selectedPath?: string | null;
     /** Called to toggle selection when a file (leaf) tile is clicked — the
      *  clicked node's path, or `null` to clear (clicking the selected tile
-     *  again, or clicking the map's empty background). */
+     *  again, pressing anywhere off the map's cells, or Esc). */
     onSelectPath?: (path: string | null) => void;
     /** Called with a *directory* tile's tree-relative path when it's clicked,
      *  so the consumer can navigate the browser there (the lockstep model:
