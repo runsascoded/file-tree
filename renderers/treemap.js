@@ -1,6 +1,6 @@
 // src/renderers/treemap.tsx
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Treemap } from "@rdub/treemap";
+import { Treemap } from "@open-athena/treemap";
 
 // src/react/fmt.ts
 function fmtSize(n) {

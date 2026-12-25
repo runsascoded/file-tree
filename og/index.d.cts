@@ -33,7 +33,7 @@ interface OgCardOptions {
     background?: string;
     ink?: string;
     muted?: string;
-    /** Palette for treemap tiles. Default `@rdub/treemap`'s. */
+    /** Palette for treemap tiles. Default `@open-athena/treemap`'s. */
     palette?: readonly string[];
     /** Font families to put first in the sans / monospace stacks. A
      *  rasterizer with bundled fonts (resvg in a Worker) should name them

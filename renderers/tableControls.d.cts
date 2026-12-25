@@ -1,7 +1,7 @@
 import * as react_jsx_runtime from 'react/jsx-runtime';
 import { CSSProperties } from 'react';
 import { P as PersistedState } from '../persistedState-CB_wfbcb.cjs';
-import { a as TableColumn } from '../table-CPaythcA.cjs';
+import { a as TableColumn } from '../columnResize-DQAfvZyj.cjs';
 
 declare const BTN: CSSProperties;
 interface ColumnVisibility {

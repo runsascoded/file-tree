@@ -12,7 +12,6 @@ export { A as AUDIO, b as CODECS, c as CODE_LANG, I as IMAGE, J as JSONL, P as P
 import { V as ViewerProps, a as ViewerEntry } from '../viewers-DO29Ha1T.cjs';
 export { R as RegistryViewer, b as ViewerMatchCtx, f as findViewer } from '../viewers-DO29Ha1T.cjs';
 export { WalkTreeSourceOptions, walkTreeSource } from '../renderers/walkTreeSource.cjs';
-export { DiskTreeTreeSourceOptions, diskTreeTreeSource } from '../renderers/diskTreeTreeSource.cjs';
 export { HttpTreeSourceOptions, httpTreeSource } from '../renderers/httpTreeSource.cjs';
 export { SnapshotManifest, SnapshotManifestEntry, SnapshotTreeSourceOptions } from '../renderers/snapshotTreeSource.cjs';
 import 'hyparquet';
@@ -199,7 +198,7 @@ interface ParquetRendererProps extends ViewerProps {
 }
 type ParquetRenderer = ComponentType<ParquetRendererProps>;
 /** Optional component that renders a `TreeSource` as a treemap.
- *  Pluggable so the lib doesn't bundle `@rdub/treemap` (an optional
+ *  Pluggable so the lib doesn't bundle `@open-athena/treemap` (an optional
  *  peer): `<TreeMapView>` from `@rdub/file-tree/renderers/treemap` is
  *  the reference impl. When provided *and* a `treeSource` is set, the
  *  directory view gains a list / map / split toggle; `path` is the
@@ -311,7 +310,7 @@ interface FileTreeProps<R extends ParquetRenderer = ParquetRenderer> {
     /** Optional treemap renderer (see `TreemapRenderer`). When set
      *  alongside `treeSource`, the directory view gains a list↔map toggle
      *  and can render the current subtree as a treemap. Pluggable so the
-     *  lib doesn't bundle `@rdub/treemap`; wire `<TreeMapView>` from
+     *  lib doesn't bundle `@open-athena/treemap`; wire `<TreeMapView>` from
      *  `@rdub/file-tree/renderers/treemap` (lazy-loaded). */
     treemapRenderer?: TreemapRenderer;
     /** Viewer registry — an ordered list of `{ id, match, load, options }`,

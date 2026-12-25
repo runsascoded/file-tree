@@ -1,5 +1,5 @@
 // src/og/card.ts
-import { squarifyRemainder, DEFAULT_PALETTE } from "@rdub/treemap";
+import { squarifyRemainder, DEFAULT_PALETTE } from "@open-athena/treemap";
 
 // src/react/fmt.ts
 function fmtSize(n) {

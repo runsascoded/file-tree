@@ -30,7 +30,7 @@ __export(og_exports, {
 module.exports = __toCommonJS(og_exports);
 
 // src/og/card.ts
-var import_treemap = require("@rdub/treemap");
+var import_treemap = require("@open-athena/treemap");
 
 // src/react/fmt.ts
 function fmtSize(n) {

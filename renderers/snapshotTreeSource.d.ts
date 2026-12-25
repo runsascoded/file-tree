@@ -2,11 +2,12 @@ import { Compressors } from 'hyparquet';
 import { S as Store } from '../types-DsBnwET7.js';
 import { TreeSource } from './treeSource.js';
 
-/** Layer 1: a `TreeSource` over a published disk-tree snapshot library —
+/** Layer 1: a `TreeSource` over a published snapshot library —
  *  precomputed rollups read straight out of a bucket, no live compute.
  *
- *  The layout is disk-tree's `disk-tree snapshots DEST` output (its
- *  `specs/file-tree-integration.md`, B1):
+ *  The layout began as disky's `disk-tree snapshots DEST` output (its
+ *  `specs/file-tree-integration.md`, B1). disky has since removed that
+ *  command (`360be7d`), so file-tree owns layout version 1 now:
  *
  *      <path>/snapshots.json                   index: { version, columns, snapshots: [{ id, path, time, size, n_desc, n_children, tree }] }
  *      <path>/snapshots/<id>/tree.parquet      one row per file *and* dir, dirs carrying recursive totals

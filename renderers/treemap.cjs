@@ -27,7 +27,7 @@ __export(treemap_exports, {
 });
 module.exports = __toCommonJS(treemap_exports);
 var import_react = require("react");
-var import_treemap = require("@rdub/treemap");
+var import_treemap = require("@open-athena/treemap");
 
 // src/react/fmt.ts
 function fmtSize(n) {
