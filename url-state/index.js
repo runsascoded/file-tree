@@ -6,7 +6,7 @@ var FILE_TREE_PARAMS = {
   view: {
     label: "View",
     description: "A folder's layout, or a file's table/text view",
-    values: { list: "List", tree: "Treemap", split: "List + treemap", table: "Table", text: "Text" }
+    values: { list: "List", tree: "Treemap", split: "List + treemap", diff: "Compare", table: "Table", text: "Text" }
   },
   open: { label: "Expanded rows", description: "Listing rows showing their previews, by file name" },
   q: { label: "Filter", description: "Filter text for the listing or table" },
@@ -18,7 +18,8 @@ var FILE_TREE_PARAMS = {
   fold: { label: "Folded groups", description: "Collapsed row groups" },
   depth: { label: "JSON depth", description: "Levels of a JSON tree shown expanded" },
   jq: { label: "jq filter", description: "jq expression applied to a JSON file" },
-  cw: { label: "Column widths", description: "Resized column widths" }
+  cw: { label: "Column widths", description: "Resized column widths" },
+  cmp: { label: "Compared snapshots", description: "The two snapshots a folder compares, `from..to`" }
 };
 var KEYS = Object.keys(FILE_TREE_PARAMS);
 var isFileTreeKey = (k) => k in FILE_TREE_PARAMS;

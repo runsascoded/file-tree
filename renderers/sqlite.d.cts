@@ -7,7 +7,7 @@ import { StoreVFSOptions } from '../sqlite/vfs.cjs';
 import { TableBrowserOptions } from './tableBrowser.cjs';
 export { DEFAULT_PAGE_SIZE } from './tableBrowser.cjs';
 import './tableSource.cjs';
-import '../columnResize-DQAfvZyj.cjs';
+import '../table-CPaythcA.cjs';
 import 'react';
 
 interface SqliteViewerOptions extends TableBrowserOptions, SqliteTableSourceOptions {

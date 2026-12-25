@@ -1,6 +1,6 @@
 {
   "name": "@rdub/file-tree",
-  "version": "0.0.1-dist.0e83068",
+  "version": "0.0.1-dist.a94c505",
   "description": "Storage-agnostic file/directory tree browser. React UI + Store abstraction (R2, HTTP, …).",
   "type": "module",
   "exports": {
@@ -258,6 +258,11 @@
       "types": "./renderers/treemap.d.ts",
       "import": "./renderers/treemap.js",
       "require": "./renderers/treemap.cjs"
+    },
+    "./renderers/diffTreemap": {
+      "types": "./renderers/diffTreemap.d.ts",
+      "import": "./renderers/diffTreemap.js",
+      "require": "./renderers/diffTreemap.cjs"
     },
     "./og": {
       "types": "./og/index.d.ts",

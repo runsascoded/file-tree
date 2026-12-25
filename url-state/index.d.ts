@@ -4,7 +4,7 @@ import { P as PersistedState } from '../persistedState-CB_wfbcb.js';
  *  reflection attributes them and reports a key the app also uses. */
 declare const OWNER = "file-tree";
 /** Every URL key file-tree's components persist. */
-type FileTreeKey = 'view' | 'open' | 'q' | 'hide' | 'sort' | 'page' | 'rows' | 'table' | 'fold' | 'depth' | 'jq' | 'cw';
+type FileTreeKey = 'view' | 'open' | 'q' | 'hide' | 'sort' | 'page' | 'rows' | 'table' | 'fold' | 'depth' | 'jq' | 'cw' | 'cmp';
 interface KeyDescribe {
     label: string;
     description: string;

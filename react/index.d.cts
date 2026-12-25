@@ -3,8 +3,8 @@ import { ReactNode, ComponentType, ReactElement, ComponentProps } from 'react';
 import { M as MarkdownCtx } from '../markdownLinks-CVHyYMMy.cjs';
 export { i as isPlainClick, m as markdownCtx, r as resolveTreeHref, a as resolveTreeKey } from '../markdownLinks-CVHyYMMy.cjs';
 import { E as Entry, S as Store, Z as ZipEntriesResult, G as GetResult } from '../types-DsBnwET7.cjs';
-import { TreeSource } from '../renderers/treeSource.cjs';
-export { ChildrenRequest, DiffLevel, DiffRequest, ScanJob, ScanRequest, Snapshot, SnapshotNotFoundError, TreeDiffNode, TreeLevel, TreeNode, TreeSourceCapabilities, TreeTooLargeError, diffLevels, diffNode, diffStatus } from '../renderers/treeSource.cjs';
+import { TreeSource, TreeDiffNode } from '../renderers/treeSource.cjs';
+export { ChildrenRequest, DiffLevel, DiffRequest, ScanJob, ScanRequest, Snapshot, SnapshotNotFoundError, TreeLevel, TreeNode, TreeSourceCapabilities, TreeTooLargeError, diffLevels, diffNode, diffStatus } from '../renderers/treeSource.cjs';
 import { P as PersistedState } from '../persistedState-CB_wfbcb.cjs';
 import { R as RowCounter } from '../rowCounts-iolFRRQs.cjs';
 import { a as Parsed, C as Codec } from '../parsePath-D2tUNIiO.cjs';
@@ -232,6 +232,26 @@ interface TreemapRendererProps {
     onHoverPath?: (path: string | null) => void;
 }
 type TreemapRenderer = ComponentType<TreemapRendererProps>;
+/** Optional component that draws a diff of two snapshots of a `TreeSource`
+ *  as a map. `<DiffMapView>` from `@rdub/file-tree/renderers/diffTreemap`
+ *  is the reference impl (`@open-athena/treemap`'s `<DiffTreemap>`); lazy-load
+ *  it, as for `TreemapRenderer`. Shown above the compare table in Compare
+ *  mode, which a source with `capabilities.diff` and two or more snapshots
+ *  gets with or without it. */
+interface DiffRendererProps {
+    source: TreeSource;
+    /** Snapshot ids: compare `a` (before) to `b` (after). */
+    a: string;
+    b: string;
+    /** The compared dir, tree-relative (`''` for the root). */
+    path?: string;
+    rootLabel?: string;
+    height?: number | string;
+    /** Navigate the browser to a dir cell's tree-relative path, staying in
+     *  Compare mode. */
+    onNavigate?: (path: string) => void;
+}
+type DiffRenderer = ComponentType<DiffRendererProps>;
 /** Whatever `R` accepts *beyond* the three props `<FileTree>` supplies
  *  itself — i.e. exactly what's left to configure. Collapses to `never`
  *  for a renderer that takes nothing extra, so handing options to one
@@ -313,6 +333,11 @@ interface FileTreeProps<R extends ParquetRenderer = ParquetRenderer> {
      *  lib doesn't bundle `@open-athena/treemap`; wire `<TreeMapView>` from
      *  `@rdub/file-tree/renderers/treemap` (lazy-loaded). */
     treemapRenderer?: TreemapRenderer;
+    /** Optional diff map (see `DiffRenderer`), for Compare mode: a
+     *  `treeSource` with `capabilities.diff` and two or more snapshots gets a
+     *  Compare button beside list / map / split, which compares two picked
+     *  snapshots of the current dir in a table, and with this, a map above it. */
+    diffRenderer?: DiffRenderer;
     /** Viewer registry — an ordered list of `{ id, match, load, options }`,
      *  consulted for every file before the built-in renderers, so a
      *  consumer can add formats (or override one) without the library
@@ -398,7 +423,20 @@ interface ViewerActionCtx {
     /** Set only when `kind` is `'zipEntry'` / `'tarEntry'`: the member name inside the archive. */
     entry?: string;
 }
-declare function FileTree<R extends ParquetRenderer = ParquetRenderer>({ store, routeBase, rootPrefix, extraTexty, title, titleHref, home, className, style, markdownRenderer, readmePosition, countRows, expandable, parquetRenderer, parquetOptions, viewers, jsonRenderer, jsonlRenderer, csvRenderer, notebookRenderer, pdfRenderer, codeRenderer, viewerActions, renderCell, renderCrumb, filterPlaceholder, usePersistedState, treeSource, treemapRenderer, tooltipRenderer }: FileTreeProps<R>): react_jsx_runtime.JSX.Element;
+declare function FileTree<R extends ParquetRenderer = ParquetRenderer>({ store, routeBase, rootPrefix, extraTexty, title, titleHref, home, className, style, markdownRenderer, readmePosition, countRows, expandable, parquetRenderer, parquetOptions, viewers, jsonRenderer, jsonlRenderer, csvRenderer, notebookRenderer, pdfRenderer, codeRenderer, viewerActions, renderCell, renderCrumb, filterPlaceholder, usePersistedState, treeSource, treemapRenderer, diffRenderer, tooltipRenderer }: FileTreeProps<R>): react_jsx_runtime.JSX.Element;
+
+interface DiffListProps {
+    source: TreeSource;
+    /** Snapshot ids: compare `a` (before) to `b` (after). */
+    a: string;
+    b: string;
+    /** Tree-relative path of the compared dir (`''` for the root). */
+    path: string;
+    /** Where a row links: a dir's compare view, or a file's page. `null`
+     *  leaves the row unlinked. */
+    hrefFor: (node: TreeDiffNode) => string | null;
+}
+declare function DiffList({ source, a, b, path, hrefFor }: DiffListProps): react_jsx_runtime.JSX.Element;
 
 /** Adapter from `Store` to hyparquet's `AsyncBuffer` shape
  *  (`{ byteLength: number; slice(start, end?): Promise<ArrayBuffer> }`).
@@ -659,4 +697,4 @@ declare function breakable(name: string): ReactNode;
  *  if the value contains `*` or `?`, treats it as an anchored glob. */
 declare function makeMatcher(q: string): (s: string) => boolean;
 
-export { type AsyncBuffer, BinaryView, Breadcrumb, type CellColumn, type CellCtx, type CellRenderer, Codec, CompressedView, type Crumb, type CrumbCtx, type CrumbRenderer, type Decompressed, DirListing, type DirListingProps, FileTree, type FileTreeProps, HEXDUMP_BYTES, MAX_COMPRESSED_BYTES, MAX_DECOMPRESSED_BYTES, MarkdownCtx, type MarkdownRenderer, type MediaKind, MediaViewer, type MediaViewerProps, type ParquetRenderer, Parsed, PdfViewer, type PdfViewerProps, PersistedState, type ReadmeFormat, type ReadmePosition, RowCounter, type TarArchive, type TarEntry, TarEntryList, type TarEntryListProps, type TarEntryType, TarMember, TextViewer, type TextViewerProps, Tip, type TooltipComponent, type TooltipProps, TooltipProvider, TreeSource, type TreemapRenderer, type TreemapRendererProps, type ViewerActionCtx, ViewerEntry, ViewerProps, ZipEntryList, type ZipEntryListProps, ZipEntryPreview, type ZipEntryPreviewProps, asyncBufferFromStore, breakable, bytesStore, decompress, fmtSize, hexdump, looksLikeText, makeMatcher, parseTar, pickArchiveReadme, pickReadme, readTar, readZipEntries, readZipEntry, readmeFormat, tarEntryBytes };
+export { type AsyncBuffer, BinaryView, Breadcrumb, type CellColumn, type CellCtx, type CellRenderer, Codec, CompressedView, type Crumb, type CrumbCtx, type CrumbRenderer, type Decompressed, DiffList, type DiffListProps, type DiffRenderer, type DiffRendererProps, DirListing, type DirListingProps, FileTree, type FileTreeProps, HEXDUMP_BYTES, MAX_COMPRESSED_BYTES, MAX_DECOMPRESSED_BYTES, MarkdownCtx, type MarkdownRenderer, type MediaKind, MediaViewer, type MediaViewerProps, type ParquetRenderer, Parsed, PdfViewer, type PdfViewerProps, PersistedState, type ReadmeFormat, type ReadmePosition, RowCounter, type TarArchive, type TarEntry, TarEntryList, type TarEntryListProps, type TarEntryType, TarMember, TextViewer, type TextViewerProps, Tip, type TooltipComponent, type TooltipProps, TooltipProvider, TreeDiffNode, TreeSource, type TreemapRenderer, type TreemapRendererProps, type ViewerActionCtx, ViewerEntry, ViewerProps, ZipEntryList, type ZipEntryListProps, ZipEntryPreview, type ZipEntryPreviewProps, asyncBufferFromStore, breakable, bytesStore, decompress, fmtSize, hexdump, looksLikeText, makeMatcher, parseTar, pickArchiveReadme, pickReadme, readTar, readZipEntries, readZipEntry, readmeFormat, tarEntryBytes };
