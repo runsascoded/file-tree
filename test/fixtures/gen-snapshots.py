@@ -10,6 +10,8 @@ then `disk-tree snapshots -a`), so the fixture carries disk-tree's real
 published layout and row schema rather than a hand-written imitation. Needs a
 `disk-tree` executable (`-b`, default `disk-tree` on `PATH`, e.g.
 `~/c/disky/.venv/bin/disk-tree`); scans go to a throwaway `DISK_TREE_ROOT`.
+disky removed `disk-tree snapshots` in `360be7d` (2026-10-01), so the
+executable must come from a checkout before that commit (e.g. `790d943`).
 
 The *newer* scan is exactly `CONFORMANCE_FIXTURE` (`src/test/conformance.ts`),
 so the default (newest) snapshot passes the tree conformance harness. The

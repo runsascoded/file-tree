@@ -47,8 +47,6 @@ export { findViewer, RegistryViewer } from './viewers'
 export type { ViewerEntry, ViewerMatchCtx, ViewerProps } from './viewers'
 export { walkTreeSource } from '../renderers/walkTreeSource'
 export type { WalkTreeSourceOptions } from '../renderers/walkTreeSource'
-export { diskTreeTreeSource } from '../renderers/diskTreeTreeSource'
-export type { DiskTreeTreeSourceOptions } from '../renderers/diskTreeTreeSource'
 export { httpTreeSource } from '../renderers/httpTreeSource'
 export type { HttpTreeSourceOptions } from '../renderers/httpTreeSource'
 // `snapshotTreeSource` itself pulls hyparquet (an optional peer), so only

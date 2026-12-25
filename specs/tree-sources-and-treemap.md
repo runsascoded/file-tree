@@ -252,16 +252,14 @@ the Worker), or a scan dispatcher. `scan()` dispatch is a consumer-provided
 `scanner(path) => Promise<jobId>` + `status(jobId)` callback — file-tree never
 learns the backend, exactly as it never learns a `Store`'s.
 
-### 3′. `diskTreeTreeSource({ baseUrl })` — the existing-DT adapter
+### 3′. `diskTreeTreeSource({ baseUrl })` — the existing-DT adapter (removed)
 
-DT's live Flask server already exposes a near-complete `TreeSource`: `/api/scan?
-uri=&depth=N` returns `{root, children, rows}` of `Row`s, `/api/scans/history`,
+DT's live Flask server already exposed a near-complete `TreeSource`: `/api/scan?
+uri=&depth=N` returned `{root, children, rows}` of `Row`s, `/api/scans/history`,
 `/api/compare`, `/api/scan/start` + `/api/scan/status/<id>` + the SSE progress
-stream. Rather than make DT reimplement our protocol, ship a thin client that
-maps DT's endpoints onto `TreeSource` (snake→camel, `uri`→drill key, scan-id/ISO
-→ `Snapshot.id`). This is what lets marin-gcs and any live DT server light up
-with **no server change** — the FT-native `createTreeHandlers` protocol is for
-new backends that don't already have DT's API.
+stream. A thin client mapped those endpoints onto `TreeSource`, so a live DT server could light up with no server change.
+
+It was built, then removed on 2026-12-24: disky deleted the Flask server in `176a0c3` (2026-10-01) because no deployment ran it, so the adapter had nothing left to talk to. disky's site now serves `/api/subtree`, which returns a view already folded to fit a pixel size (`w`, `h`, `minArea`), behind a viewer login. That is not a plain children-of-a-path API, so it is not a good `TreeSource` backing.
 
 ## The treemap renderer + FileTree integration
 
@@ -315,8 +313,9 @@ Be honest about the tiers:
   Full DT power (attribution, staleness, monoid sums) lives in DT proper.
 
 FT owns the interface, the walk/snapshot/http impls, `createTreeHandlers`, and
-the treemap wiring. DT owns the scan engine and the reference snapshot format.
-They meet at `TreeSource` + the parquet rollup contract.
+the treemap wiring. DT owns the scan engine.
+
+The snapshot format was DT's at first (`disk-tree snapshots`). disky removed that command in `360be7d` (2026-10-01), along with the Flask server, so file-tree now owns snapshot layout version 1 (documented in `docs/tree-sources.md`).
 
 ## Depending on `@disk-tree/react`
 
@@ -440,7 +439,7 @@ library like ours. Plan:
 `790d943`, 2026-08-31 — its spec's B1, and B2/B3 were already live):
 
 - `src/renderers/snapshotTreeSource.ts` — `snapshotTreeSource({ store, path,
-  root?, snapshot?, rootLabel?, compressors? })` reads DT's published library
+  root?, snapshot?, rootLabel?, compressors? })` reads a published snapshot library
   (`<path>/snapshots.json` + `snapshots/<id>/tree.parquet`, layout version 1)
   through **any `Store`**. A level is one `(depth, path-prefix)` range per
   depth (`[P/, P0)`, DT's `path_prefix_bounds`); row-group min/max stats on
@@ -464,19 +463,7 @@ library like ours. Plan:
   and store only changed rows + "context" siblings — so the blobs are not
   read at all. (A possible optimization for huge trees: read the blob when
   the pair has one. Not needed at level granularity.)
-- `src/renderers/diskTreeTreeSource.ts` — `diskTreeTreeSource({ baseUrl,
-  uri, scan?, rootLabel?, fetch? })`, the adapter over DT's Flask API:
-  `children` → `/api/scan?uri=&depth=1&expand_single=false[&scan_id=]`
-  (**`expand_single=false` is required** — DT otherwise collapses
-  single-child chains into the viewed node), `snapshots` →
-  `/api/scans/history` (integer ids stringified; SQLite `YYYY-MM-DD HH:MM:SS`
-  times → ISO `T`), `diff` → `/api/compare?scan1=&scan2=&depth=1` (sizes by
-  side from `size`/`size_old`), `scan` → `POST /api/scan/start` (a 409
-  "already in progress" attaches to that job), `scanStatus` →
-  `/api/scan/status/<id>`. One level per call: `rows` (deeper levels) is
-  `max_rows`-truncated server-side, so it isn't cached as complete levels.
-  404s → `NotFoundError` / `SnapshotNotFoundError`. SSE progress
-  (`itemsFound`) is not wired.
+- `diskTreeTreeSource`, the adapter over DT's Flask API, was built here and removed on 2026-12-24 after disky deleted that server (see §3′).
 - `src/renderers/httpTreeSource.ts` + `src/server/tree.ts` — FT's own
   protocol, as speced above (`GET /children`, `/snapshots`, `/diff`,
   `/scan/status`; `POST /scan`; `OPTIONS` preflight). `createTreeHandlers(
@@ -491,20 +478,17 @@ library like ours. Plan:
   `withDefaultCompressors` moved out of `parquetData.ts` (re-exported there)
   so non-React readers don't pull the hooks.
 - Tests (+56 unit: 343 → 399): conformance for snapshot (64K-row-group and 3-row-group
-  libraries), disk-tree adapter, and http over both a walk and a snapshot
+  libraries) and http over both a walk and a snapshot
   library; plus history, derived diffs (every status), typed errors,
   pinning, prefetch caching, `rowSpans` pruning, multi-root refusal, URL
-  construction, scan dispatch/409 attach. Fixtures: `test/fixtures/
+  construction, scan dispatch. Fixtures: `test/fixtures/
   gen-snapshots.py` runs **DT's own** `import` + `snapshots -a` (needs a
-  `disk-tree` binary) to publish `test/fixtures/snapshots/` (newest scan =
+  `disk-tree` binary from before disky's `360be7d`) to publish `test/fixtures/snapshots/` (newest scan =
   `CONFORMANCE_FIXTURE`; older scan has one of each diff status) and a
-  3-row-group copy `snapshots-rg3/`. The disk-tree adapter runs against a
-  `fetch` double replaying `server.py`'s response shapes (quirks included:
-  `parent` `'.'` vs `''`, size-desc children, `scanned`/`scan_time`
-  annotations).
-- Exports: subpaths `./renderers/{snapshot,diskTree,http}TreeSource`,
+  3-row-group copy `snapshots-rg3/`.
+- Exports: subpaths `./renderers/{snapshot,http}TreeSource`,
   `./renderers/parquetCompressors`, `./server/tree`; `/react` re-exports
-  `diskTreeTreeSource`, `httpTreeSource`, the diff helpers,
+  `httpTreeSource`, the diff helpers,
   `SnapshotNotFoundError`, and all tree types — but only the *types* of
   `snapshotTreeSource` (it pulls the optional `hyparquet` peer).
 - Demo: `/snapshots` (`site/src/routes/SnapshotDemo.tsx`) —
@@ -523,8 +507,7 @@ library like ours. Plan:
   the treemap when `diff`, a rescan button (`scan()` + `scanStatus()`
   polling) when `scan`. The `/snapshots` demo's picker and diff table are
   scaffolding standing in for it.
-- disk-tree adapter niceties: SSE progress → `ScanJob.itemsFound`; reading
-  DT's persisted diff blobs as a fast path.
+- A writer for snapshot libraries, now that file-tree owns the format: the demo's in-browser writer (`site/src/fixtures/snapshots.ts`) promoted to a library export or a CLI, so a scan job can publish one without disky.
 - A demo/dev-middleware mount of `createTreeHandlers` (the SQLite engine
   toggle's analogue) — the protocol is covered by unit tests only.
 

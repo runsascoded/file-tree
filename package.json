@@ -237,11 +237,6 @@
       "import": "./dist/renderers/snapshotTreeSource.js",
       "require": "./dist/renderers/snapshotTreeSource.cjs"
     },
-    "./renderers/diskTreeTreeSource": {
-      "types": "./dist/renderers/diskTreeTreeSource.d.ts",
-      "import": "./dist/renderers/diskTreeTreeSource.js",
-      "require": "./dist/renderers/diskTreeTreeSource.cjs"
-    },
     "./renderers/httpTreeSource": {
       "types": "./dist/renderers/httpTreeSource.d.ts",
       "import": "./dist/renderers/httpTreeSource.js",

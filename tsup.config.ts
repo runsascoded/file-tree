@@ -27,7 +27,6 @@ export default defineConfig({
     'src/renderers/treeSource.ts',
     'src/renderers/walkTreeSource.ts',
     'src/renderers/snapshotTreeSource.ts',
-    'src/renderers/diskTreeTreeSource.ts',
     'src/renderers/httpTreeSource.ts',
     'src/renderers/parquetCompressors.ts',
     'src/renderers/treemap.tsx',

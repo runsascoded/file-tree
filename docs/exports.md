@@ -17,7 +17,6 @@ Every entry point, and the optional peer each one needs.
 | `@rdub/file-tree/renderers/treeSource` | `TreeSource` types, `TreeTooLargeError`, `SnapshotNotFoundError`, `diffLevels` |
 | `@rdub/file-tree/renderers/walkTreeSource` | `walkTreeSource` (also re-exported from `/react`) |
 | `@rdub/file-tree/renderers/snapshotTreeSource` | `snapshotTreeSource` (peer: `hyparquet`) |
-| `@rdub/file-tree/renderers/diskTreeTreeSource` | `diskTreeTreeSource` (also re-exported from `/react`) |
 | `@rdub/file-tree/renderers/httpTreeSource` | `httpTreeSource` (also re-exported from `/react`) |
 | `@rdub/file-tree/renderers/parquet` | `ParquetViewer` (peer: `hyparquet`) |
 | `@rdub/file-tree/renderers/parquetRows` | `parquetRows`, for `<FileTree countRows>` (peer: `hyparquet`) |
