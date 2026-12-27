@@ -7,7 +7,8 @@
 import { createPortal } from 'react-dom'
 import {
   useId, useLayoutEffect, useMemo, useRef, useState,
-  type CSSProperties, type Key, type MouseEvent as ReactMouseEvent, type ReactNode, type RefObject,
+  type CSSProperties, type Key, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent,
+  type ReactNode, type RefObject,
 } from 'react'
 import {
   applyElide, cellTitle, tableCellCtx, TD_STYLE,
@@ -49,8 +50,65 @@ export interface TableRowsProps<C extends TableColumn = TableColumn> {
   rowKey?: (i: number) => Key
   rowStyle?: CSSProperties
   onCellHover?: (ctx: TableCellCtx<C> | null) => void
+  /** A row's link: clicking the row opens it ({@link RowLinkOptions}). */
+  rowHref?: RowLinkOptions['rowHref']
+  /** Opens a row's link in this tab ({@link RowLinkOptions}). */
+  navigate?: RowLinkOptions['navigate']
+  /** A row's details, in a full-width row beneath it ({@link RowLinkOptions}).
+   *  The viewer adds the matching `<th data-ft-lead>` ({@link LEAD_TH}). */
+  renderExpanded?: RowLinkOptions['renderExpanded']
   /** Rows after the page's (loading / empty states). */
   children?: ReactNode
+}
+
+/** Rows that open something: a link per row, and details that expand in
+ *  place. For tables of an app's own rows ({@link RowsTable}), where a row
+ *  stands for a record with a page of its own. */
+export interface RowLinkOptions {
+  /** A row's link. Clicking anywhere in the row opens it; Cmd/Ctrl-click
+   *  and middle-click open it in a new tab. Links, buttons and inputs in a
+   *  cell keep their own clicks, and a click that ends a text selection
+   *  doesn't navigate. The row is focusable, Enter opening it. A ditto run's
+   *  merged cell opens the row under the pointer. `undefined` for a row with
+   *  no link. */
+  rowHref?: (row: Record<string, unknown>) => string | undefined
+  /** Opens a row's link in this tab, for the app's router (react-router's
+   *  `navigate`). Default `location.assign`. New tabs always `window.open`. */
+  navigate?: (href: string) => void
+  /** A row's details, shown in a full-width row beneath it. A leading
+   *  column holds each row's ▸/▾ toggle; with no `rowHref` (or none for
+   *  that row), clicking the row toggles too. Expanded rows are remembered
+   *  by `rowKey` (default the row's index), across pages. A ditto run
+   *  breaks at an expanded row, its value restating below the details. */
+  renderExpanded?: (row: Record<string, unknown>) => ReactNode
+}
+
+/** A cell's own controls: a click on one is the control's, not the row's. */
+const INTERACTIVE = 'a, button, input, select, textarea, label, summary, [role="button"], [contenteditable="true"]'
+
+/** The leading ▸/▾ column ({@link RowLinkOptions.renderExpanded}). */
+const LEAD: CSSProperties = { width: '1.4em', padding: '0.2em 0 0.2em 0.4em', textAlign: 'center' }
+/** Its header cell's style, for the viewer's `<th data-ft-lead>`. */
+export const LEAD_TH: CSSProperties = { ...LEAD, padding: '0.3em 0 0.3em 0.4em' }
+const DETAILS_TD: CSSProperties = { padding: '0.5em 0 0.7em', background: 'rgba(127,127,127,0.06)' }
+/** The details hold still at the scroller's left edge, at most its width
+ *  (`cqw`, the viewer's scroller being an inline-size container), so on a
+ *  table wider than the screen they wrap where they can be read. */
+const DETAILS: CSSProperties = {
+  position: 'sticky', left: 0, boxSizing: 'border-box', maxWidth: '100cqw', padding: '0 0.8em 0 2.2em',
+}
+
+/** A run's rows split after each expanded row, whose details row comes next
+ *  and can't sit inside a merged cell. Each part keeps the run's order. */
+export function splitAtExpanded(runRows: readonly number[], expanded: (i: number) => boolean): number[][] {
+  const parts: number[][] = []
+  let part: number[] = []
+  for (const i of runRows) {
+    part.push(i)
+    if (expanded(i)) { parts.push(part); part = [] }
+  }
+  if (part.length) parts.push(part)
+  return parts
 }
 
 /** Height of the `<thead>` of the table around `tbody`, kept current, so a
@@ -99,6 +157,7 @@ function scroller(el: HTMLElement): HTMLElement | Window {
 export function TableRows<C extends TableColumn = TableColumn>({
   rows, columns, path, colStyles, widthStyle, cellStyle, el, ditto, paths, groups, renderCell,
   defaultNode, raw, fractionDigits, rowIndex, rowKey = i => i, rowStyle, onCellHover, usePersistedState, children,
+  rowHref, navigate, renderExpanded,
 }: TableRowsProps<C>) {
   const use = usePersistedState ?? defaultUseState
   const [foldRaw, setFoldRaw] = use<string>('fold', '')
@@ -122,6 +181,17 @@ export function TableRows<C extends TableColumn = TableColumn>({
     c, s.mode === 'none' ? undefined : (s.render ?? runRenderer<C>(s.mode, { float: s.float, every: s.every })) as RunRenderer<C> | undefined,
   ])), [layout.specs])
 
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set())
+  const keyOf = (i: number) => String(rowKey(i))
+  const isExpanded = (i: number) => !!renderExpanded && expanded.has(keyOf(i))
+  const toggleExpanded = (i: number) => setExpanded(prev => {
+    const next = new Set(prev)
+    const k = keyOf(i)
+    if (next.has(k)) next.delete(k)
+    else next.add(k)
+    return next
+  })
+
   // Display index of each visible page row (group headers shift them), and
   // the visible rows in order.
   const displayOf: number[] = []
@@ -133,7 +203,8 @@ export function TableRows<C extends TableColumn = TableColumn>({
   // Merged run cells, keyed by the display row they start on. A run's cell
   // extends up over group headers directly above its first row (except its
   // own column's, whose label it would cover), so a group's values start —
-  // and float — from the group's top.
+  // and float — from the group's top. An expanded row ends a merged cell:
+  // the rest of the run starts a new one under its details.
   const merges = new Map<number, Map<string, Merge>>()
   for (const c of columns) {
     if (!renderers.get(c.name)) continue
@@ -141,15 +212,16 @@ export function TableRows<C extends TableColumn = TableColumn>({
     for (const i of order) {
       const run = runs[i]
       if (!run?.start) continue
-      const runRows = order.slice(posOf[i], posOf[i] + run.length)
-      let d0 = displayOf[i]
-      for (;;) {
-        const above = layout.items[d0 - 1]
-        if (above?.kind !== 'group' || above.group.column === c.name) break
-        d0--
-      }
-      if (!merges.has(d0)) merges.set(d0, new Map())
-      merges.get(d0)!.set(c.name, { i, d0, end: displayOf[runRows[runRows.length - 1]], runRows })
+      splitAtExpanded(order.slice(posOf[i], posOf[i] + run.length), isExpanded).forEach((runRows, part) => {
+        let d0 = displayOf[runRows[0]]
+        for (; part === 0;) {
+          const above = layout.items[d0 - 1]
+          if (above?.kind !== 'group' || above.group.column === c.name) break
+          d0--
+        }
+        if (!merges.has(d0)) merges.set(d0, new Map())
+        merges.get(d0)!.set(c.name, { i: runRows[0], d0, end: displayOf[runRows[runRows.length - 1]], runRows })
+      })
     }
   }
 
@@ -157,6 +229,19 @@ export function TableRows<C extends TableColumn = TableColumn>({
   // merged cells spanning it draw a band at its offset (from `--ft-hover`).
   const id = useId().replace(/[^a-zA-Z0-9_-]/g, '')
   const hoverStyle = useRef<HTMLStyleElement | null>(null)
+  // A linked row's focus ring, on the row (its cells' backgrounds would
+  // cover an inset one).
+  const baseCss = rowHref
+    ? `tbody[data-ft="${id}"] > tr[data-href]:focus-visible { outline: 2px solid var(--ft-toggle-on, #4a9eff); outline-offset: -2px; }\n`
+    : ''
+  const hovered = useRef<number | null>(null)
+  const setHover = (d: number | null) => {
+    hovered.current = d
+    tbody.current?.style.setProperty('--ft-hover', String(d ?? -1e4))
+    if (hoverStyle.current) {
+      hoverStyle.current.textContent = baseCss + (d === null ? '' : `tbody[data-ft="${id}"] > tr[data-d="${d}"] > td:not([rowspan]) { background: ${ROW_HOVER}; --ft-tint: ${ROW_HOVER}; }`)
+    }
+  }
   useLayoutEffect(() => {
     if (typeof document === 'undefined') return
     const st = document.createElement('style')
@@ -164,22 +249,65 @@ export function TableRows<C extends TableColumn = TableColumn>({
     hoverStyle.current = st
     return () => { st.remove(); hoverStyle.current = null }
   }, [])
-  const setHover = (d: number | null) => {
-    tbody.current?.style.setProperty('--ft-hover', String(d ?? -1e4))
-    if (hoverStyle.current) {
-      hoverStyle.current.textContent = d === null ? '' : `tbody[data-ft="${id}"] > tr[data-d="${d}"] > td:not([rowspan]) { background: ${ROW_HOVER}; --ft-tint: ${ROW_HOVER}; }`
-    }
-  }
-  const onMouseMove = (e: ReactMouseEvent<HTMLTableSectionElement>) => {
+  useLayoutEffect(() => { setHover(hovered.current) })
+  /** The display row under the pointer: within a merged cell, the row at
+   *  the pointer's height. `null` off this table's own rows (a details row,
+   *  or a table nested in one). */
+  const displayRowAt = (e: ReactMouseEvent<HTMLTableSectionElement>): number | null => {
     const td = (e.target as HTMLElement).closest('td')
     const tr = td?.parentElement
-    if (!td || !tr?.dataset.d) return setHover(null)
+    if (!td || !tr?.dataset.d || tr.parentElement !== tbody.current) return null
     let d = Number(tr.dataset.d)
     if (td.rowSpan > 1) {
       const r = td.getBoundingClientRect()
       d += Math.min(td.rowSpan - 1, Math.max(0, Math.floor(((e.clientY - r.top) / r.height) * td.rowSpan)))
     }
-    setHover(d)
+    return d
+  }
+  const onMouseMove = (e: ReactMouseEvent<HTMLTableSectionElement>) => setHover(displayRowAt(e))
+
+  const open = (href: string, newTab: boolean) => {
+    if (newTab) window.open(href, '_blank', 'noopener')
+    else if (navigate) navigate(href)
+    else window.location.assign(href)
+  }
+  /** A click's page row, unless it was a cell control's or ended a text
+   *  selection. */
+  const clickedRow = (e: ReactMouseEvent<HTMLTableSectionElement>): number | null => {
+    if (!rowHref && !renderExpanded) return null
+    const control = (e.target as HTMLElement).closest(INTERACTIVE)
+    if (control && tbody.current?.contains(control)) return null
+    const sel = window.getSelection()
+    if (sel && !sel.isCollapsed && sel.toString().trim() !== '') return null
+    const d = displayRowAt(e)
+    const it = d === null ? undefined : layout.items[d]
+    return it?.kind === 'row' ? it.i : null
+  }
+  const activate = (i: number, newTab: boolean) => {
+    const href = rowHref?.(rows[i])
+    if (href !== undefined) open(href, newTab)
+    else if (renderExpanded && !newTab) toggleExpanded(i)
+  }
+  const onClick = (e: ReactMouseEvent<HTMLTableSectionElement>) => {
+    const i = clickedRow(e)
+    if (i !== null) activate(i, e.metaKey || e.ctrlKey || e.shiftKey)
+  }
+  const onAuxClick = (e: ReactMouseEvent<HTMLTableSectionElement>) => {
+    if (e.button !== 1) return
+    const i = clickedRow(e)
+    if (i !== null && rowHref?.(rows[i]) !== undefined) activate(i, true)
+  }
+  // A middle press on a linked row would start autoscroll instead.
+  const onMouseDown = (e: ReactMouseEvent<HTMLTableSectionElement>) => {
+    if (e.button === 1 && rowHref && !(e.target as HTMLElement).closest(INTERACTIVE) && displayRowAt(e) !== null) e.preventDefault()
+  }
+  const onKeyDown = (e: ReactKeyboardEvent<HTMLTableSectionElement>) => {
+    const tr = e.target as HTMLElement
+    if (e.key !== 'Enter' || tr.parentElement !== tbody.current || !tr.dataset.href) return
+    const it = layout.items[Number(tr.dataset.d)]
+    if (it?.kind !== 'row') return
+    e.preventDefault()
+    activate(it.i, e.metaKey || e.ctrlKey)
   }
 
   // Ancestor crumbs: the groups enclosing the first row under the header,
@@ -192,7 +320,7 @@ export function TableRows<C extends TableColumn = TableColumn>({
     const tb = tbody.current
     const table = tb?.parentElement
     const ci = crumbCol === undefined ? -1 : columns.findIndex(c => c.name === crumbCol)
-    const th = ci < 0 ? null : table?.querySelector<HTMLElement>(`:scope > thead > tr > th:nth-child(${ci + 1})`) ?? null
+    const th = ci < 0 ? null : table?.querySelectorAll<HTMLElement>(':scope > thead > tr > th:not([data-ft-lead])')[ci] ?? null
     if (!tb || !th) { setCrumbHost(null); setCrumbs([]); return }
     if (getComputedStyle(th).position === 'static') th.style.position = 'relative'
     setCrumbHost(th)
@@ -353,7 +481,7 @@ export function TableRows<C extends TableColumn = TableColumn>({
     )
   }
 
-  const trs = layout.items.map((it, d) => {
+  const trs = layout.items.flatMap((it, d) => {
     const starts = merges.get(d)
     const cells = columns.map(c => {
       const m = starts?.get(c.name)
@@ -373,9 +501,45 @@ export function TableRows<C extends TableColumn = TableColumn>({
       const { node, props, style } = dataCell(it, c)
       return <td key={c.name} style={style} className={st?.cellClass} {...props}>{node}</td>
     })
-    return it.kind === 'group'
-      ? <tr key={`group:${it.group.key}`} data-d={d} data-group={it.group.key} data-depth={it.depth} style={rowStyle}>{cells}</tr>
-      : <tr key={rowKey(it.i)} data-d={d} style={rowStyle}>{cells}</tr>
+    if (it.kind === 'group') {
+      return [
+        <tr key={`group:${it.group.key}`} data-d={d} data-group={it.group.key} data-depth={it.depth} style={rowStyle}>
+          {renderExpanded && <td data-ft-lead="" style={LEAD} />}
+          {cells}
+        </tr>,
+      ]
+    }
+    const row = rows[it.i]
+    const href = rowHref?.(row)
+    const shown = isExpanded(it.i)
+    return [
+      <tr
+        key={rowKey(it.i)}
+        data-d={d}
+        style={href === undefined ? rowStyle : { ...rowStyle, cursor: 'pointer' }}
+        {...(href === undefined ? {} : { 'data-href': href, tabIndex: 0 })}
+      >
+        {renderExpanded && (
+          <td data-ft-lead="" style={LEAD}>
+            <button
+              type="button"
+              aria-expanded={shown}
+              aria-label={shown ? 'Hide details' : 'Show details'}
+              onClick={() => toggleExpanded(it.i)}
+              style={{ ...FOLD_BTN, padding: 0 }}
+            >{shown ? '▾' : '▸'}</button>
+          </td>
+        )}
+        {cells}
+      </tr>,
+      ...(shown
+        ? [
+          <tr key={`${rowKey(it.i)}:details`} data-ft-details="" style={rowStyle}>
+            <td colSpan={columns.length + 1} style={DETAILS_TD}><div style={DETAILS}>{renderExpanded!(row)}</div></td>
+          </tr>,
+        ]
+        : []),
+    ]
   })
 
   const crumbBar = crumbHost && crumbs.length > 0 && createPortal(
@@ -401,7 +565,13 @@ export function TableRows<C extends TableColumn = TableColumn>({
   )
 
   return (
-    <tbody ref={tbody} data-ft={id} onMouseMove={onMouseMove} onMouseLeave={() => setHover(null)}>
+    <tbody
+      ref={tbody}
+      data-ft={id}
+      onMouseMove={onMouseMove}
+      onMouseLeave={() => setHover(null)}
+      {...(rowHref || renderExpanded ? { onClick, onAuxClick, onMouseDown, onKeyDown } : {})}
+    >
       {trs}
       {children}
       {crumbBar}

@@ -26,6 +26,24 @@ const store = MockStore({
 <Route path="/files/*" element={<FileTree store={store} routeBase="/files" />} />
 ```
 
+### Tables of your own rows
+
+The table viewer under the parquet, CSV and SQLite viewers takes plain rows too, no files involved: sort, filter, paging, column resize, and runs that show a repeated value (a date, say) once.
+
+```tsx
+import { RowsTable } from '@rdub/file-tree/table'
+
+<RowsTable
+  rows={crashes}                                   // Record<string, unknown>[]
+  ditto={{ date: 'sticky' }}                       // each date once
+  rowHref={r => `/crash/${r.id}`}                  // click a row to open it
+  renderExpanded={r => <CrashDetails crash={r} />} // or ▸ to see it in place
+  paging={{ page, pageSize, total, onChange }}     // pages fetched by the app
+/>
+```
+
+See [Tables § your own rows](docs/tables.md#your-own-rows), and the [Rows] demo.
+
 Swap `MockStore` for `S3Store`, `GcsStore`, `R2Store` (in a Worker) or `HttpStore` (in the browser, against `createHandlers` on a server). [Quick start](docs/quick-start.md) walks through the R2 + Worker + React setup.
 
 ## Docs
@@ -47,7 +65,7 @@ Swap `MockStore` for `S3Store`, `GcsStore`, `R2Store` (in a Worker) or `HttpStor
 
 ## Demos
 
-[MockStore] (in-memory fixture), [HttpStore] (Worker proxy over R2), [S3] / [R2] / [GCS] (any bucket, from the browser), [Elide] (clipped cell values), [Fold] (constant columns stated once), [Runs] (ditto runs, path trees, row groups), [Snapshots] (treemap over scan history).
+[MockStore] (in-memory fixture), [HttpStore] (Worker proxy over R2), [S3] / [R2] / [GCS] (any bucket, from the browser), [Elide] (clipped cell values), [Fold] (constant columns stated once), [Runs] (ditto runs, path trees, row groups), [Rows] (an app's own rows: paged by the app, rows that open and expand), [Snapshots] (treemap over scan history).
 
 Consumers: [ctbk.dev], [nj-crashes.com], [awair], [jc-taxes], [disky].
 
@@ -60,6 +78,7 @@ Consumers: [ctbk.dev], [nj-crashes.com], [awair], [jc-taxes], [disky].
 [Elide]: https://file-tree.rbw.sh/elide
 [Fold]: https://file-tree.rbw.sh/fold
 [Runs]: https://file-tree.rbw.sh/runs
+[Rows]: https://file-tree.rbw.sh/rows
 [Snapshots]: https://file-tree.rbw.sh/snapshots
 [ctbk.dev]: https://ctbk.dev
 [nj-crashes.com]: https://nj-crashes.com

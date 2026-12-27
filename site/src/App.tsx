@@ -11,6 +11,7 @@ import { GcsDemo } from './routes/GcsDemo'
 import { ElideDemo } from './routes/ElideDemo'
 import { FoldDemo } from './routes/FoldDemo'
 import { RunsDemo } from './routes/RunsDemo'
+import { RowsDemo } from './routes/RowsDemo'
 import { PdfDemo } from './routes/PdfDemo'
 import { SqlStub } from './routes/SqlStub'
 import { SnapshotDemo } from './routes/SnapshotDemo'
@@ -29,6 +30,7 @@ export function App() {
           <Link to="/elide">Elide</Link>
           <Link to="/fold">Fold</Link>
           <Link to="/runs">Runs</Link>
+          <Link to="/rows">Rows</Link>
           <Link to="/snapshots">Snapshots</Link>
           <Link to="/pdf">PDF</Link>
           <a href="https://github.com/runsascoded/file-tree" target="_blank" rel="noreferrer">GitHub</a>
@@ -49,6 +51,8 @@ export function App() {
           <Route path="/elide" element={<ElideDemo />} />
           <Route path="/fold" element={<FoldDemo />} />
           <Route path="/runs" element={<RunsDemo />} />
+          <Route path="/rows" element={<RowsDemo />} />
+          <Route path="/rows/:id" element={<RowsDemo />} />
           <Route path="/snapshots" element={<SnapshotDemo />} />
           <Route path="/snapshots/*" element={<SnapshotDemo />} />
           <Route path="/pdf" element={<PdfDemo />} />

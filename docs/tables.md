@@ -191,13 +191,37 @@ import { pathGroups, runGroups } from '@rdub/file-tree/renderers/tableRuns'
 - **Groups** render a collapsible header row (▾/▸, `· N rows` when folded) above their rows, nested via `children`. `pathGroups(col)` is a multi-level tree over `/`-segments, with single-child chains compacted into one header and rows showing their tail, indented. It needs the page sorted by the column; `paths: { col: 'tree' }` is sugar for it, and an unsorted tree column shows a "sort for tree" chip. `runGroups(col)` groups runs of a column (sort by it first, as with SQL's `GROUP BY`); rows under such a group leave that cell blank, since the header states it. Folded groups persist via `usePersistedState` (`?fold=`, 4-char hashes concatenated). As the table scrolls, the groups enclosing the top row float as crumbs under the group column's header (click one to scroll to it). A run's merged cell extends up over group headers just above it, so a group's values start, and float, from its top.
 - **Rows**: every column shows row lines (merged cells draw them too), and the hovered row is tinted across all columns, merged cells included.
 - **`paths: 'dim'`** dims the whole `/`-segments a path shares with the row above (a `scheme://` counts as part of the first segment). Hover and copy always give the full path.
-- **`<RowsTable rows columns? sortComparators?>`** (`@rdub/file-tree/renderers/rowsTable`) is the table viewer over rows already in memory (`memoryTableSource`), with the same sort, filter, paging, resize, runs, paths and groups as a file. Demo: [`/runs`](https://file-tree.rbw.sh/runs).
+- **`<RowsTable>`** takes rows already in memory, with the same runs, paths and groups as a file; see [your own rows](#your-own-rows). Demo: [`/runs`](https://file-tree.rbw.sh/runs).
 
 A cell whose renderer returns `defaultNode` untouched is treated as default: it keeps the native full-value `title` and string-aware ellipsis (`'middle'`). Only cells a renderer actually replaced own their title.
 
 Two differences worth knowing: `rowIndex` is absolute in parquet but **page-relative in CSV** (its pages are byte ranges, so it never learns how many rows preceded them), and numeric alignment is inferred by parquet from its schema but off by default in CSV for the same reason.
 
 The registry that will let consumers add formats — and stop every page bundling every renderer — is specced in `specs/viewer-registry.md`.
+
+## Your own rows
+
+`<RowsTable rows columns? sortComparators?>` (`@rdub/file-tree/table`, also `/renderers/rowsTable`) is the table viewer over an app's own rows, no files involved: `memoryTableSource` under the same component the SQLite viewer uses, so sort, filter, paging, column resize, runs, paths and groups all work. Demo: [`/rows`](https://file-tree.rbw.sh/rows), an app-paged ticket log.
+
+```tsx
+import { RowsTable } from '@rdub/file-tree/table'
+
+<RowsTable
+  rows={page.rows}
+  columns={[{ name: 'date' }, { name: 'time' }, { name: 'id', kind: 'number' }, { name: 'title' }]}
+  ditto={{ date: 'sticky' }}
+  rowKey={r => String(r.id)}
+  rowHref={r => `/tickets/${r.id}`}
+  navigate={navigate}                                  // react-router's, so a row click is an in-app route
+  renderExpanded={r => <TicketDetails ticket={r} />}
+  paging={{ page, pageSize, total: page.total, onChange: (page, pageSize) => setQuery({ page, pageSize }) }}
+/>
+```
+
+- **`rowHref(row)`**: clicking anywhere in the row opens it; Cmd/Ctrl-click and middle-click open a new tab. Links, buttons and inputs in a cell keep their own clicks, and a click that ends a text selection doesn't navigate. Linked rows take focus (Tab), Enter opening them. A run's merged cell opens the row under the pointer. `navigate(href)` opens in this tab through the app's router (default `location.assign`). Return `undefined` for a row with no link.
+- **`renderExpanded(row)`**: a leading ▸/▾ column, and the row's details in a full-width row beneath it. With `rowHref` the toggle expands and the rest of the row navigates; without, a click anywhere in the row toggles. Expanded rows are kept by `rowKey(row)` (default the row's index), across pages and re-sorts. A run breaks at an expanded row, restating its value below the details.
+- **`paging`**, who pages: by default the table, over every row it was given (`?page=`, `?rows=`). `paging={false}`: no pager, every row on one page. `paging={{ page, pageSize, total?, onChange }}`: the app, fetching one page at a time; `rows` is that page, `page` counts from 0, and the stock pager and page-size picker report through `onChange(page, pageSize)`. Sorting or filtering one page of many would mislead, so their controls are absent then: they're the app's to offer, as a query it sends. Runs and groups compute over the page shown.
+- **Values are data.** Pass raw values and draw them with `renderCell`. Sort compares dates and numbers as such and the rest as strings (`sortComparators` overrides per column), and filter matches each value's `String()`, so a value that's already a React element sorts and filters as `[object Object]`.
 
 ## Index columns and pinning
 

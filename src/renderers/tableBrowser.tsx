@@ -27,7 +27,7 @@ import {
   resolveColStyles, resolveElide, TD_STYLE, TH_STYLE,
   type TableColumn, type TablePageCtx, type TableViewerOptions,
 } from './table'
-import { PathNote, ROW_STYLE, TableRows } from './tableBody'
+import { LEAD_TH, PathNote, ROW_STYLE, TableRows, type RowLinkOptions } from './tableBody'
 import { pathModes } from './tableRuns'
 import { HEAD_BACKGROUND, useColumnPins } from './columnPin'
 import { ColumnResizeHandle, useColumnWidths } from './columnResize'
@@ -45,13 +45,37 @@ import { viewerHeight } from '../react/viewerHeight'
  *  pages the engine is already holding, not another range request. */
 export const DEFAULT_PAGE_SIZE = 100
 
-export interface TableBrowserOptions extends Omit<TableViewerOptions, 'fullLoadMaxBytes' | 'sortComparators'> {
+/** Paging done by the app ({@link TableBrowserOptions.paging}): the source
+ *  holds the page on screen, and the pager reports and asks for pages. */
+export interface TablePaging {
+  /** The page on screen, from 0. */
+  page: number
+  pageSize: number
+  /** Rows in all, when known: the pager reads `page 3 / 80`, and `next`
+   *  stops at the last. Unknown, `next` stops at a short page. */
+  total?: number | null
+  /** The reader asked for another page, or another page size (`page` then
+   *  being the one that keeps the current first row on screen). */
+  onChange: (page: number, pageSize: number) => void
+}
+
+export interface TableBrowserOptions extends Omit<TableViewerOptions, 'fullLoadMaxBytes' | 'sortComparators'>, RowLinkOptions {
   pageSize?: number
   /** See `ViewerProps.embedded`. */
   embedded?: boolean
   /** Extra chrome for the summary line — a read counter, a latency
    *  readout, whatever the wiring can say that this component can't. */
   status?: ReactNode
+  /** Who pages. Default: this component, through the source (`?page=`,
+   *  `?rows=`). `false`: no pager; every row the source has, on one page.
+   *  A {@link TablePaging}: the app, which fetches one page at a time and
+   *  hands it over. The source then holds that page alone, so sorting and
+   *  filtering it would mislead: their controls are absent, the app's to
+   *  offer. Runs and groups compute over the page shown, as always. */
+  paging?: false | TablePaging
+  /** A row's identity, for remembering expanded rows across pages and
+   *  re-sorts ({@link RowLinkOptions.renderExpanded}). Default its index. */
+  rowKey?: (row: Record<string, unknown>) => string
 }
 
 
@@ -79,6 +103,7 @@ export function TableBrowser({
   renderCell, renderHeader, cellProps, headerProps,
   columnPicker = false, hiddenColumns, ditto, paths, groups, onPage, onCellHover, elide, resizableColumns = false,
   pinColumns, groupDigits = true,
+  paging, rowKey, rowHref, navigate, renderExpanded,
 }: {
   catalog: TableCatalog
   /** Already fetched by the wiring, which had to open the file anyway. */
@@ -88,13 +113,16 @@ export function TableBrowser({
 } & TableBrowserOptions) {
   const use = usePersistedState ?? defaultUseState
   const [chosenSize, setChosenSize] = usePageSize(usePersistedState, fullPageSize)
-  const pageSize = embedded ? Math.min(PREVIEW_ROWS, fullPageSize) : pageSizes === false ? fullPageSize : chosenSize
+  const app = typeof paging === 'object' ? paging : null
+  const pageSize = app ? app.pageSize : embedded ? Math.min(PREVIEW_ROWS, fullPageSize) : pageSizes === false ? fullPageSize : chosenSize
+  /** The source holds one page (the app's), or every row is wanted. */
+  const whole = paging !== undefined
 
   const [table, setTable] = use<string>('table', '')
   // 1-based in the URL, as displayed.
   const [pageNum, setPageNum] = use<number>('page', 1)
-  const page = Math.max(0, pageNum - 1)
-  const setPage = (p: number) => setPageNum(p + 1)
+  const page = app ? app.page : whole ? 0 : Math.max(0, pageNum - 1)
+  const setPage = (p: number) => (app ? app.onChange(p, app.pageSize) : setPageNum(p + 1))
   const [filter, setFilter] = useFilter(usePersistedState)
   const sort = useSort(usePersistedState)
 
@@ -112,7 +140,7 @@ export function TableBrowser({
   const source = useMemo(
     () => (active ? catalog.source(active.name) : null),
     [catalog, active])
-  const can = source?.capabilities
+  const can = app && source ? { ...source.capabilities, sort: false, filter: false } : source?.capabilities
 
   const columns = result?.columns ?? []
   const { visible, ...vis } = useColumnVisibility(columns, usePersistedState, hiddenColumns)
@@ -123,8 +151,8 @@ export function TableBrowser({
     setLoading(true)
     source
       .page({
-        offset: page * pageSize,
-        limit: pageSize,
+        offset: whole ? 0 : page * pageSize,
+        limit: whole ? Number.MAX_SAFE_INTEGER : pageSize,
         ...(can?.filter ? { filter } : {}),
         ...(can?.sort && sort.column ? { sort: { column: sort.column, dir: sort.dir } } : {}),
       })
@@ -132,7 +160,7 @@ export function TableBrowser({
       .catch(e => { if (live) setError(e instanceof Error ? e : new Error(String(e))) })
       .finally(() => { if (live) setLoading(false) })
     return () => { live = false }
-  }, [source, page, pageSize, filter, sort.column, sort.dir, can?.filter, can?.sort])
+  }, [source, whole, page, pageSize, filter, sort.column, sort.dir, can?.filter, can?.sort])
 
   // Reset to the first page whenever the shape of the query changes —
   // page 40 of an unfiltered table is rarely page 40 of a filtered one.
@@ -143,13 +171,13 @@ export function TableBrowser({
   const queryKey = `${active?.name ?? ''}\0${filter}\0${sort.column ?? ''}${sort.dir}`
   const lastQueryKey = useRef<string | null>(null)
   useEffect(() => {
-    if (lastQueryKey.current !== null && lastQueryKey.current !== queryKey) setPageNum(1)
+    if (!whole && lastQueryKey.current !== null && lastQueryKey.current !== queryKey) setPageNum(1)
     lastQueryKey.current = queryKey
-  }, [queryKey, setPageNum])
+  }, [whole, queryKey, setPageNum])
 
   const rows = result?.rows ?? []
-  const total = result?.total ?? null
-  const pageStart = result?.offset ?? 0
+  const total = app ? (app.total ?? null) : result?.total ?? null
+  const pageStart = app ? app.page * app.pageSize : result?.offset ?? 0
 
   // The unfiltered total, remembered per table, so the filter can read
   // `12 / 900` rather than `12 / 12`. Only ever learned by having been
@@ -258,10 +286,12 @@ export function TableBrowser({
         <p style={{ color: 'crimson', fontSize: '0.9em' }}>{error.message}</p>
       )}
 
-      <div ref={pins.boxRef} style={{ overflowX: 'auto', maxHeight: viewerHeight('70vh'), overflowY: 'auto', isolation: 'isolate' }}>
+      {/* An inline-size container, so a details row can size to it (`cqw`). */}
+      <div ref={pins.boxRef} style={{ overflowX: 'auto', maxHeight: viewerHeight('70vh'), overflowY: 'auto', isolation: 'isolate', containerType: 'inline-size' }}>
         <table style={{ borderCollapse: 'collapse', fontSize: '0.82em', fontFamily: 'ui-monospace, monospace' }}>
           <thead>
             <tr style={{ position: 'sticky', top: 0, zIndex: 2, background: HEAD_BACKGROUND }}>
+              {renderExpanded && <th data-ft-lead="" aria-label="Details" style={{ ...TH_STYLE, ...LEAD_TH }} />}
               {shown.map(c => {
                 const styles = colStyles.get(c.name)
                 const label = can?.sort
@@ -313,13 +343,16 @@ export function TableBrowser({
             }}
             fractionDigits={c => fractions.get(c.name)}
             rowIndex={i => pageStart + i}
-            rowKey={i => pageStart + i}
+            rowKey={i => (rowKey ? rowKey(rows[i]) : pageStart + i)}
             rowStyle={ROW_STYLE}
             {...(onCellHover ? { onCellHover } : {})}
+            {...(rowHref ? { rowHref } : {})}
+            {...(navigate ? { navigate } : {})}
+            {...(renderExpanded ? { renderExpanded } : {})}
           >
             {result && rows.length === 0 && !loading && !error && (
               <tr>
-                <td colSpan={Math.max(1, shown.length)} style={{ ...TD_STYLE, opacity: 0.6 }}>
+                <td colSpan={Math.max(1, shown.length) + (renderExpanded ? 1 : 0)} style={{ ...TD_STYLE, opacity: 0.6 }}>
                   {filter.trim() ? 'no rows match' : 'no rows'}
                 </td>
               </tr>
@@ -328,7 +361,7 @@ export function TableBrowser({
         </table>
       </div>
 
-      <p style={{ display: 'flex', alignItems: 'center', gap: '0.5em', marginTop: '0.6em' }}>
+      {paging !== false && <p style={{ display: 'flex', alignItems: 'center', gap: '0.5em', marginTop: '0.6em' }}>
         <button type="button" style={BTN} disabled={page === 0} onClick={() => setPage(page - 1)}>‹ prev</button>
         <span style={{ opacity: 0.7, fontSize: '0.85em' }}>
           {/* Without random access there are no page *numbers* to show —
@@ -344,18 +377,22 @@ export function TableBrowser({
           disabled={lastPage !== null ? page >= lastPage : rows.length < pageSize}
           onClick={() => setPage(page + 1)}
         >next ›</button>
-        {!embedded && pageSizes !== false && (
+        {(app || !embedded) && pageSizes !== false && (
           <span style={{ fontSize: '0.85em' }}>
             <PageSizePicker
               size={pageSize}
-              options={pageSizeOptions(pageSizes, fullPageSize, pageSize)}
+              options={pageSizeOptions(pageSizes, app ? app.pageSize : fullPageSize, pageSize)}
               total={total}
               // A new size keeps the page's first row on screen.
-              onChange={n => { setChosenSize(n); setPage(Math.floor((page * pageSize) / n)) }}
+              onChange={n => {
+                const first = Math.floor((page * pageSize) / n)
+                if (app) app.onChange(first, n)
+                else { setChosenSize(n); setPage(first) }
+              }}
             />
           </span>
         )}
-      </p>
+      </p>}
     </div>
   )
 }

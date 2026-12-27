@@ -39,6 +39,7 @@ export default defineConfig({
     'src/renderers/tableRuns.ts',
     'src/renderers/memoryTableSource.ts',
     'src/renderers/rowsTable.tsx',
+    'src/table/index.ts',
     'src/renderers/remoteTable.tsx',
     'src/renderers/tableControls.tsx',
     'src/renderers/tableSort.ts',

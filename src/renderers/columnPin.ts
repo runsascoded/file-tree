@@ -94,7 +94,8 @@ export function useColumnPins({ columns, pin, ruleAfter, headBackground = HEAD_B
     const [names, pinned] = JSON.parse(key) as [string[], string[]]
     if (!box || pinned.length === 0) { setLayout(null); return }
     const set = new Set(pinned)
-    const ths = [...box.querySelectorAll<HTMLElement>(':scope > table > thead > tr > th')]
+    // A leading ▸/▾ column (`data-ft-lead`) isn't one of `columns`.
+    const ths = [...box.querySelectorAll<HTMLElement>(':scope > table > thead > tr > th:not([data-ft-lead])')]
     let slack = 0
     // On the box rather than in state: crossing it shouldn't re-render
     // every cell.
