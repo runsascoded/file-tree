@@ -1,6 +1,6 @@
 import { TableCatalog, TableSource } from '../renderers/tableSource.js';
 import { SqliteDb } from './db.js';
-import '../table-DvOvM0Q3.js';
+import '../table-agxbi3jB.js';
 import 'react';
 import '../persistedState-CB_wfbcb.js';
 import 'react/jsx-runtime';

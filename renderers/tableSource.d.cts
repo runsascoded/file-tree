@@ -1,4 +1,4 @@
-import { a as TableColumn } from '../table-CPaythcA.cjs';
+import { h as TableColumn } from '../table-DBaYIktc.cjs';
 import 'react';
 import '../persistedState-CB_wfbcb.cjs';
 import 'react/jsx-runtime';

@@ -1,5 +1,5 @@
 import { TableSourceCapabilities, TableCatalog } from './tableSource.cjs';
-import '../table-CPaythcA.cjs';
+import '../table-DBaYIktc.cjs';
 import 'react';
 import '../persistedState-CB_wfbcb.cjs';
 import 'react/jsx-runtime';

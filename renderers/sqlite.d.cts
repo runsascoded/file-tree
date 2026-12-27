@@ -4,10 +4,10 @@ import { P as PersistedState } from '../persistedState-CB_wfbcb.cjs';
 import { SqliteWasmSource, SqliteRuntime } from '../sqlite/db.cjs';
 import { SqliteTableSourceOptions } from '../sqlite/tableSource.cjs';
 import { StoreVFSOptions } from '../sqlite/vfs.cjs';
-import { TableBrowserOptions } from './tableBrowser.cjs';
-export { DEFAULT_PAGE_SIZE } from './tableBrowser.cjs';
+import { a as TableBrowserOptions } from '../tableBrowser-CS60begD.cjs';
+export { D as DEFAULT_PAGE_SIZE } from '../tableBrowser-CS60begD.cjs';
 import './tableSource.cjs';
-import '../table-CPaythcA.cjs';
+import '../table-DBaYIktc.cjs';
 import 'react';
 
 interface SqliteViewerOptions extends TableBrowserOptions, SqliteTableSourceOptions {

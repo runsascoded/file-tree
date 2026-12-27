@@ -1,5 +1,5 @@
 import { TableSourceCapabilities, TableCatalog } from './tableSource.js';
-import '../table-DvOvM0Q3.js';
+import '../table-agxbi3jB.js';
 import 'react';
 import '../persistedState-CB_wfbcb.js';
 import 'react/jsx-runtime';

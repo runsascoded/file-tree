@@ -1,4 +1,4 @@
-import { a as TableColumn, S as SortComparators } from '../table-DvOvM0Q3.js';
+import { h as TableColumn, S as SortComparators } from '../table-agxbi3jB.js';
 import { TableSource, TableCatalog } from './tableSource.js';
 import 'react';
 import '../persistedState-CB_wfbcb.js';

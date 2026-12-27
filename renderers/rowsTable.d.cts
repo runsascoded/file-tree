@@ -1,10 +1,10 @@
 import * as react_jsx_runtime from 'react/jsx-runtime';
 import { P as PersistedState } from '../persistedState-CB_wfbcb.cjs';
-import { TableBrowserOptions } from './tableBrowser.cjs';
+import { a as TableBrowserOptions } from '../tableBrowser-CS60begD.cjs';
 import { MemoryTableOptions } from './memoryTableSource.cjs';
 export { inferColumns, inferKind, memoryTableSource, singleTableCatalog } from './memoryTableSource.cjs';
 import 'react';
-import '../table-CPaythcA.cjs';
+import '../table-DBaYIktc.cjs';
 import './tableSource.cjs';
 
 interface RowsTableOptions extends TableBrowserOptions, MemoryTableOptions {

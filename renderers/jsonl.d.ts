@@ -4,8 +4,8 @@ import { RowsTableOptions } from './rowsTable.js';
 import 'react';
 import '../types-DsBnwET7.js';
 import '../persistedState-CB_wfbcb.js';
-import './tableBrowser.js';
-import '../table-DvOvM0Q3.js';
+import '../tableBrowser-80-egXHP.js';
+import '../table-agxbi3jB.js';
 import './tableSource.js';
 import './memoryTableSource.js';
 

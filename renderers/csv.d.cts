@@ -1,7 +1,7 @@
 import * as react_jsx_runtime from 'react/jsx-runtime';
 export { HEADER_PROBE_BYTES, PAGE_BYTES, parseLine, useCsvHeader, useCsvPage } from './csvData.cjs';
-import { T as TableViewerOptions, a as TableColumn } from '../table-CPaythcA.cjs';
-export { D as DittoOption, G as GroupRows, P as PathMode, b as PathsOption, R as RowGroup, c as RunMode, d as RunSpec, e as TableCellCtx, f as TableCellRenderer, g as TableRun, h as chainCellRenderers, p as pathGroups, r as repeatsAbove, i as runGroups } from '../table-CPaythcA.cjs';
+import { o as TableViewerOptions, h as TableColumn } from '../table-DBaYIktc.cjs';
+export { D as DittoOption, G as GroupRows, a as PathMode, b as PathsOption, R as RowGroup, d as RunMode, f as RunSpec, T as TableCellCtx, g as TableCellRenderer, q as TableRun, m as chainCellRenderers, p as pathGroups, r as repeatsAbove, n as runGroups } from '../table-DBaYIktc.cjs';
 import { V as ViewerProps } from '../viewers-DO29Ha1T.cjs';
 export { dittoMark, dittoRenderer, runRenderer } from './ditto.cjs';
 import '../types-DsBnwET7.cjs';

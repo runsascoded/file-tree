@@ -688,6 +688,30 @@ function PageSizePicker({ size, options, total, onChange }) {
 
 // src/renderers/tableBody.tsx
 import { Fragment as Fragment2, jsx as jsx6, jsxs as jsxs4 } from "react/jsx-runtime";
+var INTERACTIVE = 'a, button, input, select, textarea, label, summary, [role="button"], [contenteditable="true"]';
+var LEAD = { width: "1.4em", padding: "0.2em 0 0.2em 0.4em", textAlign: "center" };
+var LEAD_TH = { ...LEAD, padding: "0.3em 0 0.3em 0.4em" };
+var DETAILS_TD = { padding: "0.5em 0 0.7em", background: "rgba(127,127,127,0.06)" };
+var DETAILS = {
+  position: "sticky",
+  left: 0,
+  boxSizing: "border-box",
+  maxWidth: "100cqw",
+  padding: "0 0.8em 0 2.2em"
+};
+function splitAtExpanded(runRows, expanded) {
+  const parts = [];
+  let part = [];
+  for (const i of runRows) {
+    part.push(i);
+    if (expanded(i)) {
+      parts.push(part);
+      part = [];
+    }
+  }
+  if (part.length) parts.push(part);
+  return parts;
+}
 function useHeadHeight(tbody, on) {
   const [h, setH] = useState3(0);
   useLayoutEffect(() => {
@@ -742,7 +766,10 @@ function TableRows({
   rowStyle,
   onCellHover,
   usePersistedState,
-  children
+  children,
+  rowHref,
+  navigate,
+  renderExpanded
 }) {
   const use = usePersistedState ?? defaultUseState;
   const [foldRaw, setFoldRaw] = use("fold", "");
@@ -767,6 +794,16 @@ function TableRows({
     c,
     s.mode === "none" ? void 0 : s.render ?? runRenderer(s.mode, { float: s.float, every: s.every })
   ])), [layout.specs]);
+  const [expanded, setExpanded] = useState3(() => /* @__PURE__ */ new Set());
+  const keyOf = (i) => String(rowKey(i));
+  const isExpanded = (i) => !!renderExpanded && expanded.has(keyOf(i));
+  const toggleExpanded = (i) => setExpanded((prev) => {
+    const next = new Set(prev);
+    const k = keyOf(i);
+    if (next.has(k)) next.delete(k);
+    else next.add(k);
+    return next;
+  });
   const displayOf = [];
   const order = [];
   layout.items.forEach((it, d) => {
@@ -786,19 +823,30 @@ function TableRows({
     for (const i of order) {
       const run = runs[i];
       if (!run?.start) continue;
-      const runRows = order.slice(posOf[i], posOf[i] + run.length);
-      let d0 = displayOf[i];
-      for (; ; ) {
-        const above = layout.items[d0 - 1];
-        if (above?.kind !== "group" || above.group.column === c.name) break;
-        d0--;
-      }
-      if (!merges.has(d0)) merges.set(d0, /* @__PURE__ */ new Map());
-      merges.get(d0).set(c.name, { i, d0, end: displayOf[runRows[runRows.length - 1]], runRows });
+      splitAtExpanded(order.slice(posOf[i], posOf[i] + run.length), isExpanded).forEach((runRows, part) => {
+        let d0 = displayOf[runRows[0]];
+        for (; part === 0; ) {
+          const above = layout.items[d0 - 1];
+          if (above?.kind !== "group" || above.group.column === c.name) break;
+          d0--;
+        }
+        if (!merges.has(d0)) merges.set(d0, /* @__PURE__ */ new Map());
+        merges.get(d0).set(c.name, { i: runRows[0], d0, end: displayOf[runRows[runRows.length - 1]], runRows });
+      });
     }
   }
   const id = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const hoverStyle = useRef2(null);
+  const baseCss = rowHref ? `tbody[data-ft="${id}"] > tr[data-href]:focus-visible { outline: 2px solid var(--ft-toggle-on, #4a9eff); outline-offset: -2px; }
+` : "";
+  const hovered = useRef2(null);
+  const setHover = (d) => {
+    hovered.current = d;
+    tbody.current?.style.setProperty("--ft-hover", String(d ?? -1e4));
+    if (hoverStyle.current) {
+      hoverStyle.current.textContent = baseCss + (d === null ? "" : `tbody[data-ft="${id}"] > tr[data-d="${d}"] > td:not([rowspan]) { background: ${ROW_HOVER}; --ft-tint: ${ROW_HOVER}; }`);
+    }
+  };
   useLayoutEffect(() => {
     if (typeof document === "undefined") return;
     const st = document.createElement("style");
@@ -809,22 +857,60 @@ function TableRows({
       hoverStyle.current = null;
     };
   }, []);
-  const setHover = (d) => {
-    tbody.current?.style.setProperty("--ft-hover", String(d ?? -1e4));
-    if (hoverStyle.current) {
-      hoverStyle.current.textContent = d === null ? "" : `tbody[data-ft="${id}"] > tr[data-d="${d}"] > td:not([rowspan]) { background: ${ROW_HOVER}; --ft-tint: ${ROW_HOVER}; }`;
-    }
-  };
-  const onMouseMove = (e) => {
+  useLayoutEffect(() => {
+    setHover(hovered.current);
+  });
+  const displayRowAt = (e) => {
     const td = e.target.closest("td");
     const tr = td?.parentElement;
-    if (!td || !tr?.dataset.d) return setHover(null);
+    if (!td || !tr?.dataset.d || tr.parentElement !== tbody.current) return null;
     let d = Number(tr.dataset.d);
     if (td.rowSpan > 1) {
       const r = td.getBoundingClientRect();
       d += Math.min(td.rowSpan - 1, Math.max(0, Math.floor((e.clientY - r.top) / r.height * td.rowSpan)));
     }
-    setHover(d);
+    return d;
+  };
+  const onMouseMove = (e) => setHover(displayRowAt(e));
+  const open = (href, newTab) => {
+    if (newTab) window.open(href, "_blank", "noopener");
+    else if (navigate) navigate(href);
+    else window.location.assign(href);
+  };
+  const clickedRow = (e) => {
+    if (!rowHref && !renderExpanded) return null;
+    const control = e.target.closest(INTERACTIVE);
+    if (control && tbody.current?.contains(control)) return null;
+    const sel = window.getSelection();
+    if (sel && !sel.isCollapsed && sel.toString().trim() !== "") return null;
+    const d = displayRowAt(e);
+    const it = d === null ? void 0 : layout.items[d];
+    return it?.kind === "row" ? it.i : null;
+  };
+  const activate = (i, newTab) => {
+    const href = rowHref?.(rows[i]);
+    if (href !== void 0) open(href, newTab);
+    else if (renderExpanded && !newTab) toggleExpanded(i);
+  };
+  const onClick = (e) => {
+    const i = clickedRow(e);
+    if (i !== null) activate(i, e.metaKey || e.ctrlKey || e.shiftKey);
+  };
+  const onAuxClick = (e) => {
+    if (e.button !== 1) return;
+    const i = clickedRow(e);
+    if (i !== null && rowHref?.(rows[i]) !== void 0) activate(i, true);
+  };
+  const onMouseDown = (e) => {
+    if (e.button === 1 && rowHref && !e.target.closest(INTERACTIVE) && displayRowAt(e) !== null) e.preventDefault();
+  };
+  const onKeyDown = (e) => {
+    const tr = e.target;
+    if (e.key !== "Enter" || tr.parentElement !== tbody.current || !tr.dataset.href) return;
+    const it = layout.items[Number(tr.dataset.d)];
+    if (it?.kind !== "row") return;
+    e.preventDefault();
+    activate(it.i, e.metaKey || e.ctrlKey);
   };
   const [crumbs, setCrumbs] = useState3([]);
   const [crumbHost, setCrumbHost] = useState3(null);
@@ -833,7 +919,7 @@ function TableRows({
     const tb = tbody.current;
     const table = tb?.parentElement;
     const ci = crumbCol === void 0 ? -1 : columns.findIndex((c) => c.name === crumbCol);
-    const th = ci < 0 ? null : table?.querySelector(`:scope > thead > tr > th:nth-child(${ci + 1})`) ?? null;
+    const th = ci < 0 ? null : table?.querySelectorAll(":scope > thead > tr > th:not([data-ft-lead])")[ci] ?? null;
     if (!tb || !th) {
       setCrumbHost(null);
       setCrumbs([]);
@@ -999,7 +1085,7 @@ function TableRows({
       c.name
     );
   };
-  const trs = layout.items.map((it, d) => {
+  const trs = layout.items.flatMap((it, d) => {
     const starts = merges.get(d);
     const cells = columns.map((c) => {
       const m = starts?.get(c.name);
@@ -1017,7 +1103,45 @@ function TableRows({
       const { node, props, style } = dataCell(it, c);
       return /* @__PURE__ */ jsx6("td", { style, className: st?.cellClass, ...props, children: node }, c.name);
     });
-    return it.kind === "group" ? /* @__PURE__ */ jsx6("tr", { "data-d": d, "data-group": it.group.key, "data-depth": it.depth, style: rowStyle, children: cells }, `group:${it.group.key}`) : /* @__PURE__ */ jsx6("tr", { "data-d": d, style: rowStyle, children: cells }, rowKey(it.i));
+    if (it.kind === "group") {
+      return [
+        /* @__PURE__ */ jsxs4("tr", { "data-d": d, "data-group": it.group.key, "data-depth": it.depth, style: rowStyle, children: [
+          renderExpanded && /* @__PURE__ */ jsx6("td", { "data-ft-lead": "", style: LEAD }),
+          cells
+        ] }, `group:${it.group.key}`)
+      ];
+    }
+    const row = rows[it.i];
+    const href = rowHref?.(row);
+    const shown = isExpanded(it.i);
+    return [
+      /* @__PURE__ */ jsxs4(
+        "tr",
+        {
+          "data-d": d,
+          style: href === void 0 ? rowStyle : { ...rowStyle, cursor: "pointer" },
+          ...href === void 0 ? {} : { "data-href": href, tabIndex: 0 },
+          children: [
+            renderExpanded && /* @__PURE__ */ jsx6("td", { "data-ft-lead": "", style: LEAD, children: /* @__PURE__ */ jsx6(
+              "button",
+              {
+                type: "button",
+                "aria-expanded": shown,
+                "aria-label": shown ? "Hide details" : "Show details",
+                onClick: () => toggleExpanded(it.i),
+                style: { ...FOLD_BTN, padding: 0 },
+                children: shown ? "\u25BE" : "\u25B8"
+              }
+            ) }),
+            cells
+          ]
+        },
+        rowKey(it.i)
+      ),
+      ...shown ? [
+        /* @__PURE__ */ jsx6("tr", { "data-ft-details": "", style: rowStyle, children: /* @__PURE__ */ jsx6("td", { colSpan: columns.length + 1, style: DETAILS_TD, children: /* @__PURE__ */ jsx6("div", { style: DETAILS, children: renderExpanded(row) }) }) }, `${rowKey(it.i)}:details`)
+      ] : []
+    ];
   });
   const crumbBar = crumbHost && crumbs.length > 0 && createPortal(
     /* @__PURE__ */ jsx6("div", { "data-crumbs": "", style: {
@@ -1047,11 +1171,21 @@ function TableRows({
     ) }, g.key)) }),
     crumbHost
   );
-  return /* @__PURE__ */ jsxs4("tbody", { ref: tbody, "data-ft": id, onMouseMove, onMouseLeave: () => setHover(null), children: [
-    trs,
-    children,
-    crumbBar
-  ] });
+  return /* @__PURE__ */ jsxs4(
+    "tbody",
+    {
+      ref: tbody,
+      "data-ft": id,
+      onMouseMove,
+      onMouseLeave: () => setHover(null),
+      ...rowHref || renderExpanded ? { onClick, onAuxClick, onMouseDown, onKeyDown } : {},
+      children: [
+        trs,
+        children,
+        crumbBar
+      ]
+    }
+  );
 }
 function PathNote({ note, onSort }) {
   if (!note) return null;
@@ -1112,7 +1246,7 @@ function useColumnPins({ columns, pin, ruleAfter, headBackground = HEAD_BACKGROU
       return;
     }
     const set = new Set(pinned);
-    const ths = [...box.querySelectorAll(":scope > table > thead > tr > th")];
+    const ths = [...box.querySelectorAll(":scope > table > thead > tr > th:not([data-ft-lead])")];
     let slack = 0;
     const markScrolled = () => box.style.setProperty("--ft-pin-rule", box.scrollLeft > slack ? "2px" : "");
     const update = () => {
@@ -1390,15 +1524,22 @@ function TableBrowser({
   elide,
   resizableColumns = false,
   pinColumns,
-  groupDigits: groupDigits2 = true
+  groupDigits: groupDigits2 = true,
+  paging,
+  rowKey,
+  rowHref,
+  navigate,
+  renderExpanded
 }) {
   const use = usePersistedState ?? defaultUseState;
   const [chosenSize, setChosenSize] = usePageSize(usePersistedState, fullPageSize);
-  const pageSize = embedded ? Math.min(PREVIEW_ROWS, fullPageSize) : pageSizes === false ? fullPageSize : chosenSize;
+  const app = typeof paging === "object" ? paging : null;
+  const pageSize = app ? app.pageSize : embedded ? Math.min(PREVIEW_ROWS, fullPageSize) : pageSizes === false ? fullPageSize : chosenSize;
+  const whole = paging !== void 0;
   const [table, setTable] = use("table", "");
   const [pageNum, setPageNum] = use("page", 1);
-  const page = Math.max(0, pageNum - 1);
-  const setPage = (p) => setPageNum(p + 1);
+  const page = app ? app.page : whole ? 0 : Math.max(0, pageNum - 1);
+  const setPage = (p) => app ? app.onChange(p, app.pageSize) : setPageNum(p + 1);
   const [filter, setFilter] = useFilter(usePersistedState);
   const sort = useSort(usePersistedState);
   const [result, setResult] = useState6(null);
@@ -1412,7 +1553,7 @@ function TableBrowser({
     () => active ? catalog.source(active.name) : null,
     [catalog, active]
   );
-  const can = source?.capabilities;
+  const can = app && source ? { ...source.capabilities, sort: false, filter: false } : source?.capabilities;
   const columns = result?.columns ?? [];
   const { visible, ...vis } = useColumnVisibility(columns, usePersistedState, hiddenColumns);
   useEffect3(() => {
@@ -1420,8 +1561,8 @@ function TableBrowser({
     let live = true;
     setLoading(true);
     source.page({
-      offset: page * pageSize,
-      limit: pageSize,
+      offset: whole ? 0 : page * pageSize,
+      limit: whole ? Number.MAX_SAFE_INTEGER : pageSize,
       ...can?.filter ? { filter } : {},
       ...can?.sort && sort.column ? { sort: { column: sort.column, dir: sort.dir } } : {}
     }).then((r) => {
@@ -1437,16 +1578,16 @@ function TableBrowser({
     return () => {
       live = false;
     };
-  }, [source, page, pageSize, filter, sort.column, sort.dir, can?.filter, can?.sort]);
+  }, [source, whole, page, pageSize, filter, sort.column, sort.dir, can?.filter, can?.sort]);
   const queryKey = `${active?.name ?? ""}\0${filter}\0${sort.column ?? ""}${sort.dir}`;
   const lastQueryKey = useRef4(null);
   useEffect3(() => {
-    if (lastQueryKey.current !== null && lastQueryKey.current !== queryKey) setPageNum(1);
+    if (!whole && lastQueryKey.current !== null && lastQueryKey.current !== queryKey) setPageNum(1);
     lastQueryKey.current = queryKey;
-  }, [queryKey, setPageNum]);
+  }, [whole, queryKey, setPageNum]);
   const rows = result?.rows ?? [];
-  const total = result?.total ?? null;
-  const pageStart = result?.offset ?? 0;
+  const total = app ? app.total ?? null : result?.total ?? null;
+  const pageStart = app ? app.page * app.pageSize : result?.offset ?? 0;
   const unfilteredTotals = useRef4(/* @__PURE__ */ new Map());
   if (active && !filter.trim() && total !== null) unfilteredTotals.current.set(active.name, total);
   const unfilteredTotal = active ? unfilteredTotals.current.get(active.name) : void 0;
@@ -1531,35 +1672,38 @@ function TableBrowser({
       status
     ] }),
     error && /* @__PURE__ */ jsx8("p", { style: { color: "crimson", fontSize: "0.9em" }, children: error.message }),
-    /* @__PURE__ */ jsx8("div", { ref: pins.boxRef, style: { overflowX: "auto", maxHeight: viewerHeight("70vh"), overflowY: "auto", isolation: "isolate" }, children: /* @__PURE__ */ jsxs5("table", { style: { borderCollapse: "collapse", fontSize: "0.82em", fontFamily: "ui-monospace, monospace" }, children: [
-      /* @__PURE__ */ jsx8("thead", { children: /* @__PURE__ */ jsx8("tr", { style: { position: "sticky", top: 0, zIndex: 2, background: HEAD_BACKGROUND }, children: shown.map((c) => {
-        const styles = colStyles.get(c.name);
-        const label = can?.sort ? /* @__PURE__ */ jsx8(Tip, { content: `Sort by ${c.name}`, children: /* @__PURE__ */ jsxs5(
-          "span",
-          {
-            onClick: () => sort.toggle(c.name),
-            style: { cursor: "pointer", userSelect: "none" },
-            children: [
-              c.name,
-              " ",
-              /* @__PURE__ */ jsx8("span", { style: { opacity: sort.column === c.name ? 0.9 : 0.3 }, children: sortGlyph(c.name, sort) })
-            ]
-          }
-        ) }) : /* @__PURE__ */ jsx8("span", { children: c.name });
-        return /* @__PURE__ */ jsxs5(
-          "th",
-          {
-            style: pins.style(c.name, "head", { ...styles?.header ?? TH_STYLE, ...resizableColumns ? { position: "relative" } : {}, ...cw.styleFor(c.name) }),
-            ...styles?.headerClass ? { className: styles.headerClass } : {},
-            children: [
-              renderHeader ? renderHeader({ column: c, path, defaultNode: label }) : label,
-              /* @__PURE__ */ jsx8(PathNote, { note: pathNotes?.get(c.name), onSort: can?.sort ? () => sort.toggle(c.name) : void 0 }),
-              resizableColumns && /* @__PURE__ */ jsx8(ColumnResizeHandle, { col: c.name, widths: cw })
-            ]
-          },
-          c.name
-        );
-      }) }) }),
+    /* @__PURE__ */ jsx8("div", { ref: pins.boxRef, style: { overflowX: "auto", maxHeight: viewerHeight("70vh"), overflowY: "auto", isolation: "isolate", containerType: "inline-size" }, children: /* @__PURE__ */ jsxs5("table", { style: { borderCollapse: "collapse", fontSize: "0.82em", fontFamily: "ui-monospace, monospace" }, children: [
+      /* @__PURE__ */ jsx8("thead", { children: /* @__PURE__ */ jsxs5("tr", { style: { position: "sticky", top: 0, zIndex: 2, background: HEAD_BACKGROUND }, children: [
+        renderExpanded && /* @__PURE__ */ jsx8("th", { "data-ft-lead": "", "aria-label": "Details", style: { ...TH_STYLE, ...LEAD_TH } }),
+        shown.map((c) => {
+          const styles = colStyles.get(c.name);
+          const label = can?.sort ? /* @__PURE__ */ jsx8(Tip, { content: `Sort by ${c.name}`, children: /* @__PURE__ */ jsxs5(
+            "span",
+            {
+              onClick: () => sort.toggle(c.name),
+              style: { cursor: "pointer", userSelect: "none" },
+              children: [
+                c.name,
+                " ",
+                /* @__PURE__ */ jsx8("span", { style: { opacity: sort.column === c.name ? 0.9 : 0.3 }, children: sortGlyph(c.name, sort) })
+              ]
+            }
+          ) }) : /* @__PURE__ */ jsx8("span", { children: c.name });
+          return /* @__PURE__ */ jsxs5(
+            "th",
+            {
+              style: pins.style(c.name, "head", { ...styles?.header ?? TH_STYLE, ...resizableColumns ? { position: "relative" } : {}, ...cw.styleFor(c.name) }),
+              ...styles?.headerClass ? { className: styles.headerClass } : {},
+              children: [
+                renderHeader ? renderHeader({ column: c, path, defaultNode: label }) : label,
+                /* @__PURE__ */ jsx8(PathNote, { note: pathNotes?.get(c.name), onSort: can?.sort ? () => sort.toggle(c.name) : void 0 }),
+                resizableColumns && /* @__PURE__ */ jsx8(ColumnResizeHandle, { col: c.name, widths: cw })
+              ]
+            },
+            c.name
+          );
+        })
+      ] }) }),
       /* @__PURE__ */ jsx8(
         TableRows,
         {
@@ -1582,14 +1726,17 @@ function TableBrowser({
           },
           fractionDigits: (c) => fractions.get(c.name),
           rowIndex: (i) => pageStart + i,
-          rowKey: (i) => pageStart + i,
+          rowKey: (i) => rowKey ? rowKey(rows[i]) : pageStart + i,
           rowStyle: ROW_STYLE,
           ...onCellHover ? { onCellHover } : {},
-          children: result && rows.length === 0 && !loading && !error && /* @__PURE__ */ jsx8("tr", { children: /* @__PURE__ */ jsx8("td", { colSpan: Math.max(1, shown.length), style: { ...TD_STYLE, opacity: 0.6 }, children: filter.trim() ? "no rows match" : "no rows" }) })
+          ...rowHref ? { rowHref } : {},
+          ...navigate ? { navigate } : {},
+          ...renderExpanded ? { renderExpanded } : {},
+          children: result && rows.length === 0 && !loading && !error && /* @__PURE__ */ jsx8("tr", { children: /* @__PURE__ */ jsx8("td", { colSpan: Math.max(1, shown.length) + (renderExpanded ? 1 : 0), style: { ...TD_STYLE, opacity: 0.6 }, children: filter.trim() ? "no rows match" : "no rows" }) })
         }
       )
     ] }) }),
-    /* @__PURE__ */ jsxs5("p", { style: { display: "flex", alignItems: "center", gap: "0.5em", marginTop: "0.6em" }, children: [
+    paging !== false && /* @__PURE__ */ jsxs5("p", { style: { display: "flex", alignItems: "center", gap: "0.5em", marginTop: "0.6em" }, children: [
       /* @__PURE__ */ jsx8("button", { type: "button", style: BTN, disabled: page === 0, onClick: () => setPage(page - 1), children: "\u2039 prev" }),
       /* @__PURE__ */ jsx8("span", { style: { opacity: 0.7, fontSize: "0.85em" }, children: can?.randomAccess === false ? `rows ${(pageStart + 1).toLocaleString()}\u2013${(pageStart + rows.length).toLocaleString()}` : `page ${(page + 1).toLocaleString()}${lastPage !== null ? ` / ${(lastPage + 1).toLocaleString()}` : ""}` }),
       /* @__PURE__ */ jsx8(
@@ -1602,15 +1749,19 @@ function TableBrowser({
           children: "next \u203A"
         }
       ),
-      !embedded && pageSizes !== false && /* @__PURE__ */ jsx8("span", { style: { fontSize: "0.85em" }, children: /* @__PURE__ */ jsx8(
+      (app || !embedded) && pageSizes !== false && /* @__PURE__ */ jsx8("span", { style: { fontSize: "0.85em" }, children: /* @__PURE__ */ jsx8(
         PageSizePicker,
         {
           size: pageSize,
-          options: pageSizeOptions(pageSizes, fullPageSize, pageSize),
+          options: pageSizeOptions(pageSizes, app ? app.pageSize : fullPageSize, pageSize),
           total,
           onChange: (n) => {
-            setChosenSize(n);
-            setPage(Math.floor(page * pageSize / n));
+            const first = Math.floor(page * pageSize / n);
+            if (app) app.onChange(first, n);
+            else {
+              setChosenSize(n);
+              setPage(first);
+            }
           }
         }
       ) })

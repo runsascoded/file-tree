@@ -1,4 +1,4 @@
 import 'react';
-export { F as BodyItem, D as DittoOption, G as GroupRows, P as PathMode, b as PathsOption, H as ResolvedRunSpec, R as RowGroup, c as RunMode, d as RunSpec, I as TREE_FALLBACK_NOTE, J as TableLayout, g as TableRun, K as computeRuns, L as groupHash, M as isSortedBy, N as normalizeDitto, O as normalizePaths, Q as parseFolds, p as pathGroups, V as pathModes, i as runGroups, W as runKey, X as schemeLength, Y as sharedPathPrefix, Z as splitParent, _ as tableLayout } from '../table-CPaythcA.cjs';
+export { J as BodyItem, D as DittoOption, G as GroupRows, a as PathMode, b as PathsOption, K as ResolvedRunSpec, R as RowGroup, d as RunMode, f as RunSpec, L as TREE_FALLBACK_NOTE, M as TableLayout, q as TableRun, N as computeRuns, O as groupHash, Q as isSortedBy, V as normalizeDitto, W as normalizePaths, X as parseFolds, p as pathGroups, Y as pathModes, n as runGroups, Z as runKey, _ as schemeLength, $ as sharedPathPrefix, a0 as splitParent, a1 as tableLayout } from '../table-DBaYIktc.cjs';
 import '../persistedState-CB_wfbcb.cjs';
 import 'react/jsx-runtime';

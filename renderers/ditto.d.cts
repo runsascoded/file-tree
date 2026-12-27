@@ -1,5 +1,5 @@
 import { ReactNode } from 'react';
-import { a as TableColumn, D as DittoOption, f as TableCellRenderer, c as RunMode, m as RunRenderer } from '../table-CPaythcA.cjs';
+import { h as TableColumn, D as DittoOption, g as TableCellRenderer, d as RunMode, e as RunRenderer } from '../table-DBaYIktc.cjs';
 import '../persistedState-CB_wfbcb.cjs';
 import 'react/jsx-runtime';
 

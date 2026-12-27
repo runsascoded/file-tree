@@ -1,4 +1,4 @@
 import 'react/jsx-runtime';
 import 'react';
 import '../persistedState-CB_wfbcb.cjs';
-export { C as ColumnResizeHandle, w as ColumnWidths, x as ResizeScope, U as UseColumnWidthsArgs, y as columnFingerprint, z as parseWidths, A as scopeKey, B as serializeWidths, E as useColumnWidths } from '../table-CPaythcA.cjs';
+export { C as ColumnResizeHandle, z as ColumnWidths, A as ResizeScope, U as UseColumnWidthsArgs, B as columnFingerprint, E as parseWidths, F as scopeKey, H as serializeWidths, I as useColumnWidths } from '../table-DBaYIktc.cjs';

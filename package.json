@@ -1,6 +1,6 @@
 {
   "name": "@rdub/file-tree",
-  "version": "0.0.1-dist.a94c505",
+  "version": "0.0.1-dist.adf998f",
   "description": "Storage-agnostic file/directory tree browser. React UI + Store abstraction (R2, HTTP, …).",
   "type": "module",
   "exports": {
@@ -113,6 +113,11 @@
       "types": "./renderers/rowsTable.d.ts",
       "import": "./renderers/rowsTable.js",
       "require": "./renderers/rowsTable.cjs"
+    },
+    "./table": {
+      "types": "./table/index.d.ts",
+      "import": "./table/index.js",
+      "require": "./table/index.cjs"
     },
     "./renderers/remoteTable": {
       "types": "./renderers/remoteTable.d.ts",

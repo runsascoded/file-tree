@@ -1,9 +1,9 @@
 import * as react_jsx_runtime from 'react/jsx-runtime';
 import { P as PersistedState } from '../persistedState-CB_wfbcb.js';
 import { HttpTableCatalogOptions } from './httpTableSource.js';
-import { TableBrowserOptions } from './tableBrowser.js';
+import { a as TableBrowserOptions } from '../tableBrowser-80-egXHP.js';
 import './tableSource.js';
-import '../table-DvOvM0Q3.js';
+import '../table-agxbi3jB.js';
 import 'react';
 
 interface RemoteTableViewerOptions extends TableBrowserOptions, Omit<HttpTableCatalogOptions, 'path'> {
